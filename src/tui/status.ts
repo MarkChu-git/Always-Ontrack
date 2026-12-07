@@ -7,16 +7,14 @@
  *
  * Injectable into the App so headless smoke tests drive it with fixtures.
  */
-import { createOnTrackAuthBroker } from '../lib/auth-broker';
 import type { AuthDiagnosticSink } from '../lib/auth-diagnostic';
-import { DEFAULT_AUTH_MIN_TTL_SECONDS } from '../lib/auth-runtime';
 import { createAuthenticatedApi } from '../lib/project-catalogue';
 import {
   applyStudentStatusTrigger,
   type ApplyStatusTriggerOutcome,
 } from '../lib/set-task-status';
 import type { StudentStatusTrigger } from '../lib/types';
-import { normalizeBaseUrl } from '../lib/utils';
+import { readySession } from './data';
 import type { TuiTask } from './tasks';
 
 export type { ApplyStatusTriggerOutcome } from '../lib/set-task-status';
@@ -36,18 +34,7 @@ export function createSetStatusRunner(
   reportDiagnostic: AuthDiagnosticSink,
 ): SetStatusRunner {
   return async ({ task, trigger }) => {
-    const broker = createOnTrackAuthBroker(
-      { baseUrl: normalizeBaseUrl() },
-      { reportDiagnostic },
-    );
-    const auth = await broker.ensure({
-      minTtlSeconds: DEFAULT_AUTH_MIN_TTL_SECONDS,
-      interaction: 'never',
-    });
-    if (auth.status !== 'ready') {
-      return { kind: 'auth_required' };
-    }
-    const session = await broker.currentSession();
+    const session = await readySession(reportDiagnostic);
     if (!session) {
       return { kind: 'auth_required' };
     }

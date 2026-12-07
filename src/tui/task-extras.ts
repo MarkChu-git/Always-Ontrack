@@ -17,12 +17,11 @@ import {
   readAgentTaskResources,
 } from '../lib/agent-task-reads';
 import { OnTrackHttpError } from '../lib/auth';
-import { createOnTrackAuthBroker } from '../lib/auth-broker';
 import type { AuthDiagnosticSink } from '../lib/auth-diagnostic';
-import { DEFAULT_AUTH_MIN_TTL_SECONDS } from '../lib/auth-runtime';
 import type { SubmissionPdfState } from '../lib/submission-lifecycle';
 import type { SessionData } from '../lib/types';
-import { normalizeBaseUrl, redactSensitiveText } from '../lib/utils';
+import { redactSensitiveText } from '../lib/utils';
+import { readySession } from './data';
 import type { TuiTask } from './tasks';
 
 export interface PrerequisiteInfo {
@@ -71,18 +70,7 @@ async function withSession<T>(
   reportDiagnostic: AuthDiagnosticSink,
 ): Promise<ExtrasResult<T>> {
   try {
-    const broker = createOnTrackAuthBroker(
-      { baseUrl: normalizeBaseUrl() },
-      { reportDiagnostic },
-    );
-    const auth = await broker.ensure({
-      minTtlSeconds: DEFAULT_AUTH_MIN_TTL_SECONDS,
-      interaction: 'never',
-    });
-    if (auth.status !== 'ready') {
-      return { kind: 'auth_required' };
-    }
-    const session = await broker.currentSession();
+    const session = await readySession(reportDiagnostic);
     if (!session) {
       return { kind: 'auth_required' };
     }

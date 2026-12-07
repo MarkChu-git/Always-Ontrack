@@ -16,16 +16,14 @@
  */
 import { inspectUploadFile } from '../lib/artifact-safety';
 import { OnTrackHttpError } from '../lib/auth';
-import { createOnTrackAuthBroker } from '../lib/auth-broker';
 import type { AuthDiagnosticSink } from '../lib/auth-diagnostic';
-import { DEFAULT_AUTH_MIN_TTL_SECONDS } from '../lib/auth-runtime';
 import { createAuthenticatedApi } from '../lib/project-catalogue';
 import {
   applySubmissionUpload,
   type SubmissionUploadCompleted,
 } from '../lib/submission-upload';
 import type { SubmissionTrigger } from '../lib/types';
-import { normalizeBaseUrl } from '../lib/utils';
+import { readySession } from './data';
 import type { TuiTask } from './tasks';
 
 export interface SubmitRequest {
@@ -55,16 +53,7 @@ async function runSubmission(
   request: SubmitRequest,
   reportDiagnostic: AuthDiagnosticSink,
 ): Promise<SubmitOutcome> {
-  const broker = createOnTrackAuthBroker(
-    { baseUrl: normalizeBaseUrl() },
-    { reportDiagnostic },
-  );
-  const auth = await broker.ensure({
-    minTtlSeconds: DEFAULT_AUTH_MIN_TTL_SECONDS,
-    interaction: 'never',
-  });
-  if (auth.status !== 'ready') return { kind: 'auth_required' };
-  const session = await broker.currentSession();
+  const session = await readySession(reportDiagnostic);
   if (!session) return { kind: 'auth_required' };
   const api = createAuthenticatedApi(session, reportDiagnostic);
   let outcome;

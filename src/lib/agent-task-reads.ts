@@ -134,12 +134,15 @@ function prerequisiteRelationshipId(row: Record<string, unknown>): number | null
   return id;
 }
 
-/** Read and normalize the direct per-definition prerequisite contract. */
-export async function readAgentTaskPrerequisites(
-  input: AgentTaskPrerequisitesInput,
+/** Load strict task metadata for one project and resolve the single selected task. */
+async function resolveAgentTask(
+  input: { readonly project_id: number } & (
+    | { readonly task_definition_id: number }
+    | { readonly abbreviation: string }
+  ),
   session: SessionData,
   reportDiagnostic?: AuthDiagnosticSink,
-): Promise<AgentTaskPrerequisitesOutput> {
+): Promise<{ api: OnTrackApiClient; resolved: ResolvedTaskSelector }> {
   const api = createAuthenticatedApi(session, reportDiagnostic);
   const projects = await loadProjectsWithTaskMetadata(
     api,
@@ -153,6 +156,16 @@ export async function readAgentTaskPrerequisites(
       'task_definition_id' in input ? input.task_definition_id : undefined,
     abbr: 'abbreviation' in input ? input.abbreviation : undefined,
   });
+  return { api, resolved };
+}
+
+/** Read and normalize the direct per-definition prerequisite contract. */
+export async function readAgentTaskPrerequisites(
+  input: AgentTaskPrerequisitesInput,
+  session: SessionData,
+  reportDiagnostic?: AuthDiagnosticSink,
+): Promise<AgentTaskPrerequisitesOutput> {
+  const { api, resolved } = await resolveAgentTask(input, session, reportDiagnostic);
   if (resolved.unitId === undefined) {
     throw new AgentProtocolError({
       code: 'INVALID_ARGUMENT',
@@ -453,19 +466,7 @@ export async function readAgentTaskPdf(
   session: SessionData,
   reportDiagnostic?: AuthDiagnosticSink,
 ): Promise<AgentTaskPdfOutput> {
-  const api = createAuthenticatedApi(session, reportDiagnostic);
-  const projects = await loadProjectsWithTaskMetadata(
-    api,
-    session,
-    { projectId: input.project_id },
-    { strictMetadata: true },
-  );
-  const resolved = resolveTaskSelector(projects, {
-    projectId: input.project_id,
-    taskDefinitionId:
-      'task_definition_id' in input ? input.task_definition_id : undefined,
-    abbr: 'abbreviation' in input ? input.abbreviation : undefined,
-  });
+  const { api, resolved } = await resolveAgentTask(input, session, reportDiagnostic);
   const unitId = resolved.unitId;
   if (unitId === undefined) {
     throw new AgentProtocolError({
@@ -551,19 +552,7 @@ export async function readAgentSubmissionPdf(
   session: SessionData,
   reportDiagnostic?: AuthDiagnosticSink,
 ): Promise<AgentSubmissionPdfOutput> {
-  const api = createAuthenticatedApi(session, reportDiagnostic);
-  const projects = await loadProjectsWithTaskMetadata(
-    api,
-    session,
-    { projectId: input.project_id },
-    { strictMetadata: true },
-  );
-  const resolved = resolveTaskSelector(projects, {
-    projectId: input.project_id,
-    taskDefinitionId:
-      'task_definition_id' in input ? input.task_definition_id : undefined,
-    abbr: 'abbreviation' in input ? input.abbreviation : undefined,
-  });
+  const { api, resolved } = await resolveAgentTask(input, session, reportDiagnostic);
   const details = parseStrictSubmissionDetails(
     await api.getSubmissionDetails(session, resolved.project.id, resolved.taskDefId),
   );
@@ -587,19 +576,7 @@ export async function readAgentSubmissionStatus(
   session: SessionData,
   reportDiagnostic?: AuthDiagnosticSink,
 ): Promise<AgentSubmissionStatusOutput> {
-  const api = createAuthenticatedApi(session, reportDiagnostic);
-  const projects = await loadProjectsWithTaskMetadata(
-    api,
-    session,
-    { projectId: input.project_id },
-    { strictMetadata: true },
-  );
-  const resolved = resolveTaskSelector(projects, {
-    projectId: input.project_id,
-    taskDefinitionId:
-      'task_definition_id' in input ? input.task_definition_id : undefined,
-    abbr: 'abbreviation' in input ? input.abbreviation : undefined,
-  });
+  const { api, resolved } = await resolveAgentTask(input, session, reportDiagnostic);
   const details = parseStrictSubmissionDetails(
     await api.getSubmissionDetails(
       session,
