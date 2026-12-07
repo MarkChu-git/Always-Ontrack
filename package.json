@@ -45,6 +45,7 @@
     "formal:lemmascript": "bun scripts/formal/run-lemmascript.ts",
     "formal": "bun run formal:tla && bun run formal:lean && bun run formal:fstar && bun run formal:lemmascript",
     "bench": "bun scripts/bench/cli-invocation.ts",
+    "bench:tokens": "bun scripts/bench/agent-tokens.ts",
     "upstream:check": "bun scripts/upstream/extract-entities.ts --check",
     "smoke:real": "bun run build && bun scripts/smoke-real.mjs",
     "spike:lightpanda": "bun scripts/lightpanda-public-spike.ts",

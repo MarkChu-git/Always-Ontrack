@@ -384,12 +384,19 @@ export function formatDate(value?: string): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** Stable pretty JSON printer for machine-consumable output modes. */
-export function printJson(value: unknown, options: { readonly streaming?: boolean } = {}): void {
+/**
+ * JSON printer for machine-consumable output modes. An Agent envelope is one
+ * line: indentation is about a third of a pretty-printed envelope, and a
+ * model pays for every byte of it. `--json` for people and scripts stays
+ * indented.
+ */
+export function printJson(
+  value: unknown,
+  options: { readonly streaming?: boolean; readonly compact?: boolean } = {},
+): void {
   const context = getAgentOutputContext();
-  output.write(
-    `${JSON.stringify(wrapAgentOutput(value), null, options.streaming || context?.streaming ? undefined : 2)}\n`,
-  );
+  const oneLine = options.streaming || options.compact || context !== undefined;
+  output.write(`${JSON.stringify(wrapAgentOutput(value), null, oneLine ? undefined : 2)}\n`);
 }
 
 /**

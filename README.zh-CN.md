@@ -196,9 +196,21 @@ fail closed。更广泛的旧命令仍通过 `--output agent-json` compatibility
 原生调用方应发现可执行接口，而不是解析帮助文本：
 
 ```bash
-ontrack agent list
-ontrack agent describe pdf.submission
+ontrack agent list                    # 索引：输入名和行字段，不含 schema
+ontrack agent describe pdf.submission # 单个命令的完整 schema
+ontrack agent list --full             # 一次给出全部 schema（约 37 KB）
 ```
+
+只取要读的内容。以下参数对所有 `agent call` 生效：
+
+```bash
+# 追加在上面的 tasks.list 调用之后
+  --fields abbreviation,status,due_date --limit 20 --compact
+```
+
+`--fields` 只保留指定字段，`--limit` 与 `--offset` 对行分页，`--compact` 把行输出为
+`{"columns":[...],"rows":[[...]]}` 并省略空的 envelope 成员。对一个 40 个任务的 unit，
+一次典型会话的输出从约 77 KB 降到约 8 KB（`bun run bench:tokens`）。
 
 各命令的具体行为、`ontrack.agent/v1` envelope 与 next actions、结构化输入、鉴权、watch
 流以及基于幂等键的安全写操作详见

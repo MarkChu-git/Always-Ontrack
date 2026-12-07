@@ -208,9 +208,22 @@ Adapter for the broader command set, and bare `--json` keeps its legacy raw shap
 Native callers should discover their executable surface instead of scraping help text:
 
 ```bash
-ontrack agent list
-ontrack agent describe pdf.submission
+ontrack agent list                    # index: inputs and row fields, no schemas
+ontrack agent describe pdf.submission # one command's full schemas
+ontrack agent list --full             # every schema at once (about 37 KB)
 ```
+
+Ask only for what you will read. These flags work on every `agent call`:
+
+```bash
+# appended to the tasks.list call above
+  --fields abbreviation,status,due_date --limit 20 --compact
+```
+
+`--fields` keeps the named fields, `--limit` and `--offset` page the rows, and
+`--compact` returns rows as `{"columns":[...],"rows":[[...]]}` and leaves out
+empty envelope members. A typical session against a 40-task unit drops from
+about 77 KB of output to about 8 KB (`bun run bench:tokens`).
 
 Per-command behavior, the `ontrack.agent/v1` envelope and next actions,
 structured input, authentication, watch streams, and safe writes with

@@ -19,7 +19,7 @@ async function round(run: () => Promise<CliResult>, expected: string): Promise<n
   const started = performance.now();
   for (let call = 0; call < CALLS; call += 1) {
     const result = await run();
-    if (result.exitCode !== 0 || result.stdout.replace(/"request_id": "[^"]+"/, '') !== expected) {
+    if (result.exitCode !== 0 || result.stdout.replace(/"request_id":\s*"[^"]+"/, '') !== expected) {
       throw new Error(`unexpected CLI result (exit ${result.exitCode})`);
     }
   }
@@ -28,7 +28,7 @@ async function round(run: () => Promise<CliResult>, expected: string): Promise<n
 
 try {
   const reference = await runCliSubprocess(ARGS, { home });
-  const expected = reference.stdout.replace(/"request_id": "[^"]+"/, '');
+  const expected = reference.stdout.replace(/"request_id":\s*"[^"]+"/, '');
   await runCli(ARGS, { home }); // load the module graph once, outside the timed region
   const inProcess: number[] = [];
   const subprocess: number[] = [];

@@ -97,6 +97,44 @@ ontrack agent list
 ontrack agent describe pdf.submission
 ```
 
+`agent list` is an index, not a schema dump. Each command has its path,
+description and risk; `required` and `optional` input names, or
+`required_one_of` when it accepts alternative selectors; and, for a command
+that returns a list, the list member (`rows`) and its `fields`. Policy values
+are listed only when they are not the safe default. That is enough to call
+most commands. `agent describe <path>` returns one command's full input and
+output schemas, and `agent list --full` returns all of them (about 37 KB).
+
+## Pay only for what you read
+
+Every `agent call` accepts four output flags. They change what is printed,
+never what the command reads or does.
+
+| Flag | Effect |
+| --- | --- |
+| `--fields a,b,c` | Keep these fields of each row (or of the record, for a command without a list), in this order. |
+| `--limit N` | Return at most N rows (1 to 200). |
+| `--offset N` | Skip N rows first. |
+| `--compact` | Print rows as `{"columns":[...],"rows":[[...]]}` and leave out `warnings`, `next_actions`, `artifacts` when empty and `summary` when it is the stock sentence. |
+
+With `--limit` or `--offset`, `data.page` reports `offset`, `returned` and
+`total`, plus `next_offset` while rows remain. The command still reads the
+whole list from OnTrack; the window only limits what is printed.
+
+A field the command does not return, or a window on a command without a list,
+is refused with `INVALID_ARGUMENT` before OnTrack is asked anything, and the
+refusal lists the real fields in `next_actions`. A write command accepts
+`--compact` only. Without any of the flags the output is the unchanged
+`ontrack.agent/v1` envelope.
+
+All Agent envelopes, including `--output agent-json`, are one line. For a
+40-task unit, `bun run bench:tokens` measures the session "discover, list
+projects, list tasks, what is due next" at about 77 KB before these options
+and about 8 KB with them. Most of that is the caller choosing to read less:
+`--compact` alone, with every field kept, halves `tasks.list`.
+`test/agent-token-budget.test.ts` fails if the index or the lean session
+grows past its budget.
+
 The existing `capabilities`, `schema`, and `--output agent-json` commands are a
 broader compatibility Adapter; their schemas describe that adapter's batch-capable
 surfaces. `--output agent-json` returns the stable `ontrack.agent/v1` envelope with a

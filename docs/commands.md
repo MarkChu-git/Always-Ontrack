@@ -60,9 +60,9 @@ next actions.
 | --- | --- | --- |
 | `ontrack` | Open the full-screen task TUI in an interactive terminal | Default human-facing experience |
 | `ontrack welcome` | Open the interactive command launcher explicitly | Useful for scripts/aliases that pass arguments |
-| `ontrack agent list` | List native caller-first commands | Offline; no credential required |
+| `ontrack agent list` | Index of native caller-first commands: inputs and row fields, no schemas | Offline; no credential required. `--full` adds every schema |
 | `ontrack agent describe <command>` | Read a native command's executable schema and policy | Offline; no credential required |
-| `ontrack agent call <command> --input-json <object>` | Execute a native caller-first command | One structured envelope. Current commands: `auth.status`, `projects.list`, `unit.show`, `tutorials.status`, `tasks.list`, `task.show`, `task.prerequisites`, `feedback.list`, `task.resources`, `pdf.task`, `pdf.submission`, `plan.show`, and `submission.status` |
+| `ontrack agent call <command> --input-json <object>` | Execute a native caller-first command | One structured envelope. Output flags: `--fields`, `--limit`, `--offset`, `--compact`. Current commands: `auth.status`, `projects.list`, `unit.show`, `tutorials.status`, `tasks.list`, `task.show`, `task.prerequisites`, `feedback.list`, `task.resources`, `pdf.task`, `pdf.submission`, `plan.show`, and `submission.status` |
 | `ontrack agent stream <command> --input-json <object>` | Run a native caller-first stream | NDJSON envelope frames. Current stream: `feedback.watch` |
 | `ontrack capabilities --output agent-json` | Discover the Agent protocol | Offline; no credential required |
 | `ontrack schema <command> --output agent-json` | Read one command schema | Offline; no credential required |
