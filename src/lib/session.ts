@@ -252,10 +252,24 @@ export async function loadSession(options: SessionPathOptions = {}): Promise<Ses
     // The session path is trusted local operator configuration.
     // codeql[js/path-injection]
     const contents = await readFile(resolveSessionPath(options), 'utf8');
-    return migrateLegacySession(JSON.parse(contents) as SessionData);
+    const parsed: unknown = JSON.parse(contents);
+    return isStoredSession(parsed) ? migrateLegacySession(parsed) : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * A file that parses but is not a session is no session, like one that does
+ * not parse: every caller reads these fields unchecked, and a missing one
+ * surfaced as an "invalid argument" instead of a request to sign in.
+ */
+function isStoredSession(value: unknown): value is SessionData {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const session = value as Record<string, unknown>;
+  return [session.baseUrl, session.username, session.authToken].every(
+    (field) => typeof field === 'string' && field.trim() !== '',
+  );
 }
 
 /** Persist session with restrictive directory/file permissions where supported. */
