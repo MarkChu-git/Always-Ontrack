@@ -6,6 +6,23 @@ import { join } from "node:path";
 const scriptPath = join(import.meta.dir, "..", "scripts", "check-skill-lock.ts");
 let fixtureRoots: readonly string[] = [];
 
+// Not Bun.spawnSync: on CI (Bun 1.3.14) a child started with Bun.spawn soon
+// after a synchronous one sometimes had its exit dropped, and a later test hung.
+async function run(options: {
+  cmd: string[];
+  cwd: string;
+  stdout: "pipe";
+  stderr: "pipe";
+}): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+  const child = Bun.spawn(options);
+  const [exitCode, stdout, stderr] = await Promise.all([
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+  ]);
+  return { exitCode, stdout, stderr };
+}
+
 afterEach(async () => {
   const rootsToRemove = fixtureRoots;
   fixtureRoots = [];
@@ -54,7 +71,7 @@ describe("project skill lock checker", () => {
       "32558c601120f0fa81b3c4745f32d8dee5187a5a96fe7b28ff70fb3d7a032933",
     );
 
-    const result = Bun.spawnSync({
+    const result = await run({
       cmd: [process.execPath, scriptPath],
       cwd: root,
       stdout: "pipe",
@@ -71,7 +88,7 @@ describe("project skill lock checker", () => {
   test("rejects a changed skill directory", async () => {
     const root = await makeFixture("0".repeat(64));
 
-    const result = Bun.spawnSync({
+    const result = await run({
       cmd: [process.execPath, scriptPath],
       cwd: root,
       stdout: "pipe",
@@ -98,7 +115,7 @@ describe("project skill lock checker", () => {
       "utf8",
     );
 
-    const result = Bun.spawnSync({
+    const result = await run({
       cmd: [process.execPath, scriptPath],
       cwd: root,
       stdout: "pipe",
@@ -118,7 +135,7 @@ describe("project skill lock checker", () => {
       "main",
     );
 
-    const result = Bun.spawnSync({
+    const result = await run({
       cmd: [process.execPath, scriptPath],
       cwd: root,
       stdout: "pipe",
@@ -137,7 +154,7 @@ describe("project skill lock checker", () => {
       "32558c601120f0fa81b3c4745f32d8dee5187a5a96fe7b28ff70fb3d7a032933",
     );
 
-    const result = Bun.spawnSync({
+    const result = await run({
       cmd: [process.execPath, scriptPath, "--root", root],
       cwd: root,
       stdout: "pipe",
