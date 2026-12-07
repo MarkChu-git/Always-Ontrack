@@ -321,3 +321,61 @@ test('the refresh cookie pair uses the upstream cookie names', async () => {
     assert.match(seen[0] ?? '', new RegExp(`\\b${name}=`));
   }
 });
+
+// doubtfire-api e28b2a9 (11.1.0-41) "expose the submission file size limit in
+// settings": `GET /settings` carries `maxSubmissionFileSize`, the per-file
+// limit task.rb enforces with a 403 after the body has been received.
+test('getMaxSubmissionFileSize reads the limit and ignores anything that is not one', async () => {
+  const read = (body: unknown) => {
+    stubFetch(() => json(body));
+    return new OnTrackApiClient(session.baseUrl).getMaxSubmissionFileSize();
+  };
+  assert.equal(await read({ externalName: 'OnTrack', maxSubmissionFileSize: 10_000_000 }), 10_000_000);
+  for (const body of [null, 'Request Rejected', {}, { maxSubmissionFileSize: '10000000' }, { maxSubmissionFileSize: 0 }, { maxSubmissionFileSize: -5 }, { maxSubmissionFileSize: 1.5 }]) {
+    assert.equal(await read(body), undefined, JSON.stringify(body));
+  }
+});
+
+function withSizeLimit(limit: unknown, calls: { uploads: FormData[]; comments: number }) {
+  const backend = portfolioOnlyBackend(calls);
+  return (request: Recorded): Response =>
+    request.method === 'GET' && request.path === '/settings'
+      ? json({ externalName: 'OnTrack', maxSubmissionFileSize: limit })
+      : backend(request);
+}
+
+const submitEvidence = (path: string, confirm: boolean) =>
+  applySubmissionUpload(new OnTrackApiClient(session.baseUrl), session, {
+    selector: { projectId: 5, taskDefinitionId: 11 },
+    mode: 'upload',
+    files: [{ path }],
+    allowExternalFile: true,
+    comment: 'Please check section 2.',
+    confirm,
+  });
+
+test('a file over the server limit is refused before any byte of it is sent', async () => {
+  for (const confirm of [true, false]) {
+    const seen = { uploads: [] as FormData[], comments: 0 };
+    stubFetch(withSizeLimit(8, seen)); // the evidence file is 9 bytes
+    await assert.rejects(
+      () => withEvidenceFile((path) => submitEvidence(path, confirm)),
+      /is 9 bytes; this OnTrack accepts at most 8 bytes per file/,
+    );
+    assert.equal(seen.uploads.length, 0);
+  }
+});
+
+test('a file at the limit, and a server that states no limit, both upload', async () => {
+  for (const limit of [9, undefined]) {
+    const seen = { uploads: [] as FormData[], comments: 0 };
+    stubFetch(withSizeLimit(limit, seen));
+    const outcome = await withEvidenceFile((path) => submitEvidence(path, true));
+    assert.equal(outcome.kind, 'completed');
+    assert.equal(seen.uploads.length, 1);
+  }
+  // A server from before 11.1.0-41 has no usable /settings answer at all.
+  const seen = { uploads: [] as FormData[], comments: 0 };
+  stubFetch(portfolioOnlyBackend(seen)); // answers /settings with 500
+  assert.equal((await withEvidenceFile((path) => submitEvidence(path, true))).kind, 'completed');
+});

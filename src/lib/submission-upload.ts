@@ -282,6 +282,18 @@ export async function applySubmissionUpload(
       }
     }),
   );
+  // OnTrack refuses an oversized file (403) only after the whole body has
+  // arrived. The limit is public, so say so before sending anything.
+  const maxFileBytes = await api.getMaxSubmissionFileSize().catch(() => undefined);
+  const oversized = inputDetails.find(
+    (file) => maxFileBytes !== undefined && file.size > maxFileBytes,
+  );
+  if (oversized && maxFileBytes !== undefined) {
+    throw new AgentProtocolError({
+      code: 'INVALID_ARGUMENT',
+      summary: `File "${oversized.key}" is ${oversized.size} bytes; this OnTrack accepts at most ${maxFileBytes} bytes per file.`,
+    });
+  }
   const prepared = prepareSubmission(view, inputDetails);
   const inlineComment = requiresInlineSubmissionComment(view.definition, trigger)
     ? input.comment?.trim()

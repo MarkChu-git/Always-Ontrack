@@ -641,6 +641,26 @@ export class OnTrackApiClient {
   }
 
   /**
+   * The per-file submission size limit the server enforces, in bytes.
+   * doubtfire-api 11.1.0-41 added `maxSubmissionFileSize` to the public
+   * `GET /settings`; an older server, or a body of another shape, gives
+   * `undefined` and the server stays the judge.
+   */
+  async getMaxSubmissionFileSize(): Promise<number | undefined> {
+    const body = await requestJson<unknown>(withApiPath(this.baseUrl, 'settings'), {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+      },
+    });
+    const limit =
+      typeof body === 'object' && body !== null
+        ? (body as { maxSubmissionFileSize?: unknown }).maxSubmissionFileSize
+        : undefined;
+    return typeof limit === 'number' && Number.isSafeInteger(limit) && limit > 0 ? limit : undefined;
+  }
+
+  /**
    * List teaching periods. The route is public upstream, so it carries no
    * credentials. Each row's `active` stays true past `end_date` until marking ends.
    */

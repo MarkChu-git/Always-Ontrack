@@ -95,6 +95,7 @@ const CLIENT_ROUTES: Record<string, string[]> = {
   'app/api/projects_api.rb': ['GET /projects', 'GET /projects/:id'],
   'app/api/units_api.rb': ['GET /units', 'GET /units/:id', 'GET /units/:id/tasks/inbox'],
   'app/api/teaching_periods_public_api.rb': ['GET /teaching_periods'],
+  'app/api/settings_api.rb': ['GET /settings'],
   'app/api/task_prerequisites_api.rb': [
     'GET /units/:unit_id/task_prerequisites',
     'GET /units/:unit_id/task_definitions/:task_def_id/prerequisites',

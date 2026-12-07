@@ -2,7 +2,7 @@
   "branch": "11.1.x",
   "commits": {
     "api": "88f81afea9ea5f4e66ad19cad7947696e8623e11",
-    "web": "e941b1b71e2a8f9020af4dcc03408457d6a629ff"
+    "web": "e2854a9d38f8770c5523bfeec23fbb30bb68a3b9"
   },
   "entities": {
     "UserEntity": [
@@ -982,6 +982,13 @@
       "path": "/teaching_periods",
       "file": "app/api/teaching_periods_public_api.rb",
       "line": 11,
+      "params": []
+    },
+    {
+      "verb": "GET",
+      "path": "/settings",
+      "file": "app/api/settings_api.rb",
+      "line": 8,
       "params": []
     },
     {
