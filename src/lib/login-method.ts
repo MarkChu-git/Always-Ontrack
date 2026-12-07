@@ -44,11 +44,19 @@ export function availableLoginMethods(pairingAvailable: boolean) {
 
 /** Non-interactive fallback when the caller did not pass a method flag. */
 export function defaultLoginMethod(relayAvailable: boolean): LoginMethod {
+  //@ verify
+  //@ ensures (\result === 'pair') === relayAvailable
+  //@ ensures \result !== 'terminal'
   return relayAvailable ? 'pair' : 'browser';
 }
 
 /** Map a typed answer to a method; null means ask again. */
 export function parseLoginMethodChoice(raw: string): LoginMethod | null {
+  //@ verify
+  //@ ensures raw === '1' ==> \result === 'browser'
+  //@ ensures raw === '2' ==> \result === 'pair'
+  //@ ensures raw === '3' ==> \result === 'terminal'
+  //@ ensures raw === '' ==> \result === null
   const trimmed = raw.trim().toLowerCase();
   if (
     trimmed === '1' ||
@@ -107,13 +115,23 @@ export function shouldPromptLoginMethod(
  * `'choose'` so a TTY can pick terminal SSO; the caller maps `'choose'` on a
  * non-TTY to pairing when a relay exists, otherwise this-machine capture.
  */
-export function resolveLoginMethod(options: {
+export interface LoginMethodFlags {
   auto: boolean;
   pairFlag: boolean;
   noPairFlag: boolean;
   sso: boolean;
   relayAvailable: boolean;
-}): LoginMethod | 'choose' {
+}
+
+/** A forced method, or `'choose'` when the caller should ask (or apply its default). */
+export type LoginMethodDecision = 'pair' | 'browser' | 'terminal' | 'choose';
+
+export function resolveLoginMethod(options: LoginMethodFlags): LoginMethodDecision {
+  //@ verify
+  //@ ensures options.sso ==> \result === 'terminal'
+  //@ ensures (\result === 'pair') === (options.pairFlag && !options.sso && !options.auto && !options.noPairFlag)
+  //@ ensures (\result === 'choose') === (!options.sso && !options.auto && !options.noPairFlag && !options.pairFlag)
+  //@ ensures (\result === 'browser') === (!options.sso && (options.auto || options.noPairFlag))
   if (options.sso) {
     return 'terminal';
   }
@@ -123,6 +141,7 @@ export function resolveLoginMethod(options: {
   if (options.pairFlag) {
     return 'pair';
   }
+  //@ skip
   void options.relayAvailable;
   return 'choose';
 }

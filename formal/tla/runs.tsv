@@ -1,0 +1,11 @@
+# id	spec	base cfg	overrides	expect	note
+SessionRenewal	SessionRenewal	SessionRenewal.cfg	-	pass	P-01..P-04, P-06, P-08, P-09 with a rotating server and one crash
+SessionRenewal.norotate	SessionRenewal	SessionRenewal.cfg	Rotate=FALSE	pass	same with upstream 11.1.x behaviour (no rotation)
+SessionRenewal.logout	SessionRenewal	SessionRenewal.cfg	WithLogout=TRUE,LogoutUnderLock=TRUE,MaxCrash=0,+I:LogoutIsFinal,-P:Termination	pass	P-07: sign-out clears local credentials under the refresh lock (src/lib/sign-out.ts)
+SessionRenewal.FINDING-F1	SessionRenewal	SessionRenewal.cfg	+I:CookieNeverStranded	violate:CookieNeverStranded	F-1: crash between response and persistRefreshCookie strands a rotated cookie
+mutant.SessionRenewal.LogoutOutsideLock	SessionRenewal	SessionRenewal.cfg	WithLogout=TRUE,MaxCrash=0,+I:LogoutIsFinal	violate:LogoutIsFinal	F-2 as found: a renewal in flight re-created credentials after logout. Fixed in this change; P-07 can fail
+mutant.SessionRenewal.NoLock	SessionRenewal	SessionRenewal.cfg	Bug_NoLock=TRUE	violate:MutualExclusion	P-01 can fail
+mutant.SessionRenewal.NoRecheck	SessionRenewal	SessionRenewal.cfg	Bug_NoRecheck=TRUE	violate:NoRedundantRenewal	P-02 can fail
+mutant.SessionRenewal.CookieReadOutsideLock	SessionRenewal	SessionRenewal.cfg	Bug_CookieReadOutsideLock=TRUE,MaxCrash=0	violate:NeverUsesRotatedCookie	P-03 can fail
+mutant.SessionRenewal.SaveBeforeCookie	SessionRenewal	SessionRenewal.cfg	Bug_SaveBeforeCookie=TRUE	violate:CookieStoredFirst	P-04 can fail
+mutant.SessionRenewal.ClearOnDecline	SessionRenewal	SessionRenewal.cfg	Bug_ClearOnDecline=TRUE,MaxCrash=1,-I:ReadyImpliesSession	violate:DeclinePreservesStores	P-06 can fail

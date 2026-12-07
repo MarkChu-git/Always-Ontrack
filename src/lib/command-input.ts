@@ -65,6 +65,11 @@ function readFlagValue(
 }
 
 function removeFlagPair(args: readonly string[], flag: string): string[] {
+  //@ verify
+  //@ requires !args.includes(flag) || args.indexOf(flag) + 1 < args.length
+  //@ ensures !args.includes(flag) ==> \result.length === args.length
+  //@ ensures args.includes(flag) ==> \result.length === args.length - 2
+  //@ ensures forall(k: nat, k < \result.length ==> args.includes(\result[k]))
   const index = args.indexOf(flag);
   if (index < 0) return [...args];
   return [...args.slice(0, index), ...args.slice(index + 2)];
