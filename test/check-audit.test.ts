@@ -59,15 +59,18 @@ interface AuditFixture {
 
 // Under a hook, git's own GIT_DIR would point `git init` at the hook's repository,
 // where it can set core.bare = true for every checkout.
-// Synchronous, like the script: on CI an awaited Bun.spawn sometimes never
-// reported the exit of a child that had already exited.
-function git(cwd: string, args: readonly string[]): string {
-  const child = Bun.spawnSync(
+async function git(cwd: string, args: readonly string[]): Promise<string> {
+  const child = Bun.spawn(
     ['git', '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', ...args],
-    { cwd, env: withoutGitRepositoryEnv(), stdout: 'pipe', stderr: 'pipe' },
+    { cwd, env: await withoutGitRepositoryEnv(), stdout: 'pipe', stderr: 'pipe' },
   );
-  assert.equal(child.exitCode, 0, child.stderr.toString());
-  return child.stdout.toString().trim();
+  const [exitCode, stdout, stderr] = await Promise.all([
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+  ]);
+  assert.equal(exitCode, 0, stderr);
+  return stdout.trim();
 }
 
 /** A checkout whose committed bun.lock is the base report and whose working tree holds the head. */
@@ -82,14 +85,14 @@ async function withAuditFixture(
     await mkdir(root);
     await writeFile(join(root, 'package.json'), '{"name":"audit-fixture"}');
     await writeFile(join(root, 'bun.lock'), JSON.stringify(reports.base));
-    git(root, ['init', '--quiet']);
-    git(root, ['add', 'package.json', 'bun.lock']);
-    git(root, [
+    await git(root, ['init', '--quiet']);
+    await git(root, ['add', 'package.json', 'bun.lock']);
+    await git(root, [
       '-c', 'user.name=Audit Test',
       '-c', 'user.email=audit@example.com',
       'commit', '--quiet', '-m', 'base',
     ]);
-    const base = git(root, ['rev-parse', 'HEAD']);
+    const base = await git(root, ['rev-parse', 'HEAD']);
     const head =
       typeof reports.head === 'string' ? reports.head : JSON.stringify(reports.head, null, 2);
     await writeFile(join(root, 'bun.lock'), head);
@@ -207,7 +210,7 @@ test('the diff audit reads the checkout at cwd when a git hook exports GIT_DIR',
   // later process.env edits, so only a fresh process starts with it set.
   await withAuditFixture({ base: sdkReport, head: sdkReport }, async (fixture) => {
     const script = join(import.meta.dir, '..', 'scripts', 'check-audit.ts');
-    const child = Bun.spawnSync(
+    const child = Bun.spawn(
       [
         process.execPath,
         '-e',
@@ -225,9 +228,11 @@ process.exitCode = await runAuditCheck({
         stderr: 'pipe',
       },
     );
-    const exitCode = child.exitCode;
-    const stdout = child.stdout.toString();
-    const stderr = child.stderr.toString();
+    const [exitCode, stdout, stderr] = await Promise.all([
+      child.exited,
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+    ]);
     assert.equal(exitCode, 0, stderr);
     assert.match(stdout, /this change introduces no advisories/);
   });
@@ -285,7 +290,7 @@ test('the audit fails closed and names the command when a child never finishes',
             log: () => {},
             childTimeoutMs: 300,
           }),
-        /fake-bun audit --json did not finish in 300 ms/,
+        /fake-bun audit --json did not finish in 300 ms \(exited=false/,
       );
     },
     stuck,
