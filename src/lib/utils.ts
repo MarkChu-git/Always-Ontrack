@@ -1,5 +1,5 @@
 import { createInterface } from 'node:readline/promises';
-import { stdin as input, stdout as output } from 'node:process';
+import { stdout as output } from 'node:process';
 import { spawn } from 'node:child_process';
 import type {
   FeedbackItem,
@@ -87,7 +87,7 @@ export function parseSsoRedirectUrl(redirectUrl: string): { authToken: string; u
 export async function prompt(
   question: string,
   streams: { stdin: NodeJS.ReadableStream; stdout: NodeJS.WritableStream } = {
-    stdin: input,
+    stdin: process.stdin,
     stdout: output,
   },
 ): Promise<string> {
@@ -121,7 +121,7 @@ export async function prompt(
 
 /** Input masking is only enabled in interactive TTY terminals. */
 export function shouldMaskPromptInput(
-  inputStream: Pick<NodeJS.ReadStream, 'isTTY'> = input,
+  inputStream: Pick<NodeJS.ReadStream, 'isTTY'> = process.stdin,
   outputStream: Pick<NodeJS.WriteStream, 'isTTY'> = output,
 ): boolean {
   return Boolean(inputStream.isTTY && outputStream.isTTY);
@@ -139,7 +139,7 @@ export async function promptHidden(question: string): Promise<string> {
   }
 
   return new Promise<string>((resolvePromise, reject) => {
-    const stdinStream = input;
+    const stdinStream = process.stdin;
     if (!stdinStream.isTTY) {
       resolvePromise('');
       return;
@@ -609,7 +609,7 @@ export function isHeadlessServerEnvironment(
     stdin: Pick<NodeJS.ReadStream, 'isTTY'>;
     stdout: Pick<NodeJS.WriteStream, 'isTTY'>;
   } = {
-    stdin: input,
+    stdin: process.stdin,
     stdout: output,
   },
 ): boolean {

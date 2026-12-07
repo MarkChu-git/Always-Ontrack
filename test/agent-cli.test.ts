@@ -1,94 +1,31 @@
 import { test } from "bun:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { MAX_DOWNLOAD_BYTES } from "../src/lib/api.js";
+import { runCli as runSharedCli, type CliResult } from "./support/cli.ts";
 
-async function runCli(
+function runCli(
   args: string[],
   configRoot: string,
   stdin?: string,
-): Promise<{ stdout: string; stderr: string; exitCode: number }> {
-  return new Promise((resolveResult, reject) => {
-    const child = spawn(
-      process.execPath,
-      [resolve(process.cwd(), "src/cli.ts"), ...args],
-      {
-        cwd: process.cwd(),
-        // HOME too: browser state and the SSO profile live at fixed paths
-        // under it, and logout deletes them.
-        env: {
-          ...process.env,
-          HOME: configRoot,
-          XDG_CONFIG_HOME: configRoot,
-          NO_COLOR: "1",
-        },
-        stdio: ["pipe", "pipe", "pipe"],
-      },
-    );
-    let stdout = "";
-    let stderr = "";
-    child.stdout.setEncoding("utf8");
-    child.stderr.setEncoding("utf8");
-    child.stdout.on("data", (chunk: string) => {
-      stdout += chunk;
-    });
-    child.stderr.on("data", (chunk: string) => {
-      stderr += chunk;
-    });
-    child.once("error", reject);
-    child.once("close", (code) => {
-      resolveResult({ stdout, stderr, exitCode: code ?? 1 });
-    });
-    child.stdin.end(stdin);
-  });
+): Promise<CliResult> {
+  // HOME too: browser state and the SSO profile live at fixed paths
+  // under it, and logout deletes them.
+  return runSharedCli(args, { home: configRoot, stdin });
 }
 
-async function runStreamingCliUntilFirstFrame(
+function runStreamingCliUntilFirstFrame(
   args: string[],
   configRoot: string,
-): Promise<{ stdout: string; stderr: string; exitCode: number }> {
-  return new Promise((resolveResult, reject) => {
-    const child = spawn(
-      process.execPath,
-      [resolve(process.cwd(), "src/cli.ts"), ...args],
-      {
-        cwd: process.cwd(),
-        env: { ...process.env, HOME: configRoot, XDG_CONFIG_HOME: configRoot, NO_COLOR: "1" },
-        stdio: ["ignore", "pipe", "pipe"],
-      },
-    );
-    let stdout = "";
-    let stderr = "";
-    const deadline = setTimeout(() => {
-      child.kill("SIGINT");
-      reject(
-        new Error(`Timed out waiting for streaming frame: ${args.join(" ")}`),
-      );
-    }, 5_000);
-    child.stdout.setEncoding("utf8");
-    child.stderr.setEncoding("utf8");
-    child.stdout.on("data", (chunk: string) => {
-      stdout += chunk;
-      if (stdout.includes("\n")) {
-        child.kill("SIGINT");
-      }
-    });
-    child.stderr.on("data", (chunk: string) => {
-      stderr += chunk;
-    });
-    child.once("error", (error) => {
-      clearTimeout(deadline);
-      reject(error);
-    });
-    child.once("close", (code) => {
-      clearTimeout(deadline);
-      resolveResult({ stdout, stderr, exitCode: code ?? 1 });
-    });
+): Promise<CliResult> {
+  return runSharedCli(args, {
+    home: configRoot,
+    interruptAfterFirstLine: true,
+    timeoutMs: 5_000,
   });
 }
 

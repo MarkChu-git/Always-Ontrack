@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { test } from 'bun:test';
+import { runCli as runSharedCli } from './support/cli.js';
 import { toWhoAmIView } from '../src/lib/whoami.js';
 import type { SessionData } from '../src/lib/types.js';
 
@@ -74,31 +74,8 @@ async function runCliWhoAmI(args: string[]): Promise<{ stdout: string; stderr: s
   await mkdir(join(configRoot, 'ontrack-cli'), { recursive: true });
   await writeFile(sessionPath, JSON.stringify(makeSession()), 'utf8');
 
-  const cliPath = resolve(process.cwd(), 'src/cli.ts');
-  const commandArgs = [cliPath, 'whoami', ...args];
-
   try {
-    return await new Promise((resolveResult, reject) => {
-      const child = spawn(process.execPath, commandArgs, {
-        cwd: process.cwd(),
-        env: { ...process.env, XDG_CONFIG_HOME: configRoot, NO_COLOR: '1' },
-        stdio: ['ignore', 'pipe', 'pipe'],
-      });
-      let stdout = '';
-      let stderr = '';
-      child.stdout.setEncoding('utf8');
-      child.stderr.setEncoding('utf8');
-      child.stdout.on('data', (chunk: string) => {
-        stdout += chunk;
-      });
-      child.stderr.on('data', (chunk: string) => {
-        stderr += chunk;
-      });
-      child.once('error', reject);
-      child.once('close', (code) => {
-        resolveResult({ stdout, stderr, exitCode: code ?? 1 });
-      });
-    });
+    return await runSharedCli(['whoami', ...args], { home: configRoot });
   } finally {
     await rm(configRoot, { recursive: true, force: true });
   }

@@ -1,41 +1,14 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { test } from 'bun:test';
+import { runCli as runSharedCli, type CliResult } from './support/cli.js';
 
-async function runCli(
-  args: string[],
-  configRoot: string,
-): Promise<{ stdout: string; stderr: string; exitCode: number }> {
-  return new Promise((resolveResult, reject) => {
-    const child = spawn(process.execPath, [resolve(process.cwd(), 'src/cli.ts'), ...args], {
-      cwd: process.cwd(),
-      env: {
-        ...process.env,
-        XDG_CONFIG_HOME: configRoot,
-        NO_COLOR: '1',
-      },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let stdout = '';
-    let stderr = '';
-    child.stdout.setEncoding('utf8');
-    child.stderr.setEncoding('utf8');
-    child.stdout.on('data', (chunk: string) => {
-      stdout += chunk;
-    });
-    child.stderr.on('data', (chunk: string) => {
-      stderr += chunk;
-    });
-    child.once('error', reject);
-    child.once('close', (code) => {
-      resolveResult({ stdout, stderr, exitCode: code ?? 1 });
-    });
-  });
+function runCli(args: string[], configRoot: string): Promise<CliResult> {
+  return runSharedCli(args, { home: configRoot });
 }
 
 test('tasks and task show use unit definitions when project instances are empty', async () => {

@@ -184,6 +184,7 @@ import {
   AgentProtocolError,
   agentErrorEnvelope,
   agentSuccessEnvelope,
+  clearAgentOutputContext,
   configureAgentOutputContext,
   exitCodeForAgentError,
   getAgentOutputContext,
@@ -4974,8 +4975,8 @@ async function handleNativeAgentCommand(args: string[]): Promise<void> {
 }
 
 /** Top-level command dispatcher. */
-async function main(): Promise<void> {
-  let args = process.argv.slice(2);
+async function main(argv: readonly string[]): Promise<void> {
+  let args = [...argv];
   const entry = resolveCliEntry(args, {
     stdinIsTTY: process.stdin.isTTY === true,
     stdoutIsTTY: process.stdout.isTTY === true,
@@ -5301,7 +5302,7 @@ function normalizeAgentCliError(error: unknown): AgentProtocolError {
   });
 }
 
-main().catch((error) => {
+function reportCliFailure(error: unknown): void {
   const agentContext = getAgentOutputContext();
   if (agentContext) {
     const normalized = normalizeAgentCliError(error);
@@ -5329,4 +5330,24 @@ main().catch((error) => {
     console.error(`Error: ${redacted.message}`);
   }
   process.exitCode = 1;
-});
+}
+
+/**
+ * Run one CLI invocation and return its exit code. The executable below is
+ * the only production caller; tests call it in-process (test/support/cli.ts).
+ * Output still goes to console/process.stdout and the exit code is also left
+ * in process.exitCode, exactly as the executable always did.
+ */
+export async function runCli(argv: readonly string[]): Promise<number> {
+  clearAgentOutputContext();
+  try {
+    await main(argv);
+  } catch (error) {
+    reportCliFailure(error);
+  }
+  return Number(process.exitCode ?? 0);
+}
+
+if (import.meta.main) {
+  void runCli(process.argv.slice(2));
+}

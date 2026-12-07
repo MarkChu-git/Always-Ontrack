@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { createServer, type Server } from 'node:http';
+import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { test } from 'bun:test';
 import {
@@ -12,29 +10,19 @@ import {
   encryptForCli,
   type PairCredentialPayload,
 } from '../src/lib/pair-login.js';
+import { runCli as runSharedCli, type CliResult } from './support/cli.ts';
+import { cleanupTestHome, makeTestHome, type TestHome } from './support/temp-home.ts';
 
 /**
- * End-to-end tests: run the real CLI as a subprocess against a loopback mock
- * of the OnTrack API, with both credential stores isolated into temp homes.
+ * End-to-end tests: run the real CLI dispatcher (in-process by default, see
+ * test/support/cli.ts) against a loopback mock of the OnTrack API, with both
+ * credential stores isolated into temp homes.
  *
  * Covered lifecycle:
  *   login (token exchange) -> persisted session + week-long refresh cookie
  *   expired session -> silent HTTP renewal via the refresh cookie
  *   declined refresh cookie -> human-verification error, credential preserved
  */
-
-interface CliResult {
-  stdout: string;
-  stderr: string;
-  exitCode: number;
-}
-
-interface TestHome {
-  xdgConfigHome: string;
-  home: string;
-  sessionPath: string;
-  browserStatePath: string;
-}
 
 interface MockHits {
   authExchange: number;
@@ -59,66 +47,15 @@ function runCli(
     onStdout?: (chunk: string) => void;
     /** Piped to the CLI, then closed; without it stdin is at EOF from the start. */
     stdin?: string;
-    /** Kill a CLI that blocks, e.g. on a prompt that never gets an answer. */
+    /** Give up on a CLI that blocks, e.g. on a prompt that never gets an answer. */
     timeoutMs?: number;
   } = {},
 ): Promise<CliResult> {
-  return new Promise((resolveResult, reject) => {
-    const child = spawn(process.execPath, [resolve(process.cwd(), 'src/cli.ts'), ...args], {
-      cwd: process.cwd(),
-      env: {
-        ...process.env,
-        XDG_CONFIG_HOME: home.xdgConfigHome,
-        HOME: home.home,
-        NO_COLOR: '1',
-        ...options.env,
-      },
-      stdio: [options.stdin === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
-    });
-    if (options.stdin !== undefined) {
-      child.stdin?.end(options.stdin);
-    }
-    const killTimer =
-      options.timeoutMs === undefined
-        ? undefined
-        : setTimeout(() => child.kill('SIGKILL'), options.timeoutMs);
-    child.once('close', () => clearTimeout(killTimer));
-    let stdout = '';
-    let stderr = '';
-    child.stdout.setEncoding('utf8');
-    child.stderr.setEncoding('utf8');
-    child.stdout.on('data', (chunk: string) => {
-      stdout += chunk;
-      options.onStdout?.(chunk);
-    });
-    child.stderr.on('data', (chunk: string) => {
-      stderr += chunk;
-    });
-    child.once('error', reject);
-    child.once('close', (code) => {
-      resolveResult({ stdout, stderr, exitCode: code ?? 1 });
-    });
-  });
+  return runSharedCli(args, { home: home.home, xdgConfigHome: home.xdgConfigHome, ...options });
 }
 
-async function makeHome(): Promise<TestHome> {
-  const root = await mkdtemp(join(tmpdir(), 'ontrack-e2e-'));
-  const xdgConfigHome = join(root, 'xdg');
-  const home = join(root, 'home');
-  // The managed browser-state store refuses directories group/other can access.
-  await mkdir(join(xdgConfigHome, 'ontrack-cli'), { recursive: true, mode: 0o700 });
-  await mkdir(join(home, '.config', 'ontrack-cli'), { recursive: true, mode: 0o700 });
-  return {
-    xdgConfigHome,
-    home,
-    sessionPath: join(xdgConfigHome, 'ontrack-cli', 'session.json'),
-    browserStatePath: join(home, '.config', 'ontrack-cli', 'browser-state.json'),
-  };
-}
-
-async function cleanupHome(home: TestHome): Promise<void> {
-  await rm(resolve(home.xdgConfigHome, '..'), { recursive: true, force: true });
-}
+const makeHome = (): Promise<TestHome> => makeTestHome('ontrack-e2e-');
+const cleanupHome = cleanupTestHome;
 
 function refreshCookiePair(expires: Date): string[] {
   const expiresAttr = expires.toUTCString();
@@ -449,9 +386,22 @@ test(
   30_000,
 );
 
-/** Minimal in-memory pairing relay: PUT stores, GET reads-and-deletes. */
-async function startMockRelay(): Promise<{ server: Server; relayUrl: string }> {
+/**
+ * Minimal in-memory pairing relay: PUT stores, GET reads-and-deletes.
+ *
+ * The real relay answers an empty mailbox with 404 and the CLI polls again
+ * two seconds later. `emptyMailbox: 'not-found'` reproduces that; the default
+ * holds the first GET open until the envelope arrives, so tests about what
+ * happens after delivery do not each sleep through a poll interval.
+ */
+async function startMockRelay(
+  options: { emptyMailbox?: 'not-found' | 'hold' } = {},
+): Promise<{ server: Server; relayUrl: string }> {
   const mailboxes = new Map<string, string>();
+  const waiting = new Map<string, ServerResponse>();
+  const deliver = (response: ServerResponse, body: string): void => {
+    response.writeHead(200, { 'content-type': 'application/json' }).end(body);
+  };
   const server = createServer((request, response) => {
     void (async () => {
       const match = /^\/m\/([0-9a-f]{64})$/.exec(request.url ?? '');
@@ -465,20 +415,28 @@ async function startMockRelay(): Promise<{ server: Server; relayUrl: string }> {
           response.writeHead(409).end();
           return;
         }
-        mailboxes.set(match[1], body);
+        const reader = waiting.get(match[1]);
+        if (reader) {
+          waiting.delete(match[1]);
+          deliver(reader, body);
+        } else {
+          mailboxes.set(match[1], body);
+        }
         response.writeHead(200, { 'content-type': 'application/json' }).end('{}');
         return;
       }
       if (request.method === 'GET') {
         const body = mailboxes.get(match[1]);
         if (body === undefined) {
-          response.writeHead(404).end();
+          if (options.emptyMailbox === 'not-found' || waiting.has(match[1])) {
+            response.writeHead(404).end();
+          } else {
+            waiting.set(match[1], response);
+          }
           return;
         }
         mailboxes.delete(match[1]);
-        response
-          .writeHead(200, { 'content-type': 'application/json' })
-          .end(body);
+        deliver(response, body);
         return;
       }
       response.writeHead(405).end();
@@ -605,7 +563,7 @@ test(
     const { server, baseUrl, hits } = await startPairableOnTrackMock({
       exchange: 'expired',
     });
-    const relay = await startMockRelay();
+    const relay = await startMockRelay({ emptyMailbox: 'not-found' });
 
     try {
       const login = await runPairingLogin({
