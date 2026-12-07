@@ -5346,6 +5346,10 @@ export async function runCli(argv: readonly string[]): Promise<number> {
     await main(argv);
   } catch (error) {
     reportCliFailure(error);
+  } finally {
+    // The context is module state. An in-process caller runs many
+    // invocations in one process and must not inherit the last one's.
+    clearAgentOutputContext();
   }
   return Number(process.exitCode ?? 0);
 }
