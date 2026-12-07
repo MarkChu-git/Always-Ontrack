@@ -24,22 +24,6 @@ export interface AuditCheckOptions {
 
 let childTimeoutMs = 120_000;
 
-/** What Linux knows about a process and its children, for a timeout report. */
-function describeProcess(pid: number): string {
-  try {
-    const ps = Bun.spawnSync(['ps', '-o', 'pid,ppid,stat,etime,args', '--pid', String(pid), '--ppid', String(pid)]);
-    return ps.stdout.toString().trim().replaceAll('\n', ' | ');
-  } catch {
-    return 'ps unavailable';
-  }
-}
-
-interface Captured {
-  readonly exitCode: number;
-  readonly stdout: string;
-  readonly stderr: string;
-}
-
 /**
  * `process.env` without the variables `git rev-parse --local-env-vars` lists.
  * Git exports GIT_DIR and the rest to hooks; a hook run from a linked worktree
@@ -52,45 +36,37 @@ export function withoutGitRepositoryEnv(): Record<string, string | undefined> {
   return env;
 }
 
-async function capture(
+/**
+ * Run one child to completion. Synchronous on purpose: on CI (Bun 1.3.14) an
+ * awaited `Bun.spawn` sometimes never reported the exit of a child that had
+ * already exited, and the gate waited on a zombie. A child that really does
+ * not finish is killed, and the audit fails closed naming it.
+ */
+function capture(
   command: readonly string[],
   cwd: string,
   env?: Record<string, string | undefined>,
-): Promise<Captured> {
-  const child = Bun.spawn([...command], { cwd, env, stdout: 'pipe', stderr: 'pipe' });
-  const settled = { exited: false, stdout: false, stderr: false };
-  let watchdog: ReturnType<typeof setTimeout> | undefined;
-  // A child that never finishes would hang the gate; fail closed and say
-  // which command it was and what was still outstanding.
-  const timedOut = new Promise<never>((_, reject) => {
-    watchdog = setTimeout(() => {
-      const state = `exited=${settled.exited} stdout=${settled.stdout} stderr=${settled.stderr} exitCode=${child.exitCode}`;
-      const processes = describeProcess(child.pid);
-      child.kill('SIGKILL');
-      reject(
-        new Error(
-          `${command.join(' ')} did not finish in ${childTimeoutMs} ms (${state}; ${processes})`,
-        ),
-      );
-    }, childTimeoutMs);
+): Captured {
+  const child = Bun.spawnSync([...command], {
+    cwd,
+    env,
+    stdout: 'pipe',
+    stderr: 'pipe',
+    timeout: childTimeoutMs,
+    killSignal: 'SIGKILL',
   });
-  try {
-    const [exitCode, stdout, stderr] = await Promise.race([
-      Promise.all([
-        child.exited.then((code) => ((settled.exited = true), code)),
-        new Response(child.stdout).text().then((text) => ((settled.stdout = true), text)),
-        new Response(child.stderr).text().then((text) => ((settled.stderr = true), text)),
-      ]),
-      timedOut,
-    ]);
-    return { exitCode, stdout, stderr };
-  } finally {
-    clearTimeout(watchdog);
+  if (child.exitedDueToTimeout || child.exitCode === null) {
+    throw new Error(`${command.join(' ')} did not finish in ${childTimeoutMs} ms`);
   }
+  return {
+    exitCode: child.exitCode,
+    stdout: child.stdout.toString(),
+    stderr: child.stderr.toString(),
+  };
 }
 
 /** Run git on the repository at `cwd`, even under a hook that set GIT_DIR. */
-function captureGit(args: readonly string[], cwd: string): Promise<Captured> {
+function captureGit(args: readonly string[], cwd: string): Captured {
   return capture(['git', ...args], cwd, withoutGitRepositoryEnv());
 }
 
@@ -141,7 +117,7 @@ export function introducedAdvisories(
  * advisories; any other failure, or output that is not a report, fails closed.
  */
 async function auditDirectory(cwd: string, runtime: string): Promise<Advisory[]> {
-  const { exitCode, stdout, stderr } = await capture([runtime, 'audit', '--json'], cwd);
+  const { exitCode, stdout, stderr } = capture([runtime, 'audit', '--json'], cwd);
   if (exitCode !== 0 && exitCode !== 1) {
     throw new Error(`bun audit failed with exit code ${exitCode}: ${stderr.trim()}`);
   }
@@ -154,7 +130,7 @@ async function auditDirectory(cwd: string, runtime: string): Promise<Advisory[]>
 
 async function dependenciesChanged(base: string, cwd: string): Promise<boolean> {
   // `git diff --quiet` exits 0 when the files match base and 1 when they differ.
-  const { exitCode, stderr } = await captureGit(
+  const { exitCode, stderr } = captureGit(
     ['diff', '--quiet', base, '--', 'package.json', 'bun.lock'],
     cwd,
   );
@@ -168,7 +144,7 @@ async function writeBaseManifests(base: string, cwd: string): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), 'ontrack-audit-base-'));
   try {
     for (const file of ['package.json', 'bun.lock']) {
-      const { exitCode, stdout, stderr } = await captureGit(['show', `${base}:${file}`], cwd);
+      const { exitCode, stdout, stderr } = captureGit(['show', `${base}:${file}`], cwd);
       if (exitCode !== 0) {
         throw new Error(`git show ${base}:${file} failed: ${stderr.trim()}`);
       }
@@ -219,8 +195,6 @@ export async function runAuditCheck(options: AuditCheckOptions): Promise<number>
   }
   const baseDirectory = await writeBaseManifests(base, cwd);
   try {
-    // One after the other: on CI (Bun 1.3.14) two audits started together
-    // sometimes left one child's exit unreported, and the check never ended.
     const baseAdvisories = await auditDirectory(baseDirectory, runtime);
     const headAdvisories = await auditDirectory(cwd, runtime);
     const introduced = introducedAdvisories(headAdvisories, baseAdvisories);
