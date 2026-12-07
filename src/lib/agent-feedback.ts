@@ -15,6 +15,7 @@ import {
 } from "./agent-protocol.js";
 import {
   contractAliasedValue as aliasedValue,
+  contractBoolean as booleanValue,
   contractPositiveInteger as positiveInteger,
   contractRecord as recordValue,
   contractRfc3339Timestamp as rfc3339Timestamp,
@@ -78,13 +79,6 @@ function notFound(summary: string): never {
 
 function conflict(summary: string): never {
   throw new AgentProtocolError({ code: 'CONFLICT', summary });
-}
-
-function booleanValue(value: unknown, context: string): boolean {
-  if (typeof value !== 'boolean') {
-    remoteFailure(`OnTrack returned an invalid ${context}.`);
-  }
-  return value;
 }
 
 function feedbackId(item: Record<string, unknown>): number | null {

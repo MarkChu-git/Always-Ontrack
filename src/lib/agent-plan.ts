@@ -5,6 +5,13 @@ import type {
 import { agentPlanShowOutputSchema } from './agent-commands.js';
 import { AgentProtocolError } from './agent-protocol.js';
 import {
+  contractNonNegativeInteger as nonNegativeInteger,
+  contractPositiveInteger as positiveInteger,
+  contractRecord as recordValue,
+  hasOwnField as own,
+  remoteContractFailure as remoteFailure,
+} from './agent-contract.js';
+import {
   buildPlannerViews,
   type RawTaskPrerequisite,
 } from './planner.js';
@@ -15,35 +22,6 @@ const MAX_PLAN_TASKS = 200;
 const MAX_PLAN_PREREQUISITES = 200;
 const MAX_PLAN_OUTPUT_BYTES = 512 * 1024;
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/u;
-
-function remoteFailure(summary: string): never {
-  throw new AgentProtocolError({ code: 'REMOTE_UNAVAILABLE', summary });
-}
-
-function own(record: Record<string, unknown>, key: string): boolean {
-  return Object.prototype.hasOwnProperty.call(record, key);
-}
-
-function recordValue(value: unknown, context: string): Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    remoteFailure(`OnTrack returned malformed ${context} metadata.`);
-  }
-  return value as Record<string, unknown>;
-}
-
-function positiveInteger(value: unknown, context: string): number {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) {
-    remoteFailure(`OnTrack returned an invalid ${context}.`);
-  }
-  return value;
-}
-
-function nonNegativeInteger(value: unknown, context: string): number {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
-    remoteFailure(`OnTrack returned an invalid ${context}.`);
-  }
-  return value;
-}
 
 function safeText(value: unknown, maxLength: number, context: string): string {
   if (typeof value !== 'string') {

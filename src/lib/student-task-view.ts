@@ -71,22 +71,18 @@ export interface StudentTaskViewSelector {
   all?: boolean;
 }
 
-function recordValue(value: unknown): Record<string, unknown> | undefined {
+export function recordValue(value: unknown): Record<string, unknown> | undefined {
   return typeof value === 'object' && value !== null
     ? (value as Record<string, unknown>)
     : undefined;
 }
 
-function integerValue(value: unknown): number | undefined {
+export function integerValue(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isInteger(value) ? value : undefined;
 }
 
-function stringValue(value: unknown): string | undefined {
+export function stringValue(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
-}
-
-function arrayValue(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
 }
 
 function projectTargetGrade(project: ProjectSummary): number | undefined {

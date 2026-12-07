@@ -1,4 +1,9 @@
-import type { StudentTaskReference, StudentTaskView } from './student-task-view.js';
+import {
+  recordValue,
+  stringValue,
+  type StudentTaskReference,
+  type StudentTaskView,
+} from './student-task-view.js';
 import type { TaskUploadRequirement } from './types.js';
 
 export type SubmissionPdfState = 'unavailable' | 'processing' | 'ready';
@@ -75,16 +80,6 @@ export type SubmissionAttemptEvent =
   | { type: 'upload_rejected'; at: string }
   | { type: 'upload_outcome_unknown'; at: string }
   | { type: 'cancel'; at: string };
-
-function recordValue(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === 'object' && value !== null
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
-
-function stringValue(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
-}
 
 function booleanValue(value: unknown): boolean {
   return value === true;

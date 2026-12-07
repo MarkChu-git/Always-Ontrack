@@ -50,6 +50,13 @@ export function contractNonNegativeInteger(
   return value;
 }
 
+export function contractBoolean(value: unknown, context: string): boolean {
+  if (typeof value !== 'boolean') {
+    remoteContractFailure(`OnTrack returned an invalid ${context}.`);
+  }
+  return value;
+}
+
 export function contractSafeText(
   value: unknown,
   maxLength: number,

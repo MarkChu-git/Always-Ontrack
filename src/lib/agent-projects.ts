@@ -8,6 +8,7 @@ import {
 } from './agent-protocol.js';
 import {
   contractAliasedValue as aliasedValue,
+  contractBoolean as booleanValue,
   contractNonNegativeInteger as nonNegativeInteger,
   contractProjectUnit as projectUnit,
   contractRecord as recordValue,
@@ -29,13 +30,6 @@ type AgentProjectCapabilities = Pick<
   | 'portfolio_available'
   | 'escalation_attempts_remaining'
 >;
-
-function booleanValue(value: unknown, context: string): boolean {
-  if (typeof value !== 'boolean') {
-    remoteFailure(`OnTrack returned an invalid ${context}.`);
-  }
-  return value;
-}
 
 function projectCapabilities(
   project: Record<string, unknown>,
