@@ -36,7 +36,25 @@ async function runStep(
     stdout: 'pipe',
     stderr: 'pipe',
   });
-  const [exitCode, stdout] = await Promise.all([child.exited, new Response(child.stdout).text()]);
+  const seen = { exited: false, stdout: false };
+  const watchdog = setTimeout(() => {
+    const sh = (command: string): string =>
+      Bun.spawnSync(['bash', '-c', command]).stdout.toString().trim();
+    console.error(
+      [
+        `DIAG runStep hung: exited=${seen.exited} stdout=${seen.stdout} exitCode=${child.exitCode} pid=${child.pid}`,
+        `DIAG child: ${sh(`ps -o pid,ppid,stat,etime,args --pid ${child.pid} --ppid ${child.pid}`)}`,
+        `DIAG own fds: ${sh(`ls -l /proc/${process.pid}/fd | awk '{print $9 $10 $11}' | tr '\\n' ' '`)}`,
+        `DIAG pipe holders: ${sh(`for p in /proc/[0-9]*; do n=$(ls -l $p/fd 2>/dev/null | grep -c pipe:); [ "$n" -gt 0 ] && echo "$(basename $p):$(tr '\\0' ' ' < $p/cmdline | cut -c1-60):$(ls -l $p/fd 2>/dev/null | grep -o 'pipe:\\[[0-9]*\\]' | sort -u | tr '\\n' ',')"; done | tr '\\n' ';'`)}`,
+        `DIAG children of test process: ${sh(`ps -o pid,stat,etime,args --ppid ${process.pid} | tr '\\n' '|'`)}`,
+      ].join('\n'),
+    );
+  }, 3_000);
+  const [exitCode, stdout] = await Promise.all([
+    child.exited.then((code) => ((seen.exited = true), code)),
+    new Response(child.stdout).text().then((text) => ((seen.stdout = true), text)),
+  ]);
+  clearTimeout(watchdog);
   return { exitCode, stdout };
 }
 
