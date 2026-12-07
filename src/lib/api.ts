@@ -223,8 +223,19 @@ async function requestJson<T>(
     ? await readBoundedJsonResponse(response, maxResponseBytes)
     : contentType.includes('application/json')
       ? await readJsonResponse(response)
-      : await response.text();
+      : rejectHtmlPage(await response.text());
   return body as T;
+}
+
+/**
+ * A web application firewall in front of OnTrack can answer 200 with its own
+ * HTML page. That is never an API payload, so it must not reach an adapter.
+ */
+function rejectHtmlPage(text: string): string {
+  if (/^\s*(?:<!doctype\s+html\b|<html\b)/i.test(text)) {
+    throw new InvalidJsonResponseError();
+  }
+  return text;
 }
 
 async function readJsonResponse(response: Response): Promise<unknown> {
@@ -318,6 +329,8 @@ export interface SubmissionUploadFile {
 /** Optional behavior switches for upload submission endpoint. */
 export interface UploadSubmissionOptions {
   trigger?: SubmissionTrigger;
+  /** Stored by the server with the submission; required for portfolio-only tasks. */
+  comment?: string;
 }
 
 /** Perform binary request with retry and consistent error handling. */
@@ -562,6 +575,16 @@ function withFlexibleApiPath(baseUrl: string, path: string): string {
   return withApiPath(baseUrl, normalized);
 }
 
+/**
+ * Cookie header for the refresh-cookie pair. Values come from the local
+ * restricted store; strip anything that could break header framing.
+ */
+function refreshCookieHeader(cookie: { username: string; refreshToken: string }): string {
+  const safeToken = cookie.refreshToken.replace(/[;\r\n]/g, '');
+  const safeUsername = cookie.username.replace(/[;\r\n]/g, '');
+  return `refresh_token=${safeToken}; username=${safeUsername}`;
+}
+
 /** Auth header contract required by OnTrack API. */
 function authHeaders(session: SessionData): HeadersInit {
   return {
@@ -604,8 +627,25 @@ export class OnTrackApiClient {
   }
 
   /** Read server-advertised authentication mode (SSO/manual metadata). */
-  getAuthMethod(): Promise<AuthMethodResponse> {
-    return requestJson<AuthMethodResponse>(withApiPath(this.baseUrl, 'auth/method'), {
+  async getAuthMethod(): Promise<AuthMethodResponse> {
+    const body = await requestJson<unknown>(withApiPath(this.baseUrl, 'auth/method'), {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+      },
+    });
+    // A proxy can answer 200 with `null` or a text page; callers read fields off this.
+    return typeof body === 'object' && body !== null && !Array.isArray(body)
+      ? (body as AuthMethodResponse)
+      : {};
+  }
+
+  /**
+   * List teaching periods. The route is public upstream, so it carries no
+   * credentials. Each row's `active` stays true past `end_date` until marking ends.
+   */
+  listTeachingPeriods(): Promise<unknown> {
+    return requestJson<unknown>(withApiPath(this.baseUrl, 'teaching_periods'), {
       method: 'GET',
       headers: {
         Accept: 'application/json',
@@ -657,17 +697,13 @@ export class OnTrackApiClient {
     username: string;
     refreshToken: string;
   }): Promise<CapturedSignIn | null> {
-    // Cookie values come from the local restricted store; strip anything that
-    // could break header framing before they reach the Cookie header.
-    const safeToken = cookie.refreshToken.replace(/[;\r\n]/g, '');
-    const safeUsername = cookie.username.replace(/[;\r\n]/g, '');
     let response: Response;
     try {
       response = await fetchOnTrack(withApiPath(this.baseUrl, 'auth/access-token'), {
         method: 'POST',
         headers: {
           Accept: 'application/json',
-          Cookie: `refresh_token=${safeToken}; username=${safeUsername}`,
+          Cookie: refreshCookieHeader(cookie),
         },
       });
     } catch {
@@ -700,13 +736,21 @@ export class OnTrackApiClient {
     };
   }
 
-  /** Revoke remote auth session (best effort). */
-  signOut(session: SessionData): Promise<unknown> {
+  /**
+   * Revoke the remote auth session (best effort). The server destroys the
+   * refresh token only when the request carries its cookie, so pass the stored
+   * pair or it stays valid until it expires.
+   */
+  signOut(
+    session: SessionData,
+    refreshCookie?: { username: string; refreshToken: string } | null,
+  ): Promise<unknown> {
     return requestJson(withApiPath(this.baseUrl, 'auth?remember=false'), {
       method: 'DELETE',
       headers: {
         Accept: 'application/json',
         ...authHeaders(this.activeSession(session)),
+        ...(refreshCookie ? { Cookie: refreshCookieHeader(refreshCookie) } : {}),
       },
     });
   }
@@ -994,6 +1038,9 @@ export class OnTrackApiClient {
 
     if (options?.trigger) {
       form.append('trigger', options.trigger);
+    }
+    if (options?.comment) {
+      form.append('comment', options.comment);
     }
 
     return requestJson(

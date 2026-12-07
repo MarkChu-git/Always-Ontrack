@@ -1,0 +1,1335 @@
+{
+  "branch": "11.1.x",
+  "commits": {
+    "api": "88f81afea9ea5f4e66ad19cad7947696e8623e11",
+    "web": "e941b1b71e2a8f9020af4dcc03408457d6a629ff"
+  },
+  "entities": {
+    "UserEntity": [
+      {
+        "name": "id"
+      },
+      {
+        "name": "student_id",
+        "condition": "unless: :minimal"
+      },
+      {
+        "name": "email"
+      },
+      {
+        "name": "first_name"
+      },
+      {
+        "name": "last_name"
+      },
+      {
+        "name": "username"
+      },
+      {
+        "name": "nickname"
+      },
+      {
+        "name": "receive_task_notifications",
+        "condition": "unless: :minimal"
+      },
+      {
+        "name": "receive_portfolio_notifications",
+        "condition": "unless: :minimal"
+      },
+      {
+        "name": "receive_feedback_notifications",
+        "condition": "unless: :minimal"
+      },
+      {
+        "name": "opt_in_to_research",
+        "condition": "unless: :minimal"
+      },
+      {
+        "name": "has_run_first_time_setup",
+        "condition": "unless: :minimal"
+      },
+      {
+        "name": "timezone",
+        "condition": "unless: :minimal"
+      },
+      {
+        "name": "auto_timezone",
+        "condition": "unless: :minimal"
+      },
+      {
+        "name": "created_at",
+        "condition": "unless: :minimal"
+      },
+      {
+        "name": "accepted_tii_eula",
+        "condition": "unless: :minimal, if: ->(user, options) { TurnItIn.enabled? }"
+      },
+      {
+        "name": "system_role",
+        "condition": "unless: :minimal"
+      },
+      {
+        "name": "observe_all_units",
+        "condition": "unless: :minimal"
+      }
+    ],
+    "MinimalUserEntity": [
+      {
+        "name": "id"
+      },
+      {
+        "name": "email"
+      },
+      {
+        "name": "first_name"
+      },
+      {
+        "name": "last_name"
+      },
+      {
+        "name": "username"
+      },
+      {
+        "name": "nickname"
+      }
+    ],
+    "MinimalUnitEntity": [
+      {
+        "name": "code"
+      },
+      {
+        "name": "id"
+      },
+      {
+        "name": "name"
+      },
+      {
+        "name": "my_role"
+      },
+      {
+        "name": "teaching_period_id",
+        "omittedWhenNil": true
+      },
+      {
+        "name": "start_date",
+        "dateOnly": true
+      },
+      {
+        "name": "end_date",
+        "dateOnly": true
+      },
+      {
+        "name": "last_teaching_date",
+        "dateOnly": true
+      },
+      {
+        "name": "active"
+      },
+      {
+        "name": "grade_values"
+      },
+      {
+        "name": "grade_definitions"
+      },
+      {
+        "name": "discuss_timeout_enabled",
+        "condition": "unless: :summary_only"
+      },
+      {
+        "name": "discuss_timeout_active",
+        "condition": "unless: :summary_only"
+      },
+      {
+        "name": "discuss_timeout_expire_days",
+        "condition": "unless: :summary_only"
+      }
+    ],
+    "ProjectEntity": [
+      {
+        "name": "id"
+      },
+      {
+        "name": "campus_id"
+      },
+      {
+        "name": "student",
+        "condition": "if: ->(project, options) { !options[:for_student] || (options[:in_project] && options[:user]&.id != project.user_id) }",
+        "using": "MinimalUserEntity"
+      },
+      {
+        "name": "user_id",
+        "condition": "if: :for_student"
+      },
+      {
+        "name": "unit",
+        "condition": "if: ->(status, options) { options[:for_student] || options[:summary_only] }",
+        "using": "MinimalUnitEntity"
+      },
+      {
+        "name": "unit_id",
+        "condition": "if: :for_student, unless: :summary_only"
+      },
+      {
+        "name": "enrolled",
+        "condition": "unless: :for_student"
+      },
+      {
+        "name": "target_grade"
+      },
+      {
+        "name": "spec_con_days"
+      },
+      {
+        "name": "submitted_grade",
+        "condition": "unless: :summary_only"
+      },
+      {
+        "name": "portfolio_files",
+        "condition": "unless: :summary_only"
+      },
+      {
+        "name": "compile_portfolio",
+        "condition": "unless: :summary_only"
+      },
+      {
+        "name": "portfolio_available"
+      },
+      {
+        "name": "portfolio_submission_date",
+        "condition": "if: :for_staff"
+      },
+      {
+        "name": "uses_draft_learning_summary",
+        "condition": "unless: :summary_only"
+      },
+      {
+        "name": "stats",
+        "condition": "unless: :for_student"
+      },
+      {
+        "name": "tasks",
+        "condition": "unless: :summary_only",
+        "using": "TaskEntity"
+      },
+      {
+        "name": "tutorial_enrolments",
+        "condition": "unless: :summary_only",
+        "using": "TutorialEnrolmentEntity"
+      },
+      {
+        "name": "groups",
+        "condition": "unless: :summary_only",
+        "using": "GroupEntity"
+      },
+      {
+        "name": "grade",
+        "condition": "if: :for_staff"
+      },
+      {
+        "name": "grade_rationale",
+        "condition": "if: :for_staff"
+      },
+      {
+        "name": "escalation_attempts_remaining"
+      }
+    ],
+    "TaskEntity": [
+      {
+        "name": "id"
+      },
+      {
+        "name": "project_id",
+        "omittedWhenNil": true,
+        "condition": "unless: :in_project"
+      },
+      {
+        "name": "task_definition_id"
+      },
+      {
+        "name": "status"
+      },
+      {
+        "name": "due_date",
+        "dateOnly": true
+      },
+      {
+        "name": "submission_date",
+        "omittedWhenNil": true,
+        "dateOnly": true
+      },
+      {
+        "name": "completion_date",
+        "omittedWhenNil": true,
+        "dateOnly": true
+      },
+      {
+        "name": "target_due_date",
+        "omittedWhenNil": true,
+        "dateOnly": true
+      },
+      {
+        "name": "target_start_date",
+        "omittedWhenNil": true,
+        "dateOnly": true
+      },
+      {
+        "name": "discuss_timeout_expiry_date",
+        "omittedWhenNil": true,
+        "dateOnly": true
+      },
+      {
+        "name": "moved_to_discuss_at",
+        "omittedWhenNil": true
+      },
+      {
+        "name": "discuss_timeout_expiry_at",
+        "omittedWhenNil": true
+      },
+      {
+        "name": "extensions"
+      },
+      {
+        "name": "scorm_extensions"
+      },
+      {
+        "name": "submission_access_granted"
+      },
+      {
+        "name": "submission_access_request_error"
+      },
+      {
+        "name": "times_assessed"
+      },
+      {
+        "name": "grade",
+        "omittedWhenNil": true
+      },
+      {
+        "name": "quality_pts",
+        "omittedWhenNil": true
+      },
+      {
+        "name": "include_in_portfolio"
+      },
+      {
+        "name": "similarity_flag",
+        "condition": "unless: :update_only"
+      },
+      {
+        "name": "num_new_comments",
+        "condition": "unless: :update_only"
+      },
+      {
+        "name": "new_stats",
+        "condition": "if: :update_only"
+      },
+      {
+        "name": "other_projects",
+        "omittedWhenNil": true,
+        "condition": "if: :include_other_projects"
+      }
+    ],
+    "UnitEntity": [
+      {
+        "name": "code"
+      },
+      {
+        "name": "id"
+      },
+      {
+        "name": "name"
+      },
+      {
+        "name": "my_role"
+      },
+      {
+        "name": "main_convenor_id",
+        "condition": "unless: :summary_only"
+      },
+      {
+        "name": "main_convenor_user_id",
+        "condition": "if: :summary_only"
+      },
+      {
+        "name": "description"
+      },
+      {
+        "name": "teaching_period_id",
+        "omittedWhenNil": true
+      },
+      {
+        "name": "start_date",
+        "dateOnly": true
+      },
+      {
+        "name": "end_date",
+        "dateOnly": true
+      },
+      {
+        "name": "last_teaching_date",
+        "dateOnly": true
+      },
+      {
+        "name": "portfolio_auto_generation_date",
+        "omittedWhenNil": true,
+        "condition": "unless: :summary_only, if: lambda { |unit, options| is_staff?(options[:my_role]) }",
+        "dateOnly": true
+      },
+      {
+        "name": "current_unit_week"
+      },
+      {
+        "name": "active"
+      },
+      {
+        "name": "grade_values"
+      },
+      {
+        "name": "grade_definitions"
+      },
+      {
+        "name": "has_main_content_site",
+        "condition": "unless: :summary_only"
+      },
+      {
+        "name": "main_content_site_id",
+        "condition": "unless: :summary_only"
+      },
+      {
+        "name": "content_site_versions",
+        "condition": "unless: :summary_only"
+      },
+      {
+        "name": "content_links",
+        "condition": "unless: :summary_only",
+        "using": "UnitContentLinkEntity"
+      },
+      {
+        "name": "overseer_image_id",
+        "condition": "unless: :summary_only, if: lambda { |unit, options| can_read_unit_config?(options[:my_role]) }"
+      },
+      {
+        "name": "assessment_enabled",
+        "condition": "unless: :summary_only"
+      },
+      {
+        "name": "auto_apply_extension_before_deadline",
+        "condition": "unless: :summary_only, if: lambda { |unit, options| is_staff?(options[:my_role]) }"
+      },
+      {
+        "name": "send_notifications",
+        "condition": "unless: :summary_only, if: lambda { |unit, options| is_staff?(options[:my_role]) }"
+      },
+      {
+        "name": "generate_weekly_summaries",
+        "condition": "unless: :summary_only, if: lambda { |unit, options| is_staff?(options[:my_role]) }"
+      },
+      {
+        "name": "enable_sync_enrolments",
+        "condition": "unless: :summary_only, if: lambda { |unit, options| is_staff?(options[:my_role]) }"
+      },
+      {
+        "name": "enable_sync_timetable",
+        "condition": "unless: :summary_only, if: lambda { |unit, options| is_staff?(options[:my_role]) }"
+      },
+      {
+        "name": "draft_task_definition_id",
+        "condition": "unless: :summary_only, if: lambda { |unit, options| is_staff?(options[:my_role]) }"
+      },
+      {
+        "name": "allow_student_extension_requests",
+        "condition": "unless: :summary_only"
+      },
+      {
+        "name": "extension_weeks_on_resubmit_request",
+        "condition": "unless: :summary_only, if: lambda { |unit, options| is_staff?(options[:my_role]) }"
+      },
+      {
+        "name": "allow_student_change_tutorial",
+        "condition": "unless: :summary_only"
+      },
+      {
+        "name": "allow_flexible_dates",
+        "condition": "unless: :summary_only"
+      },
+      {
+        "name": "mark_late_submissions_as_assess_in_portfolio",
+        "condition": "unless: :summary_only"
+      },
+      {
+        "name": "ilos",
+        "condition": "unless: :summary_only",
+        "using": "LearningOutcomeEntity"
+      },
+      {
+        "name": "tutorial_streams",
+        "condition": "unless: :summary_only",
+        "using": "TutorialStreamEntity"
+      },
+      {
+        "name": "staff",
+        "condition": "unless: :summary_only",
+        "using": "UnitRoleEntity"
+      },
+      {
+        "name": "tutorials",
+        "condition": "unless: :summary_only",
+        "using": "TutorialEntity"
+      },
+      {
+        "name": "task_definitions",
+        "condition": "unless: :summary_only",
+        "using": "TaskDefinitionEntity"
+      },
+      {
+        "name": "group_sets",
+        "condition": "unless: :summary_only",
+        "using": "GroupSetEntity"
+      },
+      {
+        "name": "groups",
+        "condition": "unless: :summary_only",
+        "using": "GroupEntity"
+      },
+      {
+        "name": "feedback_warning_threshold_days",
+        "condition": "unless: :summary_only, if: lambda { |unit, options| is_staff?(options[:my_role]) }"
+      },
+      {
+        "name": "feedback_overflow_threshold_days",
+        "condition": "unless: :summary_only, if: lambda { |unit, options| is_staff?(options[:my_role]) }"
+      },
+      {
+        "name": "discuss_timeout_enabled",
+        "condition": "unless: :summary_only"
+      },
+      {
+        "name": "discuss_timeout_active",
+        "condition": "unless: :summary_only"
+      },
+      {
+        "name": "discuss_timeout_warning_days",
+        "condition": "unless: :summary_only, if: lambda { |unit, options| is_staff?(options[:my_role]) }"
+      },
+      {
+        "name": "discuss_timeout_expire_days",
+        "condition": "unless: :summary_only"
+      },
+      {
+        "name": "enforce_feedback_before_discussed_in_class",
+        "condition": "if: lambda { |unit, options| is_staff?(options[:my_role]) }"
+      }
+    ],
+    "TaskDefinitionEntity": [
+      {
+        "name": "id"
+      },
+      {
+        "name": "abbreviation"
+      },
+      {
+        "name": "name"
+      },
+      {
+        "name": "description"
+      },
+      {
+        "name": "weighting"
+      },
+      {
+        "name": "target_grade"
+      },
+      {
+        "name": "target_date",
+        "dateOnly": true
+      },
+      {
+        "name": "due_date",
+        "dateOnly": true
+      },
+      {
+        "name": "start_date",
+        "dateOnly": true
+      },
+      {
+        "name": "grade_due_dates",
+        "omittedWhenNil": true
+      },
+      {
+        "name": "upload_requirements",
+        "omittedWhenNil": true
+      },
+      {
+        "name": "tutorial_stream_abbr"
+      },
+      {
+        "name": "plagiarism_warn_pct",
+        "condition": "if: ->(unit, options) { staff?(options[:my_role]) }"
+      },
+      {
+        "name": "restrict_status_updates",
+        "condition": "if: ->(unit, options) { staff?(options[:my_role]) }"
+      },
+      {
+        "name": "staff_managed_task"
+      },
+      {
+        "name": "group_set_id",
+        "omittedWhenNil": true
+      },
+      {
+        "name": "has_task_sheet"
+      },
+      {
+        "name": "has_task_resources"
+      },
+      {
+        "name": "has_task_assessment_resources",
+        "condition": "if: ->(unit, options) { staff?(options[:my_role]) }"
+      },
+      {
+        "name": "has_task_assessment_script",
+        "condition": "if: ->(unit, options) { staff?(options[:my_role]) }"
+      },
+      {
+        "name": "has_scorm_data"
+      },
+      {
+        "name": "has_content_link"
+      },
+      {
+        "name": "content_link",
+        "omittedWhenNil": true,
+        "using": "UnitContentLinkEntity"
+      },
+      {
+        "name": "has_task_resource_link"
+      },
+      {
+        "name": "task_resource_link",
+        "omittedWhenNil": true,
+        "using": "UnitContentLinkEntity"
+      },
+      {
+        "name": "scorm_enabled"
+      },
+      {
+        "name": "scorm_allow_review"
+      },
+      {
+        "name": "scorm_bypass_test"
+      },
+      {
+        "name": "scorm_time_delay_enabled"
+      },
+      {
+        "name": "scorm_attempt_limit"
+      },
+      {
+        "name": "has_jplag_report",
+        "condition": "if: ->(unit, options) { staff?(options[:my_role]) }"
+      },
+      {
+        "name": "is_graded"
+      },
+      {
+        "name": "max_quality_pts"
+      },
+      {
+        "name": "overseer_image_id",
+        "omittedWhenNil": true,
+        "condition": "if: ->(unit, options) { staff?(options[:my_role]) }"
+      },
+      {
+        "name": "assessment_enabled"
+      },
+      {
+        "name": "similarity_language",
+        "omittedWhenNil": true,
+        "condition": "if: ->(unit, options) { staff?(options[:my_role]) }"
+      },
+      {
+        "name": "assess_in_portfolio_only"
+      },
+      {
+        "name": "requires_discussion"
+      },
+      {
+        "name": "use_resources_for_jplag_base_code",
+        "condition": "if: ->(unit, options) { staff?(options[:my_role]) }"
+      },
+      {
+        "name": "lock_assessments_to_tutorial_stream",
+        "condition": "if: ->(unit, options) { staff?(options[:my_role]) }"
+      },
+      {
+        "name": "ilos",
+        "using": "LearningOutcomeEntity"
+      },
+      {
+        "name": "discussion_prompts_count"
+      },
+      {
+        "name": "overseer_steps",
+        "using": "OverseerStepEntity"
+      },
+      {
+        "name": "overseer_resource_files",
+        "condition": "if: ->(task_def, options) { staff?(options[:my_role]) }"
+      },
+      {
+        "name": "submission_opens_on"
+      }
+    ],
+    "TaskPrerequisiteEntity": [
+      {
+        "name": "id"
+      },
+      {
+        "name": "task_definition_id"
+      },
+      {
+        "name": "prerequisite_id"
+      },
+      {
+        "name": "task_status"
+      }
+    ],
+    "TutorialEntity": [
+      {
+        "name": "id"
+      },
+      {
+        "name": "meeting_day"
+      },
+      {
+        "name": "meeting_time"
+      },
+      {
+        "name": "meeting_location"
+      },
+      {
+        "name": "abbreviation"
+      },
+      {
+        "name": "campus_id",
+        "omittedWhenNil": true
+      },
+      {
+        "name": "capacity"
+      },
+      {
+        "name": "duration_minutes"
+      },
+      {
+        "name": "tutorial_stream_abbr",
+        "omittedWhenNil": true
+      },
+      {
+        "name": "num_students"
+      },
+      {
+        "name": "tutor_id",
+        "omittedWhenNil": true
+      }
+    ],
+    "TutorialStreamEntity": [
+      {
+        "name": "id"
+      },
+      {
+        "name": "name"
+      },
+      {
+        "name": "abbreviation"
+      },
+      {
+        "name": "activity_type"
+      }
+    ],
+    "TutorialEnrolmentEntity": [
+      {
+        "name": "project_id"
+      },
+      {
+        "name": "tutorial_id"
+      }
+    ],
+    "TeachingPeriodEntity": [
+      {
+        "name": "id"
+      },
+      {
+        "name": "period"
+      },
+      {
+        "name": "year"
+      },
+      {
+        "name": "start_date"
+      },
+      {
+        "name": "end_date"
+      },
+      {
+        "name": "last_teaching_date"
+      },
+      {
+        "name": "active_until"
+      },
+      {
+        "name": "active"
+      },
+      {
+        "name": "breaks",
+        "condition": "if: :include_breaks",
+        "using": "BreakEntity"
+      },
+      {
+        "name": "units",
+        "condition": "if: :full_details"
+      }
+    ],
+    "CommentEntity": [
+      {
+        "name": "id"
+      },
+      {
+        "name": "comment"
+      },
+      {
+        "name": "has_attachment"
+      },
+      {
+        "name": "type"
+      },
+      {
+        "name": "is_new"
+      },
+      {
+        "name": "reply_to_id"
+      },
+      {
+        "name": "created_at"
+      },
+      {
+        "name": "recipient_read_time"
+      },
+      {
+        "name": "author"
+      },
+      {
+        "name": "recipient"
+      }
+    ]
+  },
+  "routes": [
+    {
+      "verb": "POST",
+      "path": "/auth",
+      "file": "app/api/authentication_api.rb",
+      "line": 28,
+      "params": [
+        {
+          "name": "username",
+          "type": "String",
+          "required": true
+        },
+        {
+          "name": "password",
+          "type": "String",
+          "required": false
+        },
+        {
+          "name": "auth_token",
+          "type": "String",
+          "required": false
+        },
+        {
+          "name": "remember",
+          "type": "Boolean",
+          "required": false
+        }
+      ]
+    },
+    {
+      "verb": "POST",
+      "path": "/auth",
+      "file": "app/api/authentication_api.rb",
+      "line": 393,
+      "params": [
+        {
+          "name": "username",
+          "type": "String",
+          "required": true
+        },
+        {
+          "name": "auth_token",
+          "type": "String",
+          "required": true
+        },
+        {
+          "name": "remember",
+          "type": "Boolean",
+          "required": false
+        }
+      ]
+    },
+    {
+      "verb": "GET",
+      "path": "/auth/method",
+      "file": "app/api/authentication_api.rb",
+      "line": 423,
+      "params": []
+    },
+    {
+      "verb": "DELETE",
+      "path": "/auth",
+      "file": "app/api/authentication_api.rb",
+      "line": 474,
+      "params": [
+        {
+          "name": "remember",
+          "type": "Boolean",
+          "required": true
+        }
+      ]
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/access-token",
+      "file": "app/api/authentication_api.rb",
+      "line": 539,
+      "params": [
+        {
+          "name": "delete_auth_token",
+          "type": "Boolean",
+          "required": false
+        }
+      ]
+    },
+    {
+      "verb": "GET",
+      "path": "/projects",
+      "file": "app/api/projects_api.rb",
+      "line": 16,
+      "params": [
+        {
+          "name": "include_inactive",
+          "type": "Boolean",
+          "required": false
+        }
+      ]
+    },
+    {
+      "verb": "GET",
+      "path": "/projects/:id",
+      "file": "app/api/projects_api.rb",
+      "line": 29,
+      "params": [
+        {
+          "name": "id",
+          "type": "Integer",
+          "required": true
+        },
+        {
+          "name": "record_attendance",
+          "type": "Boolean",
+          "required": false
+        }
+      ]
+    },
+    {
+      "verb": "GET",
+      "path": "/units",
+      "file": "app/api/units_api.rb",
+      "line": 30,
+      "params": [
+        {
+          "name": "include_in_active",
+          "type": "Boolean",
+          "required": false
+        }
+      ]
+    },
+    {
+      "verb": "GET",
+      "path": "/units/:id",
+      "file": "app/api/units_api.rb",
+      "line": 44,
+      "params": []
+    },
+    {
+      "verb": "GET",
+      "path": "/units/:id/tasks/inbox",
+      "file": "app/api/units_api.rb",
+      "line": 368,
+      "params": [
+        {
+          "name": "my_students_only",
+          "type": "Boolean",
+          "required": false
+        },
+        {
+          "name": "view_as_unit_role_id",
+          "type": "Integer",
+          "required": false
+        }
+      ]
+    },
+    {
+      "verb": "GET",
+      "path": "/teaching_periods",
+      "file": "app/api/teaching_periods_public_api.rb",
+      "line": 11,
+      "params": []
+    },
+    {
+      "verb": "GET",
+      "path": "/units/:unit_id/task_definitions/:task_def_id/prerequisites",
+      "file": "app/api/task_prerequisites_api.rb",
+      "line": 16,
+      "params": [
+        {
+          "name": "unit_id",
+          "type": "Integer",
+          "required": true
+        },
+        {
+          "name": "task_def_id",
+          "type": "Integer",
+          "required": true
+        }
+      ]
+    },
+    {
+      "verb": "GET",
+      "path": "/units/:unit_id/task_prerequisites",
+      "file": "app/api/task_prerequisites_api.rb",
+      "line": 33,
+      "params": [
+        {
+          "name": "unit_id",
+          "type": "Integer",
+          "required": true
+        }
+      ]
+    },
+    {
+      "verb": "GET",
+      "path": "/units/:unit_id/task_definitions/:task_def_id/task_pdf",
+      "file": "app/api/task_definitions_api.rb",
+      "line": 636,
+      "params": [
+        {
+          "name": "unit_id",
+          "type": "Integer",
+          "required": true
+        },
+        {
+          "name": "task_def_id",
+          "type": "Integer",
+          "required": true
+        },
+        {
+          "name": "as_attachment",
+          "type": "Boolean",
+          "required": false
+        }
+      ]
+    },
+    {
+      "verb": "GET",
+      "path": "/units/:unit_id/task_definitions/:task_def_id/task_resources",
+      "file": "app/api/task_definitions_api.rb",
+      "line": 665,
+      "params": [
+        {
+          "name": "unit_id",
+          "type": "Integer",
+          "required": true
+        },
+        {
+          "name": "task_def_id",
+          "type": "Integer",
+          "required": true
+        }
+      ]
+    },
+    {
+      "verb": "POST",
+      "path": "/projects/:project_id/task_def_id/:task_definition_id/comments",
+      "file": "app/api/task_comments_api.rb",
+      "line": 18,
+      "params": [
+        {
+          "name": "comment",
+          "type": "String",
+          "required": false
+        },
+        {
+          "name": "attachment",
+          "type": "File",
+          "required": false
+        },
+        {
+          "name": "reply_to_id",
+          "type": "Integer",
+          "required": false
+        }
+      ]
+    },
+    {
+      "verb": "GET",
+      "path": "/projects/:project_id/task_def_id/:task_definition_id/comments",
+      "file": "app/api/task_comments_api.rb",
+      "line": 125,
+      "params": []
+    },
+    {
+      "verb": "POST",
+      "path": "/projects/:id/task_def_id/:task_definition_id/submission",
+      "file": "app/api/submission/portfolio_evidence_api.rb",
+      "line": 31,
+      "params": [
+        {
+          "name": "file0",
+          "type": "File",
+          "required": false
+        },
+        {
+          "name": "file1",
+          "type": "File",
+          "required": false
+        },
+        {
+          "name": "contributions",
+          "type": "JSON",
+          "required": false
+        },
+        {
+          "name": "alignment_data",
+          "type": "JSON",
+          "required": false
+        },
+        {
+          "name": "trigger",
+          "type": "String",
+          "required": false
+        },
+        {
+          "name": "accepted_tii_eula",
+          "type": "Boolean",
+          "required": false
+        },
+        {
+          "name": "comment",
+          "type": "String",
+          "required": false
+        }
+      ]
+    },
+    {
+      "verb": "GET",
+      "path": "/projects/:id/task_def_id/:task_definition_id/submission",
+      "file": "app/api/submission/portfolio_evidence_api.rb",
+      "line": 91,
+      "params": [
+        {
+          "name": "as_attachment",
+          "type": "Boolean",
+          "required": false
+        }
+      ]
+    },
+    {
+      "verb": "PUT",
+      "path": "/projects/:id/task_def_id/:task_definition_id/plan",
+      "file": "app/api/tasks_api.rb",
+      "line": 118,
+      "params": [
+        {
+          "name": "id",
+          "type": "Integer",
+          "required": true
+        },
+        {
+          "name": "task_definition_id",
+          "type": "Integer",
+          "required": true
+        },
+        {
+          "name": "extensions",
+          "type": "Integer",
+          "required": true
+        }
+      ]
+    },
+    {
+      "verb": "PUT",
+      "path": "/projects/:id/task_def_id/:task_definition_id",
+      "file": "app/api/tasks_api.rb",
+      "line": 163,
+      "params": [
+        {
+          "name": "trigger",
+          "type": "String",
+          "required": false
+        },
+        {
+          "name": "include_in_portfolio",
+          "type": "Boolean",
+          "required": false
+        },
+        {
+          "name": "grade",
+          "type": "Integer",
+          "required": false
+        },
+        {
+          "name": "quality_pts",
+          "type": "Integer",
+          "required": false
+        },
+        {
+          "name": "discussed",
+          "type": "Boolean",
+          "required": false
+        },
+        {
+          "name": "trigger_recursive_fix",
+          "type": null,
+          "required": false
+        },
+        {
+          "name": "reuse_existing_submission",
+          "type": "Boolean",
+          "required": false
+        }
+      ]
+    },
+    {
+      "verb": "GET",
+      "path": "/projects/:id/task_def_id/:task_definition_id/submission_details",
+      "file": "app/api/tasks_api.rb",
+      "line": 310,
+      "params": [
+        {
+          "name": "id",
+          "type": "Integer",
+          "required": true
+        },
+        {
+          "name": "task_definition_id",
+          "type": "Integer",
+          "required": true
+        }
+      ]
+    },
+    {
+      "verb": "PUT",
+      "path": "/projects/:id/task_def_id/:task_definition_id/target_dates",
+      "file": "app/api/tasks_api.rb",
+      "line": 407,
+      "params": [
+        {
+          "name": "id",
+          "type": "Integer",
+          "required": true
+        },
+        {
+          "name": "task_definition_id",
+          "type": "Integer",
+          "required": true
+        },
+        {
+          "name": "target_start_date",
+          "type": "Date",
+          "required": true
+        },
+        {
+          "name": "target_due_date",
+          "type": "Date",
+          "required": true
+        }
+      ]
+    },
+    {
+      "verb": "PUT",
+      "path": "/projects/:id/reset_target_dates",
+      "file": "app/api/tasks_api.rb",
+      "line": 455,
+      "params": [
+        {
+          "name": "id",
+          "type": "Integer",
+          "required": true
+        }
+      ]
+    }
+  ],
+  "taskStatus": {
+    "keys": [
+      "assess_in_portfolio",
+      "attention_required",
+      "complete",
+      "demonstrate",
+      "discuss",
+      "fail",
+      "feedback_exceeded",
+      "fix_and_resubmit",
+      "need_help",
+      "not_started",
+      "ready_for_feedback",
+      "rediscuss",
+      "redo",
+      "time_exceeded",
+      "working_on_it"
+    ],
+    "studentTriggers": [
+      "assess_in_portfolio",
+      "need_help",
+      "not_started",
+      "ready_for_feedback",
+      "working_on_it"
+    ],
+    "closedForStudents": [
+      "complete",
+      "demonstrate",
+      "discuss",
+      "fail",
+      "feedback_exceeded",
+      "rediscuss"
+    ]
+  },
+  "auth": {
+    "accessTokenExpirySeconds": 7200,
+    "refreshTokenExpirySeconds": 604800,
+    "failureStatuses": [
+      419
+    ],
+    "refreshCookieNames": [
+      "refresh_token",
+      "username"
+    ],
+    "refreshCookiePath": "/api/auth"
+  },
+  "submission": {
+    "defaultMaxFileBytes": 10000000,
+    "uploadTriggers": [
+      "assess_in_portfolio",
+      "need_help",
+      "ready_for_feedback"
+    ]
+  },
+  "web": {
+    "studentSwitchableStates": [
+      "need_help",
+      "not_started",
+      "ready_for_feedback",
+      "working_on_it"
+    ],
+    "unitIsActive": "this.active && (!this.teachingPeriod || this.teachingPeriod.active)",
+    "accessTokenCycleMs": 3600000
+  }
+}

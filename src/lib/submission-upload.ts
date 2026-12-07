@@ -81,6 +81,19 @@ export function parseSubmissionTrigger(raw: string | undefined): SubmissionTrigg
   throw new Error('--trigger must be one of: need_help, ready_for_feedback.');
 }
 
+/**
+ * OnTrack answers 422 to a ready-for-feedback upload on a portfolio-only task
+ * unless a comment requesting specific feedback travels in the same request.
+ */
+export function requiresInlineSubmissionComment(
+  definition: Readonly<Record<string, unknown>>,
+  trigger: SubmissionTrigger | undefined,
+): boolean {
+  const portfolioOnly =
+    definition.assess_in_portfolio_only ?? definition.assessInPortfolioOnly;
+  return portfolioOnly === true && trigger !== 'need_help';
+}
+
 /** Project the catalogue into the single Student Task View being submitted to. */
 export function resolveSelectedStudentTask(
   projects: ProjectSummary[],
@@ -171,6 +184,8 @@ export interface SubmissionUploadPreview {
 
 export type SubmissionUploadComment =
   | { status: 'not_requested' }
+  /** The comment travelled in the upload request itself (portfolio-only tasks). */
+  | { status: 'sent_with_submission' }
   | { status: 'posted'; id: FeedbackItem['id'] }
   | { status: 'failed' }
   | { status: 'skipped_until_submission_observed' };
@@ -268,6 +283,14 @@ export async function applySubmissionUpload(
     }),
   );
   const prepared = prepareSubmission(view, inputDetails);
+  const inlineComment = requiresInlineSubmissionComment(view.definition, trigger)
+    ? input.comment?.trim()
+    : undefined;
+  if (requiresInlineSubmissionComment(view.definition, trigger) && !inlineComment) {
+    throw new Error(
+      'This task is assessed in the portfolio only: OnTrack requires a comment requesting specific feedback with the submission. Pass --comment.',
+    );
+  }
   let attempt = createSubmissionAttempt(prepared, {
     operationId: randomUUID(),
     at: new Date().toISOString(),
@@ -360,6 +383,7 @@ export async function applySubmissionUpload(
       files,
       {
         trigger,
+        comment: inlineComment,
       },
     );
     attempt = transitionSubmissionAttempt(attempt, {
@@ -427,7 +451,7 @@ export async function applySubmissionUpload(
 
   let commentResult: FeedbackItem | undefined;
   let commentFailed = false;
-  if (input.comment && attempt.state === 'succeeded') {
+  if (input.comment && !inlineComment && attempt.state === 'succeeded') {
     try {
       // Keep comment as a separate non-idempotent API call. A failure here must
       // never downgrade the already-confirmed upload into a retryable error.
@@ -460,7 +484,9 @@ export async function applySubmissionUpload(
     upload: { status: 'response_accepted' },
     comment: !input.comment
       ? { status: 'not_requested' }
-      : commentResult
+      : inlineComment
+        ? { status: 'sent_with_submission' }
+        : commentResult
         ? { status: 'posted', id: commentResult.id }
         : commentFailed
           ? { status: 'failed' }

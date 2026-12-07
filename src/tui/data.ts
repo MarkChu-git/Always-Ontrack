@@ -34,16 +34,47 @@ export type LoadState =
 
 export type TaskLoader = () => Promise<LoadState>;
 
+/** Teaching period id to its upstream `active` flag. */
+export type TeachingPeriodActivity = ReadonlyMap<number, boolean>;
+
 /**
- * Web-parity default: the OnTrack home page hides completed units behind
- * "all courses". Match it — a unit stays current while its teaching period
- * end date is today or later, and while it is not flagged inactive. Units
- * without a parseable end date fail open. ISO dates compare
+ * Index a `GET /teaching_periods` body by id. Undefined when the body is not a
+ * list, so callers fall back to the end-date heuristic.
+ */
+export function teachingPeriodActivity(body: unknown): TeachingPeriodActivity | undefined {
+  if (!Array.isArray(body)) return undefined;
+  const activity = new Map<number, boolean>();
+  for (const row of body) {
+    if (typeof row !== 'object' || row === null) continue;
+    const { id, active } = row as { id?: unknown; active?: unknown };
+    if (typeof id === 'number' && typeof active === 'boolean') activity.set(id, active);
+  }
+  return activity;
+}
+
+/**
+ * Web-parity default: the OnTrack home page lists a unit while it is active
+ * and its teaching period is active (`Unit.isActive` in doubtfire-web). A
+ * teaching period stays active past its end date until marking finishes, so
+ * the period's own flag decides when `periods` describes it; a unit without a
+ * teaching period is current for as long as it is active. Without that data
+ * the end date stands in: a unit stays current while its end date is today or
+ * later, and units without a parseable end date fail open. ISO dates compare
  * lexicographically; `today` is injectable for tests.
  */
-export function isCurrentUnit(unit: UnitSummary | undefined, today?: string): boolean {
+export function isCurrentUnit(
+  unit: UnitSummary | undefined,
+  today?: string,
+  periods?: TeachingPeriodActivity,
+): boolean {
   if (!unit) return true;
   if (unit.active === false) return false;
+  if (periods) {
+    const periodId = unit.teaching_period_id;
+    if (periodId === undefined || periodId === null) return true;
+    const active = typeof periodId === 'number' ? periods.get(periodId) : undefined;
+    if (active !== undefined) return active;
+  }
   const end = typeof unit.end_date === 'string' ? unit.end_date.trim() : '';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(end)) return true;
   return end >= (today ?? new Date().toISOString().slice(0, 10));
@@ -182,8 +213,13 @@ export function createOnTrackTaskLoader(
       // Same catalogue pipeline the CLI task commands use: per-project/unit
       // read failures degrade to overview data instead of blanking the TUI.
       const api = createAuthenticatedApi(session, reportDiagnostic);
-      const projects = await loadProjectsWithTaskMetadata(api, session);
-      const current = projects.filter((project) => isCurrentUnit(project.unit));
+      const [projects, periods] = await Promise.all([
+        loadProjectsWithTaskMetadata(api, session),
+        api.listTeachingPeriods().then(teachingPeriodActivity, () => undefined),
+      ]);
+      const current = projects.filter((project) =>
+        isCurrentUnit(project.unit, undefined, periods),
+      );
       const tasks = buildStudentTaskViews(current).map(viewToTuiTask);
       return {
         kind: 'ready',
