@@ -181,10 +181,10 @@ export async function runAuditCheck(options: AuditCheckOptions): Promise<number>
   }
   const baseDirectory = await writeBaseManifests(base, cwd);
   try {
-    const [baseAdvisories, headAdvisories] = await Promise.all([
-      auditDirectory(baseDirectory, runtime),
-      auditDirectory(cwd, runtime),
-    ]);
+    // One after the other: on CI (Bun 1.3.14) two audits started together
+    // sometimes left one child's exit unreported, and the check never ended.
+    const baseAdvisories = await auditDirectory(baseDirectory, runtime);
+    const headAdvisories = await auditDirectory(cwd, runtime);
     const introduced = introducedAdvisories(headAdvisories, baseAdvisories);
     for (const advisory of headAdvisories) {
       if (!introduced.includes(advisory)) {
