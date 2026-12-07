@@ -108,6 +108,7 @@ async function check(fixture: AuditFixture, args: readonly string[]): Promise<{ 
     cwd: fixture.root,
     runtime: fixture.runtime,
     log: (line) => lines.push(line),
+    childTimeoutMs: 4_000,
   });
   return { exitCode, output: lines.join('\n') };
 }
@@ -269,4 +270,25 @@ test('runAuditCheck rejects malformed arguments', async () => {
       JSON.stringify(args),
     );
   }
+});
+
+test('the audit fails closed and names the command when a child never finishes', async () => {
+  const stuck = '#!/bin/sh\nsleep 30\n';
+  await withAuditFixture(
+    { base: {}, head: '{}' },
+    async (fixture) => {
+      await assert.rejects(
+        () =>
+          runAuditCheck({
+            args: [],
+            cwd: fixture.root,
+            runtime: fixture.runtime,
+            log: () => {},
+            childTimeoutMs: 300,
+          }),
+        /fake-bun audit --json did not finish in 300 ms/,
+      );
+    },
+    stuck,
+  );
 });
