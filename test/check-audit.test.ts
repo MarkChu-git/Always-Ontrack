@@ -61,7 +61,16 @@ interface AuditFixture {
 // where it can set core.bare = true for every checkout.
 async function git(cwd: string, args: readonly string[]): Promise<string> {
   const child = Bun.spawn(
-    ['git', '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', ...args],
+    [
+      'git',
+      '-c', 'core.hooksPath=/dev/null',
+      '-c', 'commit.gpgsign=false',
+      // A commit can start background maintenance that keeps these pipes
+      // open after git exits, so reading them to the end never finishes.
+      '-c', 'maintenance.auto=false',
+      '-c', 'gc.auto=0',
+      ...args,
+    ],
     { cwd, env: withoutGitRepositoryEnv(), stdout: 'pipe', stderr: 'pipe' },
   );
   const [exitCode, stdout, stderr] = await Promise.all([
