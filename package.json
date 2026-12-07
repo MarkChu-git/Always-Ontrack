@@ -35,6 +35,9 @@
     "audit:check": "bun scripts/check-audit.ts",
     "typecheck": "tsc --noEmit",
     "test:regressions": "bun test test/regressions",
+    "test:regressions:deep": "bun test test/regressions --timeout 600000",
+    "test:e2e": "bun test test/e2e",
+    "test:e2e:subprocess": "ONTRACK_TEST_CLI=subprocess bun test test/e2e --timeout 30000",
     "test:mutants": "bun scripts/regressions/mutants.ts",
     "formal:tla": "bash scripts/formal/run-tla.sh",
     "formal:lean": "bun scripts/formal/run-provers.ts lean",
@@ -88,6 +91,6 @@
     "@opentui/react": "^0.5.14",
     "playwright-core": "^1.63.0",
     "react": "^19.3.0",
-    "zod": "^4.6.5"
+    "zod": "^4.6.7"
   }
 }

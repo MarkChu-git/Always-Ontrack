@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'bun:test';
+import { setDefaultTimeout, test } from 'bun:test';
 import {
   introducedAdvisories,
   parseAuditReport,
@@ -10,6 +10,10 @@ import {
   withoutGitRepositoryEnv,
   type Advisory,
 } from '../scripts/check-audit.ts';
+
+// Each test builds a git checkout and spawns the audit; a loaded CI runner
+// has taken longer than the 5 s default.
+setDefaultTimeout(20_000);
 
 // What Bun 1.3.14 prints for `bun audit --json` (captured 2026-10-09).
 const sdkReport = {
