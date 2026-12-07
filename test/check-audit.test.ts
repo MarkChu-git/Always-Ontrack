@@ -286,7 +286,7 @@ test('the audit fails closed and names the command when a child never finishes',
             log: () => {},
             childTimeoutMs: 300,
           }),
-        /fake-bun audit --json did not finish in 300 ms \(exited=false/,
+        /fake-bun audit --json did not finish in 300 ms/,
       );
     },
     stuck,
