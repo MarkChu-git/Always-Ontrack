@@ -107,14 +107,20 @@ export async function prompt(
   // closed pipe), so the drained event loop would exit 0 mid-command; reject
   // instead. Wait one turn: on Bun 1.4 a terminal Ctrl+C/Ctrl+D closes the
   // interface before readline rejects with its own AbortError, which should win.
+  let onClosed = (): void => {};
   const closed = new Promise<never>((_, reject) => {
-    rl.once('close', () => {
+    onClosed = () => {
       setImmediate(() => reject(inputClosed()));
-    });
+    };
+    rl.once('close', onClosed);
   });
+  // A destroyed input (a read error such as EIO on a hung-up terminal) closes
+  // without ending, which readline never notices.
+  streams.stdin.once('close', onClosed);
   try {
     return (await Promise.race([rl.question(question), lastLine, closed])).trim();
   } finally {
+    streams.stdin.removeListener('close', onClosed);
     rl.close();
   }
 }
