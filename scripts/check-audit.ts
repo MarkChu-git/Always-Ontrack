@@ -18,13 +18,11 @@ export interface AuditCheckOptions {
   /** The Bun executable that runs `audit`; tests substitute a stand-in. */
   readonly runtime?: string;
   readonly log?: (line: string) => void;
+  /** How long one git or audit child may run before it is killed. Default 2 min. */
+  readonly childTimeoutMs?: number;
 }
 
-interface Captured {
-  readonly exitCode: number;
-  readonly stdout: string;
-  readonly stderr: string;
-}
+let childTimeoutMs = 120_000;
 
 /**
  * `process.env` without the variables `git rev-parse --local-env-vars` lists.
@@ -38,22 +36,37 @@ export function withoutGitRepositoryEnv(): Record<string, string | undefined> {
   return env;
 }
 
-async function capture(
+/**
+ * Run one child to completion. Synchronous on purpose: on CI (Bun 1.3.14) an
+ * awaited `Bun.spawn` sometimes never reported the exit of a child that had
+ * already exited, and the gate waited on a zombie. A child that really does
+ * not finish is killed, and the audit fails closed naming it.
+ */
+function capture(
   command: readonly string[],
   cwd: string,
   env?: Record<string, string | undefined>,
-): Promise<Captured> {
-  const child = Bun.spawn([...command], { cwd, env, stdout: 'pipe', stderr: 'pipe' });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-  return { exitCode, stdout, stderr };
+): Captured {
+  const child = Bun.spawnSync([...command], {
+    cwd,
+    env,
+    stdout: 'pipe',
+    stderr: 'pipe',
+    timeout: childTimeoutMs,
+    killSignal: 'SIGKILL',
+  });
+  if (child.exitedDueToTimeout || child.exitCode === null) {
+    throw new Error(`${command.join(' ')} did not finish in ${childTimeoutMs} ms`);
+  }
+  return {
+    exitCode: child.exitCode,
+    stdout: child.stdout.toString(),
+    stderr: child.stderr.toString(),
+  };
 }
 
 /** Run git on the repository at `cwd`, even under a hook that set GIT_DIR. */
-function captureGit(args: readonly string[], cwd: string): Promise<Captured> {
+function captureGit(args: readonly string[], cwd: string): Captured {
   return capture(['git', ...args], cwd, withoutGitRepositoryEnv());
 }
 
@@ -104,7 +117,7 @@ export function introducedAdvisories(
  * advisories; any other failure, or output that is not a report, fails closed.
  */
 async function auditDirectory(cwd: string, runtime: string): Promise<Advisory[]> {
-  const { exitCode, stdout, stderr } = await capture([runtime, 'audit', '--json'], cwd);
+  const { exitCode, stdout, stderr } = capture([runtime, 'audit', '--json'], cwd);
   if (exitCode !== 0 && exitCode !== 1) {
     throw new Error(`bun audit failed with exit code ${exitCode}: ${stderr.trim()}`);
   }
@@ -117,7 +130,7 @@ async function auditDirectory(cwd: string, runtime: string): Promise<Advisory[]>
 
 async function dependenciesChanged(base: string, cwd: string): Promise<boolean> {
   // `git diff --quiet` exits 0 when the files match base and 1 when they differ.
-  const { exitCode, stderr } = await captureGit(
+  const { exitCode, stderr } = captureGit(
     ['diff', '--quiet', base, '--', 'package.json', 'bun.lock'],
     cwd,
   );
@@ -131,7 +144,7 @@ async function writeBaseManifests(base: string, cwd: string): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), 'ontrack-audit-base-'));
   try {
     for (const file of ['package.json', 'bun.lock']) {
-      const { exitCode, stdout, stderr } = await captureGit(['show', `${base}:${file}`], cwd);
+      const { exitCode, stdout, stderr } = captureGit(['show', `${base}:${file}`], cwd);
       if (exitCode !== 0) {
         throw new Error(`git show ${base}:${file} failed: ${stderr.trim()}`);
       }
@@ -153,6 +166,7 @@ export async function runAuditCheck(options: AuditCheckOptions): Promise<number>
   const { args, cwd } = options;
   const runtime = options.runtime ?? process.execPath;
   const log = options.log ?? ((line: string) => console.log(line));
+  childTimeoutMs = options.childTimeoutMs ?? 120_000;
   const base =
     args.length === 2 && args[0] === '--base' && args[1] !== '' && !args[1].startsWith('-')
       ? args[1]
@@ -181,8 +195,6 @@ export async function runAuditCheck(options: AuditCheckOptions): Promise<number>
   }
   const baseDirectory = await writeBaseManifests(base, cwd);
   try {
-    // One after the other: on CI (Bun 1.3.14) two audits started together
-    // sometimes left one child's exit unreported, and the check never ended.
     const baseAdvisories = await auditDirectory(baseDirectory, runtime);
     const headAdvisories = await auditDirectory(cwd, runtime);
     const introduced = introducedAdvisories(headAdvisories, baseAdvisories);
