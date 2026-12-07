@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { resolveCliEntry } from './lib/cli-entry.js';
 import { launchTui } from './lib/tui-launcher.js';
-import { clearSession, loadSession, saveSession } from './lib/session.js';
+import { clearSession, loadSession } from './lib/session.js';
 import {
   InvalidDownloadFormatError,
   InvalidPdfDownloadError,
@@ -17,7 +17,6 @@ import {
   UnavailableDownloadError,
 } from './lib/api.js';
 import {
-  createSessionFromAccessToken,
   OnTrackHttpError,
   OnTrackTransportError,
   sessionUsability,
@@ -30,7 +29,6 @@ import {
   captureSsoCredentials,
   captureSsoCredentialsWithGuidedLogin,
   classifySsoFallback,
-  persistRefreshCookie,
   readStoredRefreshCookie,
   SsoFallbackError,
 } from "./lib/auto-login.js";
@@ -84,7 +82,6 @@ import {
   type AgentFeedbackTarget,
 } from "./lib/agent-feedback.js";
 import {
-  assertAgentStreamFrameLimit,
   diffAgentWatchStates,
   splitAgentWatchEventFrames,
   validateAgentWatchFrame,
@@ -161,9 +158,7 @@ import type {
   InboxTask,
   ProjectSummary,
   SessionData,
-  SignInResponse,
   StudentStatusTrigger,
-  TaskDefinitionSummary,
   TaskSelector,
   TaskSummary,
   UnitSummary,
@@ -185,7 +180,6 @@ import {
   type LoginMethod,
 } from './lib/login-method.js';
 import type { WelcomeMenuItem } from './lib/welcome.js';
-import type { ResolvedTaskSelector } from "./lib/utils.js";
 import {
   AgentProtocolError,
   agentErrorEnvelope,
