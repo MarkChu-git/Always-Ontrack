@@ -18,6 +18,20 @@ export interface AuditCheckOptions {
   /** The Bun executable that runs `audit`; tests substitute a stand-in. */
   readonly runtime?: string;
   readonly log?: (line: string) => void;
+  /** How long one git or audit child may run before it is killed. Default 2 min. */
+  readonly childTimeoutMs?: number;
+}
+
+let childTimeoutMs = 120_000;
+
+/** What Linux knows about a process and its children, for a timeout report. */
+function describeProcess(pid: number): string {
+  try {
+    const ps = Bun.spawnSync(['ps', '-o', 'pid,ppid,stat,etime,args', '--pid', String(pid), '--ppid', String(pid)]);
+    return ps.stdout.toString().trim().replaceAll('\n', ' | ');
+  } catch {
+    return 'ps unavailable';
+  }
 }
 
 interface Captured {
@@ -44,12 +58,35 @@ async function capture(
   env?: Record<string, string | undefined>,
 ): Promise<Captured> {
   const child = Bun.spawn([...command], { cwd, env, stdout: 'pipe', stderr: 'pipe' });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-  return { exitCode, stdout, stderr };
+  const settled = { exited: false, stdout: false, stderr: false };
+  let watchdog: ReturnType<typeof setTimeout> | undefined;
+  // A child that never finishes would hang the gate; fail closed and say
+  // which command it was and what was still outstanding.
+  const timedOut = new Promise<never>((_, reject) => {
+    watchdog = setTimeout(() => {
+      const state = `exited=${settled.exited} stdout=${settled.stdout} stderr=${settled.stderr} exitCode=${child.exitCode}`;
+      const processes = describeProcess(child.pid);
+      child.kill('SIGKILL');
+      reject(
+        new Error(
+          `${command.join(' ')} did not finish in ${childTimeoutMs} ms (${state}; ${processes})`,
+        ),
+      );
+    }, childTimeoutMs);
+  });
+  try {
+    const [exitCode, stdout, stderr] = await Promise.race([
+      Promise.all([
+        child.exited.then((code) => ((settled.exited = true), code)),
+        new Response(child.stdout).text().then((text) => ((settled.stdout = true), text)),
+        new Response(child.stderr).text().then((text) => ((settled.stderr = true), text)),
+      ]),
+      timedOut,
+    ]);
+    return { exitCode, stdout, stderr };
+  } finally {
+    clearTimeout(watchdog);
+  }
 }
 
 /** Run git on the repository at `cwd`, even under a hook that set GIT_DIR. */
@@ -153,6 +190,7 @@ export async function runAuditCheck(options: AuditCheckOptions): Promise<number>
   const { args, cwd } = options;
   const runtime = options.runtime ?? process.execPath;
   const log = options.log ?? ((line: string) => console.log(line));
+  childTimeoutMs = options.childTimeoutMs ?? 120_000;
   const base =
     args.length === 2 && args[0] === '--base' && args[1] !== '' && !args[1].startsWith('-')
       ? args[1]
