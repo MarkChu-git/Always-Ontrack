@@ -366,7 +366,7 @@ test('CI runs the package scripts instead of inline gates', async () => {
     'build',
     'smoke:dist',
     'package:verify',
-    'package:size artifacts',
+    'package:size',
     'verify:graph',
     'lint',
     'fmt:check',

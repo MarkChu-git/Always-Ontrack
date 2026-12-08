@@ -23,7 +23,8 @@ export function checkPackedSize(
 }
 
 if (import.meta.main) {
-  const directory = resolve(process.argv[2] ?? 'artifacts');
+  // Where the package job writes the tarball (PACKAGE_OUTPUT_DIR in ci.yml).
+  const directory = resolve(import.meta.dir, '../..', 'artifacts');
   const result = checkPackedSize(directory);
   console.log(`${result.file}: ${result.bytes} bytes (budget ${MAX_PACKED_BYTES}).`);
   if (!result.ok) {
