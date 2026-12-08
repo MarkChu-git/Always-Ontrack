@@ -164,10 +164,20 @@ export function extractRefreshCookieFromHeaders(headers: Headers): RefreshCookie
   return { username, refreshToken, ...(expiresAt ? { expiresAt } : {}) };
 }
 
+/**
+ * A write travels on a connection of its own. On a reused connection that
+ * resets, the runtime re-sends PUT and DELETE by itself, even after the server
+ * has received the first copy, so one confirmed write could arrive twice.
+ */
+function onFreshConnectionIfWrite(init: RequestInit): RequestInit {
+  const method = methodOf(init);
+  return method === 'GET' || method === 'HEAD' ? init : { ...init, keepalive: false };
+}
+
 /** Convert runtime-specific fetch failures into one stable transport error. */
 async function fetchOnTrack(url: string, init: RequestInit): Promise<Response> {
   try {
-    return await fetch(url, init);
+    return await fetch(url, onFreshConnectionIfWrite(init));
   } catch (error) {
     throw new OnTrackTransportError(error);
   }
@@ -229,7 +239,7 @@ async function requestJson<T>(
       ? await readBoundedJsonResponse(response, maxResponseBytes)
       : contentType.includes('application/json')
         ? await readJsonResponse(response)
-        : rejectHtmlPage(await response.text());
+        : rejectHtmlPage(await readTextResponse(response));
   return body as T;
 }
 
@@ -244,11 +254,30 @@ function rejectHtmlPage(text: string): string {
   return text;
 }
 
+/**
+ * A body that stops arriving is a transport failure, not a malformed answer:
+ * the headers were read, then the connection died. Only a body that arrived
+ * whole and does not parse is invalid JSON.
+ */
+function bodyReadFailure(error: unknown): Error {
+  return error instanceof SyntaxError
+    ? new InvalidJsonResponseError(error)
+    : new OnTrackTransportError(error);
+}
+
 async function readJsonResponse(response: Response): Promise<unknown> {
   try {
     return (await response.json()) as unknown;
   } catch (error) {
-    throw new InvalidJsonResponseError(error);
+    throw bodyReadFailure(error);
+  }
+}
+
+async function readTextResponse(response: Response): Promise<string> {
+  try {
+    return await response.text();
+  } catch (error) {
+    throw new OnTrackTransportError(error);
   }
 }
 
@@ -531,7 +560,10 @@ export async function readBoundedResponseBody(
   let total = 0;
   try {
     while (true) {
-      const result = await reader.read();
+      // A read that rejects is the connection dying after the headers arrived.
+      const result = await reader.read().catch((error: unknown) => {
+        throw new OnTrackTransportError(error);
+      });
       if (result.done) {
         break;
       }

@@ -275,6 +275,9 @@ jobs:
       - name: Check links between documents
         run: bun run lint:docs
 
+      - name: Refuse an unrecorded change to the Agent command surface
+        run: bun run contract:check
+
   reproducible:
     name: Reproducible build
     runs-on: ubuntu-latest
