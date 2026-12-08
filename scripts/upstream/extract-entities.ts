@@ -11,7 +11,7 @@
  * declarations and the status rules are read with regular expressions.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -120,8 +120,15 @@ const CLIENT_ROUTES: Record<string, string[]> = {
   ],
 };
 
+/**
+ * A file as the checkout's HEAD commit has it, so the snapshot describes
+ * exactly the commit it records and not uncommitted edits.
+ */
 function read(root: string, file: string): string {
-  return readFileSync(join(root, file), 'utf8');
+  return execFileSync('git', ['-C', root, 'show', `HEAD:${file}`], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
 }
 
 function must<T>(value: T | null | undefined, what: string): T {
@@ -387,7 +394,7 @@ function main(): void {
   const branch = flag(args, '--branch') ?? '11.1.x';
   const apiRoot = flag(args, '--api') ?? process.env.DOUBTFIRE_API_DIR;
   const webRoot = flag(args, '--web') ?? process.env.DOUBTFIRE_WEB_DIR;
-  if (!apiRoot || !webRoot || !existsSync(apiRoot) || !existsSync(webRoot)) {
+  if (!apiRoot || !webRoot) {
     console.error(
       'Usage: bun scripts/upstream/extract-entities.ts --api <doubtfire-api checkout> --web <doubtfire-web checkout> [--check] [--branch 11.1.x]',
     );
