@@ -43,12 +43,10 @@ export function missingFromSbom(
 }
 
 if (import.meta.main) {
-  const path = process.argv[2];
-  if (!path) {
-    console.error('usage: check-sbom.ts <cyclonedx.json>');
-    process.exit(2);
-  }
-  const expected = collectProductionLicenses(resolve(import.meta.dir, '../..'));
+  const root = resolve(import.meta.dir, '../..');
+  // Where the security workflow writes the document.
+  const path = resolve(root, 'sbom.cdx.json');
+  const expected = collectProductionLicenses(root);
   const missing = missingFromSbom(JSON.parse(readFileSync(path, 'utf8')), expected);
   console.log(`${expected.length} production packages expected in the bill of materials.`);
   if (missing.length > 0) {
