@@ -1,78 +1,29 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
-import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { test } from 'bun:test';
+import { runCli as runSharedCli, type CliResult } from './support/cli.ts';
+import { sendJson, startMockServer } from './support/mock-ontrack.ts';
+import { cleanupTestHome, makeTestHome, seedTestSession } from './support/temp-home.ts';
 
-async function runCli(
-  args: string[],
-  configRoot: string,
-): Promise<{ stdout: string; stderr: string; exitCode: number }> {
-  return new Promise((resolveResult, reject) => {
-    const child = spawn(process.execPath, [resolve(process.cwd(), 'src/cli.ts'), ...args], {
-      cwd: process.cwd(),
-      env: {
-        ...process.env,
-        XDG_CONFIG_HOME: configRoot,
-        NO_COLOR: '1',
-      },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let stdout = '';
-    let stderr = '';
-    child.stdout.setEncoding('utf8');
-    child.stderr.setEncoding('utf8');
-    child.stdout.on('data', (chunk: string) => {
-      stdout += chunk;
-    });
-    child.stderr.on('data', (chunk: string) => {
-      stderr += chunk;
-    });
-    child.once('error', reject);
-    child.once('close', (code) => {
-      resolveResult({ stdout, stderr, exitCode: code ?? 1 });
-    });
-  });
+function runCli(args: string[], configRoot: string): Promise<CliResult> {
+  return runSharedCli(args, { home: configRoot });
 }
 
 async function withFixtureServer(
   handler: (request: IncomingMessage, response: ServerResponse) => void,
   run: (configRoot: string, baseUrl: string) => Promise<void>,
 ): Promise<void> {
-  const configRoot = await mkdtemp(join(tmpdir(), 'ontrack-contract-cli-'));
-  const server = createServer(handler);
+  const home = await makeTestHome('ontrack-contract-cli-');
+  const mock = await startMockServer(handler);
   try {
-    server.listen(0, '127.0.0.1');
-    await once(server, 'listening');
-    const address = server.address();
-    assert.ok(address && typeof address !== 'string');
-    const baseUrl = `http://127.0.0.1:${address.port}/api`;
-    const sessionDir = join(configRoot, 'ontrack-cli');
-    await mkdir(sessionDir, { recursive: true });
-    await writeFile(
-      join(sessionDir, 'session.json'),
-      JSON.stringify({
-        baseUrl,
-        username: 'fixture-student',
-        authToken: 'fixture-session-marker',
-        savedAt: '2026-07-31T00:00:00.000Z',
-        user: { id: 1, username: 'fixture-student', role: 'student' },
-      }),
-      'utf8',
-    );
-    await run(configRoot, baseUrl);
+    await seedTestSession(home, { baseUrl: mock.baseUrl });
+    await run(home.xdgConfigHome, mock.baseUrl);
   } finally {
-    server.close();
-    await rm(configRoot, { recursive: true, force: true });
+    await mock.close();
+    await cleanupTestHome(home);
   }
-}
-
-function sendJson(response: ServerResponse, payload: unknown, status = 200): void {
-  response.writeHead(status, { 'content-type': 'application/json' });
-  response.end(JSON.stringify(payload));
 }
 
 function projectPayload(): Record<string, unknown> {
