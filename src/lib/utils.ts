@@ -228,6 +228,7 @@ function validateExternalUrl(rawUrl: string): string {
   return parsed.toString();
 }
 
+//@ skip
 const UNSAFE_TERMINAL_TEXT = /[\p{Cc}\p{Cf}\p{Cs}]/u;
 
 /** Render bounded server-provided labels without terminal control characters. */
@@ -313,11 +314,17 @@ export function openExternal(url: string): boolean {
 
 /** Lightweight flag detector used by all argument parsing helpers. */
 export function isFlag(arg: string): boolean {
+  //@ verify
+  //@ ensures \result === (arg.length >= 2 && arg[0] === '-' && arg[1] === '-')
   return arg.startsWith('--');
 }
 
 /** Return the value immediately following a flag, or undefined if absent. */
 export function getFlagValue(args: string[], flag: string): string | undefined {
+  //@ verify
+  //@ requires !args.includes(flag) || args.indexOf(flag) + 1 < args.length
+  //@ ensures args.includes(flag) ==> \result === args[args.indexOf(flag) + 1]
+  //@ ensures !args.includes(flag) ==> \result === undefined
   const index = args.indexOf(flag);
   if (index === -1) {
     return undefined;
@@ -331,8 +338,17 @@ export function getFlagValue(args: string[], flag: string): string | undefined {
  * Throws for malformed invocations to keep command UX deterministic.
  */
 export function getFlagValues(args: string[], flag: string): string[] {
+  //@ verify
+  //@ requires forall(i: nat, i < args.length && args[i] === flag ==> i + 1 < args.length)
+  //@ requires forall(i: nat, i + 1 < args.length && args[i] === flag ==> args[i + 1].length > 0 && !isFlag(args[i + 1]))
+  //@ ensures \result.length <= args.length
+  //@ ensures forall(k: nat, k < \result.length ==> \result[k].length > 0 && !isFlag(\result[k]) && args.includes(\result[k]))
+  //@ ensures !args.includes(flag) ==> \result.length === 0
   const values: string[] = [];
   for (let index = 0; index < args.length; index += 1) {
+    //@ invariant 0 <= index && index <= args.length && values.length <= index
+    //@ invariant forall(k: nat, k < values.length ==> values[k].length > 0 && !isFlag(values[k]) && args.includes(values[k]))
+    //@ invariant !args.includes(flag) ==> values.length === 0
     if (args[index] !== flag) {
       continue;
     }
@@ -349,6 +365,8 @@ export function getFlagValues(args: string[], flag: string): string[] {
 
 /** True when a flag token exists anywhere in argv. */
 export function hasFlag(args: string[], flag: string): boolean {
+  //@ verify
+  //@ ensures \result === exists(i: nat, i < args.length && args[i] === flag)
   return args.includes(flag);
 }
 
@@ -402,6 +420,7 @@ function toDisplayValue(value: unknown): string {
   }
 }
 
+//@ skip
 const ANSI_ESCAPE_PATTERN = /\u001B\[[0-9;]*m/g;
 
 /** Remove ANSI color escapes for accurate visible-width calculations. */
@@ -654,11 +673,15 @@ export type LoginMode = 'manual' | 'auto';
  *   the real SSO pages in an opened browser window (pairing mode on headless
  *   environments is decided separately by the CLI).
  */
-export function resolveLoginMode(options: {
+export interface LoginModeInputs {
   hasAuthToken: boolean;
   hasUsername: boolean;
   hasRedirectUrl: boolean;
-}): LoginMode {
+}
+
+export function resolveLoginMode(options: LoginModeInputs): LoginMode {
+  //@ verify
+  //@ ensures (\result === 'manual') === ((options.hasAuthToken && options.hasUsername) || options.hasRedirectUrl)
   const hasDirectCredentials = options.hasAuthToken && options.hasUsername;
   if (hasDirectCredentials) {
     return 'manual';
@@ -708,27 +731,35 @@ function redactQueryParams(rawUrl: string): string {
   }
 }
 
+//@ skip
 const URL_PATTERN = /https?:\/\/[^\s)"']+/gi;
 const SENSITIVE_FIELD_NAME =
   'auth[-_]?token|password|passcode|session[-_]?token|id[-_]?token|access[-_]?token|api[-_]?key|cookie|secret|email|username|phone|mobile|address|code|state';
 const NON_OAUTH_SENSITIVE_FIELD_NAME =
   'auth[-_]?token|password|passcode|session[-_]?token|id[-_]?token|access[-_]?token|api[-_]?key|cookie|secret|email|username|phone|mobile|address';
+//@ skip
 const QUOTED_SENSITIVE_FIELD_PATTERN = new RegExp(
   `("(?:${SENSITIVE_FIELD_NAME})"\\s*:\\s*)"(?:\\\\.|[^"\\\\])*"`,
   'gi',
 );
+//@ skip
 const UNQUOTED_SENSITIVE_FIELD_PATTERN = new RegExp(
   `\\b((?:${SENSITIVE_FIELD_NAME})\\b\\s*[:=]\\s*)(?!\\[REDACTED\\])([^\\s,;}&\\]]+)`,
   'gi',
 );
+//@ skip
 const UNQUOTED_NON_OAUTH_SENSITIVE_FIELD_PATTERN = new RegExp(
   `\\b((?:${NON_OAUTH_SENSITIVE_FIELD_NAME})\\b\\s*[:=]\\s*)(?!\\[REDACTED\\])([^\\s,;}&\\]]+)`,
   'gi',
 );
+//@ skip
 const AUTHORIZATION_PATTERN =
   /\b(authorization\s*:\s*)(?:bearer|basic)\s+[^\s,;]+/gi;
+//@ skip
 const EMAIL_PATTERN = /\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/gi;
+//@ skip
 const PHONE_PATTERN = /\+?\d(?:[\s().-]*\d){9,}/g;
+//@ skip
 const PRIVATE_KEY_BLOCK_PATTERN =
   /-----BEGIN(?: [A-Z0-9]+)* PRIVATE KEY-----[\s\S]*?(?:-----END(?: [A-Z0-9]+)* PRIVATE KEY-----|$)/gi;
 
@@ -1176,6 +1207,8 @@ export function exceedsByteBudget(
   nextBytes: number,
   maxBytes: number,
 ): boolean {
+  //@ verify
+  //@ ensures \result === (usedBytes + nextBytes > maxBytes)
   return nextBytes > maxBytes - usedBytes;
 }
 

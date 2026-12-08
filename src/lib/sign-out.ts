@@ -9,7 +9,12 @@ import {
   type AuthDiagnosticSink,
 } from './auth-diagnostic.js';
 import { createAuthenticatedApi } from './project-catalogue.js';
-import { clearSession, loadSession } from './session.js';
+import {
+  clearSession,
+  loadSession,
+  withSessionRefreshLock,
+  type SessionRefreshLockOptions,
+} from './session.js';
 
 export interface SignOutResult {
   /** True when the remote sign-out call failed (local state was still cleared). */
@@ -27,6 +32,7 @@ function storedRefreshCookie(baseUrl: string): ReturnType<typeof readStoredRefre
 
 export async function signOutEverywhere(
   reportDiagnostic: AuthDiagnosticSink = reportAuthDiagnosticToStderr,
+  lockOptions: SessionRefreshLockOptions = {},
 ): Promise<SignOutResult> {
   const session = await loadSession();
   let remoteSignOutFailed = false;
@@ -40,9 +46,26 @@ export async function signOutEverywhere(
       remoteSignOutFailed = true;
     }
   }
-  await Promise.all([
-    clearSession(),
-    Promise.resolve().then(() => clearAllBrowserSessionState()),
-  ]);
+  const clearLocal = async (): Promise<void> => {
+    await Promise.all([
+      clearSession(),
+      Promise.resolve().then(() => clearAllBrowserSessionState()),
+    ]);
+  };
+  // A renewal in flight in another process saves its session when it
+  // finishes, which would undo a clear that ran meanwhile; wait for it
+  // (formal/tla, finding F-2). The remote call above stays outside the lock:
+  // its own 401 retry takes the same lock. A lock that cannot be had never
+  // blocks local cleanup.
+  let locked = false;
+  try {
+    await withSessionRefreshLock(() => {
+      locked = true;
+      return clearLocal();
+    }, lockOptions);
+  } catch (error) {
+    if (locked) throw error;
+    await clearLocal();
+  }
   return { remoteSignOutFailed };
 }

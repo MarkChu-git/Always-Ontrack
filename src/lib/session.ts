@@ -81,6 +81,22 @@ function isNodeError(error: unknown, code: string): boolean {
   return Boolean(error) && typeof error === 'object' && (error as NodeJS.ErrnoException).code === code;
 }
 
+/** A refresh lock stays owned until strictly more than `staleMs` has passed since its last renewal. */
+export function isRefreshLockFresh(nowMs: number, mtimeMs: number, staleMs: number): boolean {
+  //@ verify
+  //@ ensures \result === (nowMs <= mtimeMs + staleMs)
+  return nowMs - mtimeMs <= staleMs;
+}
+
+/** Renewal interval for a held refresh lock: a third of the stale window, never below 1 ms. */
+export function refreshLockHeartbeatMs(staleMs: number): number {
+  //@ verify
+  //@ ensures \result >= 1
+  //@ ensures staleMs >= 3 ==> 3 * \result <= staleMs
+  //@ ensures staleMs >= 1 ==> forall(renewedAt: int, forall(nowMs: int, nowMs <= renewedAt + \result ==> isRefreshLockFresh(nowMs, renewedAt, staleMs)))
+  return Math.max(1, Math.floor(staleMs / 3));
+}
+
 async function recoverStaleRefreshLock(lockPath: string, staleMs: number): Promise<void> {
   let observed: Awaited<ReturnType<typeof stat>>;
   try {
@@ -94,7 +110,7 @@ async function recoverStaleRefreshLock(lockPath: string, staleMs: number): Promi
     throw error;
   }
 
-  if (Date.now() - observed.mtimeMs <= staleMs) {
+  if (isRefreshLockFresh(Date.now(), observed.mtimeMs, staleMs)) {
     return;
   }
 
@@ -113,7 +129,7 @@ async function recoverStaleRefreshLock(lockPath: string, staleMs: number): Promi
   if (
     current.mtimeMs !== observed.mtimeMs ||
     current.ino !== observed.ino ||
-    Date.now() - current.mtimeMs <= staleMs
+    isRefreshLockFresh(Date.now(), current.mtimeMs, staleMs)
   ) {
     return;
   }
@@ -191,7 +207,7 @@ async function acquireSessionRefreshLock(
       };
 
       return {
-        heartbeatMs: Math.max(1, Math.floor(staleMs / 3)),
+        heartbeatMs: refreshLockHeartbeatMs(staleMs),
         renew: async (): Promise<void> => {
           if (!(await isCurrentOwner())) {
             return;

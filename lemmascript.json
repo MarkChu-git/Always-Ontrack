@@ -1,0 +1,5 @@
+{
+  "proof-dir": "formal/lemmascript/proofs",
+  "string-semantics": "javascript-utf16",
+  "dafny-library": "local"
+}

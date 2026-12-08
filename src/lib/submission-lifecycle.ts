@@ -220,6 +220,9 @@ export function parseStrictSubmissionDetails(payload: unknown): SubmissionDetail
 
 /** True only when a read-only status response proves that a submission exists. */
 export function isSubmissionObserved(details: SubmissionDetails): boolean {
+  //@ verify
+  //@ ensures details.hasPdf || details.processingPdf || details.submissionDate !== undefined ==> \result
+  //@ ensures details.taskStatus === undefined && !details.hasPdf && !details.processingPdf && details.submissionDate === undefined ==> !\result
   return (
     details.hasPdf ||
     details.processingPdf ||
@@ -320,12 +323,21 @@ export function prepareSubmission(
   };
 }
 
+/** The part of an attempt a journal entry is derived from. */
+interface JournalSubject {
+  operationId: string;
+  prepared: PreparedSubmission;
+}
+
 function journalEntry(
-  attempt: Pick<SubmissionAttempt, 'operationId' | 'prepared'>,
+  attempt: JournalSubject,
   state: SubmissionAttemptState,
   at: string,
   outcomeCode: SubmissionJournalEntry['outcomeCode'],
 ): SubmissionJournalEntry {
+  //@ verify
+  //@ ensures \result.state === state && \result.at === at && \result.outcomeCode === outcomeCode
+  //@ ensures \result.operationId === attempt.operationId && \result.slotKeys.length === attempt.prepared.files.length
   return {
     operationId: attempt.operationId,
     taskDefinitionId: attempt.prepared.reference.taskDefinitionId,
@@ -367,6 +379,11 @@ function withTransition(
   at: string,
   outcomeCode: SubmissionJournalEntry['outcomeCode'],
 ): SubmissionAttempt {
+  //@ verify
+  //@ ensures \result.state === state && \result.operationId === attempt.operationId && \result.prepared === attempt.prepared
+  //@ ensures \result.journal.length === attempt.journal.length + 1
+  //@ ensures forall(k: nat, k < attempt.journal.length ==> \result.journal[k] === attempt.journal[k])
+  //@ ensures \result.journal[attempt.journal.length].state === state
   return {
     ...attempt,
     state,
@@ -375,7 +392,12 @@ function withTransition(
         ...entry,
         slotKeys: [...entry.slotKeys],
       })),
-      journalEntry(attempt, state, at, outcomeCode),
+      journalEntry(
+        { operationId: attempt.operationId, prepared: attempt.prepared },
+        state,
+        at,
+        outcomeCode,
+      ),
     ],
   };
 }
@@ -384,6 +406,20 @@ export function transitionSubmissionAttempt(
   attempt: SubmissionAttempt,
   event: SubmissionAttemptEvent,
 ): SubmissionAttempt {
+  //@ verify
+  //@ requires (event.type === 'cancel' || event.type === 'upload_started') ==> attempt.state === 'prepared'
+  //@ requires event.type === 'submission_observed' ==> attempt.state === 'accepted'
+  //@ requires (event.type === 'upload_accepted' || event.type === 'upload_rejected' || event.type === 'upload_outcome_unknown') ==> attempt.state === 'uploading'
+  //@ ensures \result.journal.length === attempt.journal.length + 1
+  //@ ensures \result.journal[attempt.journal.length].state === \result.state
+  //@ ensures \result.operationId === attempt.operationId && \result.prepared === attempt.prepared
+  //@ ensures event.type === 'cancel' ==> \result.state === 'cancelled'
+  //@ ensures event.type === 'upload_started' ==> \result.state === 'uploading'
+  //@ ensures event.type === 'upload_accepted' ==> \result.state === 'accepted'
+  //@ ensures event.type === 'upload_rejected' ==> \result.state === 'failed'
+  //@ ensures event.type === 'upload_outcome_unknown' ==> \result.state === 'unknown'
+  //@ ensures event.type === 'submission_observed' ==> \result.state === 'succeeded'
+  //@ ensures \result.state !== 'prepared' && \result.state !== attempt.state
   if (event.type === 'cancel') {
     if (attempt.state !== 'prepared') {
       throw new Error('A submission cannot be cancelled after dispatch.');
