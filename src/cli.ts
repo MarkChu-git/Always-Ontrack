@@ -4152,6 +4152,8 @@ async function handleSubmissionUpload(
   console.log(`Trigger: ${output.trigger ?? 'ready_for_feedback (server default)'}`);
   if (output.comment.status === 'posted') {
     console.log(`Comment posted: ${output.comment.id ?? 'ok'}`);
+  } else if (output.comment.status === 'sent_with_submission') {
+    console.log('Comment posted with the submission.');
   } else if (output.comment.status === 'failed') {
     console.error(
       '[warn] Submission was observed, but the optional comment was not posted.',

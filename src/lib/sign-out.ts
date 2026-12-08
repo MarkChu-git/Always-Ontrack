@@ -3,7 +3,7 @@
  * remote sign-out is attempted first but never blocks local cleanup — the
  * local session file and any stored browser session state are always cleared.
  */
-import { clearAllBrowserSessionState } from './auto-login.js';
+import { clearAllBrowserSessionState, readStoredRefreshCookie } from './auto-login.js';
 import {
   reportAuthDiagnosticToStderr,
   type AuthDiagnosticSink,
@@ -16,6 +16,15 @@ export interface SignOutResult {
   remoteSignOutFailed: boolean;
 }
 
+/** The stored refresh cookie for this origin; unreadable state must not block sign-out. */
+function storedRefreshCookie(baseUrl: string): ReturnType<typeof readStoredRefreshCookie> {
+  try {
+    return readStoredRefreshCookie({ targetOrigin: new URL(baseUrl).origin });
+  } catch {
+    return null;
+  }
+}
+
 export async function signOutEverywhere(
   reportDiagnostic: AuthDiagnosticSink = reportAuthDiagnosticToStderr,
 ): Promise<SignOutResult> {
@@ -23,7 +32,10 @@ export async function signOutEverywhere(
   let remoteSignOutFailed = false;
   if (session) {
     try {
-      await createAuthenticatedApi(session, reportDiagnostic).signOut(session);
+      await createAuthenticatedApi(session, reportDiagnostic).signOut(
+        session,
+        storedRefreshCookie(session.baseUrl),
+      );
     } catch {
       remoteSignOutFailed = true;
     }

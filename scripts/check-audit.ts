@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,6 +19,20 @@ export interface AuditCheckOptions {
   /** The Bun executable that runs `audit`; tests substitute a stand-in. */
   readonly runtime?: string;
   readonly log?: (line: string) => void;
+  /** How long one git or audit child may run before it is killed. Default 2 min. */
+  readonly childTimeoutMs?: number;
+}
+
+let childTimeoutMs = 120_000;
+
+/** The process state Linux reports (R running, S sleeping, Z exited but not reaped). */
+function processState(pid: number): string {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+    return `state=${stat.slice(stat.lastIndexOf(')') + 2, stat.lastIndexOf(')') + 3)}`;
+  } catch {
+    return 'state unknown';
+  }
 }
 
 interface Captured {
@@ -26,35 +41,62 @@ interface Captured {
   readonly stderr: string;
 }
 
-/**
- * `process.env` without the variables `git rev-parse --local-env-vars` lists.
- * Git exports GIT_DIR and the rest to hooks; a hook run from a linked worktree
- * gets an absolute GIT_DIR, which makes git ignore `cwd` and read that repository.
- */
-export function withoutGitRepositoryEnv(): Record<string, string | undefined> {
-  const env: Record<string, string | undefined> = { ...process.env };
-  const names = Bun.spawnSync(['git', 'rev-parse', '--local-env-vars']).stdout.toString();
-  for (const name of names.split('\n')) delete env[name];
-  return env;
-}
-
 async function capture(
   command: readonly string[],
   cwd: string,
   env?: Record<string, string | undefined>,
 ): Promise<Captured> {
   const child = Bun.spawn([...command], { cwd, env, stdout: 'pipe', stderr: 'pipe' });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-  return { exitCode, stdout, stderr };
+  const settled = { exited: false, stdout: false, stderr: false };
+  let watchdog: ReturnType<typeof setTimeout> | undefined;
+  // A child that never finishes would hang the gate; fail closed and say
+  // which command it was and what was still outstanding.
+  const timedOut = new Promise<never>((_, reject) => {
+    watchdog = setTimeout(() => {
+      const state = `exited=${settled.exited} stdout=${settled.stdout} stderr=${settled.stderr} exitCode=${child.exitCode}`;
+      const processes = processState(child.pid);
+      child.kill('SIGKILL');
+      reject(
+        new Error(
+          `${command.join(' ')} did not finish in ${childTimeoutMs} ms (${state}; ${processes})`,
+        ),
+      );
+    }, childTimeoutMs);
+  });
+  try {
+    const [exitCode, stdout, stderr] = await Promise.race([
+      Promise.all([
+        child.exited.then((code) => ((settled.exited = true), code)),
+        new Response(child.stdout).text().then((text) => ((settled.stdout = true), text)),
+        new Response(child.stderr).text().then((text) => ((settled.stderr = true), text)),
+      ]),
+      timedOut,
+    ]);
+    return { exitCode, stdout, stderr };
+  } finally {
+    clearTimeout(watchdog);
+  }
+}
+
+/**
+ * `process.env` without the variables `git rev-parse --local-env-vars` lists.
+ * Git exports GIT_DIR and the rest to hooks; a hook run from a linked worktree
+ * gets an absolute GIT_DIR, which makes git ignore `cwd` and read that repository.
+ *
+ * Asynchronous on purpose. This used Bun.spawnSync, and on CI (Bun 1.3.14) a
+ * child started with Bun.spawn soon after one sometimes had its exit dropped:
+ * the child was a zombie and `exited` never resolved.
+ */
+export async function withoutGitRepositoryEnv(): Promise<Record<string, string | undefined>> {
+  const env: Record<string, string | undefined> = { ...process.env };
+  const { stdout } = await capture(['git', 'rev-parse', '--local-env-vars'], process.cwd());
+  for (const name of stdout.split('\n')) delete env[name];
+  return env;
 }
 
 /** Run git on the repository at `cwd`, even under a hook that set GIT_DIR. */
-function captureGit(args: readonly string[], cwd: string): Promise<Captured> {
-  return capture(['git', ...args], cwd, withoutGitRepositoryEnv());
+async function captureGit(args: readonly string[], cwd: string): Promise<Captured> {
+  return capture(['git', ...args], cwd, await withoutGitRepositoryEnv());
 }
 
 /** Parse `bun audit --json`: an object that maps package names to advisory lists. */
@@ -153,6 +195,7 @@ export async function runAuditCheck(options: AuditCheckOptions): Promise<number>
   const { args, cwd } = options;
   const runtime = options.runtime ?? process.execPath;
   const log = options.log ?? ((line: string) => console.log(line));
+  childTimeoutMs = options.childTimeoutMs ?? 120_000;
   const base =
     args.length === 2 && args[0] === '--base' && args[1] !== '' && !args[1].startsWith('-')
       ? args[1]
@@ -181,10 +224,8 @@ export async function runAuditCheck(options: AuditCheckOptions): Promise<number>
   }
   const baseDirectory = await writeBaseManifests(base, cwd);
   try {
-    const [baseAdvisories, headAdvisories] = await Promise.all([
-      auditDirectory(baseDirectory, runtime),
-      auditDirectory(cwd, runtime),
-    ]);
+    const baseAdvisories = await auditDirectory(baseDirectory, runtime);
+    const headAdvisories = await auditDirectory(cwd, runtime);
     const introduced = introducedAdvisories(headAdvisories, baseAdvisories);
     for (const advisory of headAdvisories) {
       if (!introduced.includes(advisory)) {

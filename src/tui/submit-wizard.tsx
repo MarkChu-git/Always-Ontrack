@@ -491,7 +491,8 @@ export function SubmitWizard({
               </text>
               <text fg={theme.muted}>
                 comment:{' '}
-                {stage.outcome.output.comment.status === 'posted'
+                {stage.outcome.output.comment.status === 'posted' ||
+                stage.outcome.output.comment.status === 'sent_with_submission'
                   ? 'posted'
                   : stage.outcome.output.comment.status === 'failed'
                     ? 'requested but failed (the upload itself is safe)'
