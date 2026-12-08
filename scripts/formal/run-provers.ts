@@ -4,8 +4,7 @@
  *
  *   bun scripts/formal/run-provers.ts [lean|fstar] [--no-mutants]
  *
- * Needs `lean` (4.36) and `fstar.exe` (2026.03.24) on PATH; LEAN and FSTAR
- * override the commands.
+ * Needs `lean` (4.36) and `fstar.exe` (2026.03.24) on PATH.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -31,7 +30,7 @@ interface Prover {
 
 const PROVERS: Record<string, Prover> = {
   lean: {
-    command: (process.env.LEAN ?? 'lean').split(' '),
+    command: ['lean'],
     files: ['formal/lean/SubmissionLifecycle.lean', 'formal/lean/RangedDownload.lean', 'formal/lean/IsoDate.lean'],
     escapeHatch: /\b(sorry|admit|axiom|native_decide)\b/,
     mutants: [
@@ -62,7 +61,7 @@ const PROVERS: Record<string, Prover> = {
     ],
   },
   fstar: {
-    command: (process.env.FSTAR ?? 'fstar.exe').split(' '),
+    command: ['fstar.exe'],
     files: ['formal/fstar/CookieHeader.fst', 'formal/fstar/CredentialExchange.fst'],
     escapeHatch: /\b(admit|assume|magic)\b/,
     mutants: [
