@@ -133,6 +133,9 @@ jobs:
           PACKAGE_OUTPUT_DIR: artifacts
         run: bun run package:verify
 
+      - name: Keep the tarball within its size budget
+        run: bun run package:size artifacts
+
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ci-package-${{ github.sha }}
@@ -230,13 +233,114 @@ jobs:
           "$RUNNER_TEMP/ci-tools/zizmor" --offline --no-progress .github
 
       - name: Lint shell scripts
-        run: shellcheck scripts/ci/install-pinned-tools.sh
+        run: shellcheck scripts/ci/*.sh scripts/formal/*.sh
+
+  static:
+    name: Static analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.3.14
+
+      # Vite+ and TypeScript 7's tsc launcher run under node; pin it instead of the runner's.
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+
+      - name: Install exactly from the lockfile
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Lint with type information
+        run: bun run lint
+
+      - name: Check formatting
+        run: bun run fmt:check
+
+      - name: Find unused files and dependencies
+        run: bun run lint:unused
+
+      - name: Enforce architecture boundaries and forbid cycles
+        run: bun run lint:architecture
+
+      - name: Allow only approved licences in what ships
+        run: bun run lint:licenses
+
+      - name: Check links between documents
+        run: bun run lint:docs
+
+  reproducible:
+    name: Reproducible build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.3.14
+
+      # Vite+ and TypeScript 7's tsc launcher run under node; pin it instead of the runner's.
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+
+      - name: Install exactly from the lockfile
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Build twice and compare every file
+        run: bun run build:reproducible
+
+      - name: Require the build to leave the checkout unchanged
+        run: bun run tree:clean
+
+  install:
+    # The packed tarball, installed the way a user installs it, on each
+    # operating system the CLI supports.
+    name: Install on ${{ matrix.os }}
+    needs: package
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.3.14
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: ci-package-${{ github.sha }}
+          path: artifacts
+
+      - name: Install the tarball globally
+        run: bun install -g "$PWD"/artifacts/*.tgz
+
+      - name: Run the installed CLI
+        run: |
+          ontrack --version
+          ontrack agent list > index.json
+          bun -e "const index = await Bun.file('index.json').json(); if (index.status !== 'success' || index.data.commands.length < 10) process.exit(1);"
 
   gate:
     # The ruleset requires this check by name. A skipped job reports success,
     # so this job always runs and fails unless every other CI job succeeded.
     name: Verify Bun CLI
-    needs: [test, tui, mutants, package, graph, audit, hygiene]
+    needs: [test, tui, mutants, package, install, static, reproducible, graph, audit, hygiene]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -366,7 +366,16 @@ test('CI runs the package scripts instead of inline gates', async () => {
     'build',
     'smoke:dist',
     'package:verify',
+    'package:size artifacts',
     'verify:graph',
+    'lint',
+    'fmt:check',
+    'lint:unused',
+    'lint:architecture',
+    'lint:licenses',
+    'lint:docs',
+    'build:reproducible',
+    'tree:clean',
   ]) {
     assert.match(workflow, new RegExp(`bun run ${script}\\n`), script);
   }
@@ -429,4 +438,17 @@ test('release refuses a run dispatched from anywhere but the tag it releases', a
       `ref: ${ref}`,
     );
   }
+});
+
+test('the packed tarball is installed and run on every supported operating system', async () => {
+  const workflow = await readFile(new URL('ci.yml', workflowRoot), 'utf8');
+  const install = jobBlock(workflow, 'install');
+  assert.match(install, /needs: package\n/);
+  assert.match(install, /os: \[ubuntu-latest, macos-latest, windows-latest\]/);
+  // One system failing must not hide the result on the others.
+  assert.match(install, /fail-fast: false/);
+  // The job tests the artifact, so it must not check out and build the source.
+  assert.doesNotMatch(install, /actions\/checkout/);
+  assert.match(install, /bun install -g "\$PWD"\/artifacts\/\*\.tgz/);
+  assert.match(install, /ontrack agent list/);
 });
