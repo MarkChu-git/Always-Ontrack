@@ -458,7 +458,7 @@ test('the Security scans gate always runs and needs every scanner', async () => 
   const gate = jobBlock(workflow, 'gate');
   const scanners = jobIds(workflow).filter((job) => job !== 'gate');
   assert.deepEqual(scanners, ['secrets', 'vulnerabilities', 'trivy', 'semgrep', 'sbom']);
-  assert.match(gate, new RegExp(`needs: \\[${scanners.join(', ')}\\]\n`));
+  assert.ok(gate.includes(`needs: [${scanners.join(', ')}]\n`));
   assert.match(gate, /if: always\(\)/);
   assert.match(gate, /name: Security scans\n/);
 });
