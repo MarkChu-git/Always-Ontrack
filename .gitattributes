@@ -1,0 +1,11 @@
+# GitHub's language bar counts TypeScript only. The proofs, scripts and the
+# cover source stay in the repository but out of the statistics.
+*.dfy linguist-detectable=false
+*.tla linguist-detectable=false
+*.lean linguist-detectable=false
+*.fst linguist-detectable=false
+*.sh linguist-detectable=false
+*.js linguist-detectable=false
+*.mjs linguist-detectable=false
+*.cjs linguist-detectable=false
+*.html linguist-detectable=false

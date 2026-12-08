@@ -212,6 +212,31 @@ describe('a download cut short is a transport failure', () => {
     await assert.rejects(readBoundedResponseBody(body, 1024), OnTrackTransportError);
   });
 
+  // The proxy cases above race the reset against the headers, so on some runs
+  // the fetch itself fails. This one always dies inside the JSON body.
+  test('a JSON body that stops arriving is the transport error, not invalid JSON', async () => {
+    const { OnTrackApiClient } = await import('../../src/lib/api.js');
+    const { OnTrackTransportError } = await import('../../src/lib/auth.js');
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () => {
+      let pulls = 0;
+      const body = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          pulls += 1;
+          if (pulls === 1) controller.enqueue(new TextEncoder().encode('[{"id":'));
+          else controller.error(Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }));
+        },
+      });
+      return new Response(body, { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as unknown as typeof fetch;
+    try {
+      const api = new OnTrackApiClient('http://127.0.0.1:9/api');
+      await assert.rejects(api.getAuthMethod(), OnTrackTransportError);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
   test('a body that arrives whole is returned byte for byte', async () => {
     const { readBoundedResponseBody } = await import('../../src/lib/api.js');
     const body = new Response(new Uint8Array([9, 8, 7])).body;
