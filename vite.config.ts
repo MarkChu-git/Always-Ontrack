@@ -4,7 +4,15 @@ import { defineConfig } from 'vite-plus';
 // `bun test` and the package is still built with `tsc`.
 export default defineConfig({
   lint: {
-    ignorePatterns: ['dist/**', 'coverage/**', 'test/fixtures/**', 'formal/**', 'graphify-out/**'],
+    // tools/semgrep/rules.ts is deliberately bad code: it is the test input for the Semgrep rules.
+    ignorePatterns: [
+      'dist/**',
+      'coverage/**',
+      'test/fixtures/**',
+      'formal/**',
+      'graphify-out/**',
+      'tools/**',
+    ],
     options: {
       typeAware: true,
     },

@@ -31,6 +31,26 @@ they describe changes. `typescript-portability.yml` typechecks and builds with
 TypeScript 7 on several systems. CodeQL and dependency review run from the
 repository settings.
 
+## Security scanners
+
+`security.yml` runs on every pull request and every day. `Security scans` is
+its single result: it fails unless every scanner succeeded.
+
+| Job | Tool | What it refuses |
+| --- | --- | --- |
+| Secrets in history | Gitleaks | A credential in any commit, including removed ones |
+| Known vulnerabilities | OSV-Scanner | A locked dependency with a published advisory |
+| Vulnerabilities, misconfiguration and secrets | Trivy | High or critical findings in dependencies, workflows or files |
+| Code patterns | Semgrep | A match for the repository's own rules (`tools/semgrep/rules.yml`) or the community security rules at a pinned commit |
+| Software bill of materials | Syft | A CycloneDX document that omits a production dependency |
+
+Each scanner binary is downloaded at a fixed version and checked against its
+published SHA-256 by `scripts/ci/install-security-tools.sh`.
+
+`scorecard.yml` runs OpenSSF Scorecard on `master` and weekly; it cannot run
+on a pull request. Release tarballs carry a Sigstore build-provenance
+attestation (`release.yml`).
+
 ## Nightly
 
 `deep.yml` runs the e2e matrices with one process per call, and the regression
