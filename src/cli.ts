@@ -200,6 +200,13 @@ import {
 } from './lib/command-input.js';
 import { parseAgentCallInvocation } from './lib/agent-call-input.js';
 import {
+  briefCommandIndex,
+  assertShapeFitsOutput,
+  shapeAgentEnvelope,
+  shapeCanFail,
+  takeOutputShapeFlags,
+} from './lib/agent-output-shape.js';
+import {
   createAgentExecutionEngine,
   exitCodeForAgentEnvelope,
   type AgentExecutionEngine,
@@ -1566,7 +1573,8 @@ async function readCliVersion(): Promise<string> {
 
 /** Emit the offline Agent command and safety capability registry. */
 async function handleCapabilities(): Promise<void> {
-  printJson(buildCapabilities(await readCliVersion()));
+  // Indented for a person at a terminal, one line for a program reading a pipe.
+  printJson(buildCapabilities(await readCliVersion()), { compact: !process.stdout.isTTY });
 }
 
 /** Emit one offline command schema selected by stable Agent command path. */
@@ -1582,7 +1590,7 @@ function handleSchema(args: string[]): void {
       summary: 'schema requires a stable command path, for example task.show.',
     });
   }
-  printJson(getCommandSpec(requested));
+  printJson(getCommandSpec(requested), { compact: !process.stdout.isTTY });
 }
 
 /** Read credential lifecycle metadata without exposing identity or secrets. */
@@ -4914,21 +4922,27 @@ async function handleNativeAgentCommand(args: string[]): Promise<void> {
             ? (rest[0] ?? 'agent.stream')
           : 'agent';
   let envelope;
+  let output: object | undefined;
 
   try {
     const engine = createNativeAgentExecutionEngine();
     if (subcommand === 'list') {
-      if (rest.length > 0) {
+      const full = rest.length === 1 && rest[0] === '--full';
+      if (rest.length > 0 && !full) {
         throw new AgentProtocolError({
           code: 'INVALID_ARGUMENT',
-          summary: 'agent list does not accept arguments.',
+          summary: 'agent list accepts only --full.',
         });
       }
       command = 'agent.list';
+      // The index is what an Agent reads first, so it carries no schemas:
+      // every schema for every command cost about 9,000 tokens per session.
       envelope = agentSuccessEnvelope({
         command,
         requestId,
-        data: { commands: engine.capabilities() },
+        data: full
+          ? { commands: engine.capabilities() }
+          : briefCommandIndex(engine.capabilities()),
       });
     } else if (subcommand === 'describe') {
       const requested = rest[0];
@@ -4945,12 +4959,19 @@ async function handleNativeAgentCommand(args: string[]): Promise<void> {
         data: engine.describe(requested),
       });
     } else if (subcommand === 'call') {
-      const invocation = await parseAgentCallInvocation(rest);
+      command = rest[0] && !rest[0].startsWith('--') ? rest[0] : command;
+      const { rest: callArgs, shape } = takeOutputShapeFlags(rest);
+      const invocation = await parseAgentCallInvocation(callArgs);
       command = invocation.command;
+      if (shapeCanFail(shape)) {
+        const manifest = engine.describe(command);
+        assertShapeFitsOutput(shape, command, manifest.output_schema, manifest.policy.risk);
+      }
       envelope = await engine.call({
         command: invocation.command,
         input: invocation.input,
       });
+      output = shapeAgentEnvelope(envelope, shape);
     } else if (subcommand === 'stream') {
       const invocation = await parseAgentCallInvocation(rest, {
         invocationLabel: 'agent stream',
@@ -4965,6 +4986,7 @@ async function handleNativeAgentCommand(args: string[]): Promise<void> {
       });
     }
   } catch (error) {
+    output = undefined;
     envelope = agentErrorEnvelope({
       command,
       requestId,
@@ -4972,7 +4994,7 @@ async function handleNativeAgentCommand(args: string[]): Promise<void> {
     });
   }
 
-  console.log(JSON.stringify(envelope));
+  console.log(JSON.stringify(output ?? envelope));
   process.exitCode = exitCodeForAgentEnvelope(envelope);
 }
 
@@ -5315,8 +5337,6 @@ function reportCliFailure(error: unknown): void {
           requestId: agentContext.requestId,
           error: normalized,
         }),
-        null,
-        agentContext.streaming ? undefined : 2,
       ),
     );
     process.exitCode = exitCodeForAgentError(normalized);
