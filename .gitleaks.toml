@@ -1,0 +1,11 @@
+# Gitleaks reads this file from the repository root. It keeps every default
+# rule and records the findings that were checked and are not secrets.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Upstream commit hashes in the drift snapshot: 40 hex characters under an `api` or `web` key."
+condition = "AND"
+paths = ['''^test/fixtures/upstream/[^/]+/snapshot\.json$''']
+regexTarget = "line"
+regexes = ['''"(?:api|web)": "[0-9a-f]{40}"''']
