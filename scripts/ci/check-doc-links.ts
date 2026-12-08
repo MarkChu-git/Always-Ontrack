@@ -16,10 +16,14 @@ export interface BrokenLink {
 
 /** GitHub's heading anchor: lower case, punctuation dropped, spaces to hyphens. */
 export function headingAnchor(heading: string): string {
-  return heading
-    .trim()
-    .toLowerCase()
-    .replace(/<[^>]+>/gu, '')
+  // Inline HTML is dropped whole. Removing one tag can join the pieces of
+  // another, so repeat until nothing is left to remove.
+  let text = heading.trim().toLowerCase();
+  for (let previous = ''; previous !== text;) {
+    previous = text;
+    text = text.replace(/<[^>]+>/gu, '');
+  }
+  return text
     .replace(/[`*_]/gu, '')
     .replace(/[^\p{L}\p{N}\s_-]/gu, '')
     .replace(/\s/gu, '-');
