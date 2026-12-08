@@ -101,11 +101,11 @@ test('inputs: removing a field or an accepted value is breaking, accepting more 
   ]);
   assert.deepEqual(
     summary([edited((draft) => (draft.input_schema.properties.status.enum = ['a']))]),
-    ['BREAKING tasks.list input.status: enum values removed: b'],
+    ['BREAKING tasks.list input.status: enum values removed: "b"'],
   );
   assert.deepEqual(
     summary([edited((draft) => draft.input_schema.properties.status.enum.push('c'))]),
-    ['ok tasks.list input.status: enum values added: c'],
+    ['ok tasks.list input.status: enum values added: "c"'],
   );
 });
 
@@ -115,7 +115,7 @@ test('outputs: removing a row field or adding a value a caller has never seen is
     'BREAKING tasks.list output.tasks[].state: field removed',
   ]);
   assert.deepEqual(summary([edited((draft) => rows(draft).properties.state.enum.push('late'))]), [
-    'BREAKING tasks.list output.tasks[].state: enum values added: late',
+    'BREAKING tasks.list output.tasks[].state: enum values added: "late"',
   ]);
   assert.deepEqual(
     summary([edited((draft) => (rows(draft).properties.due = { type: 'string' }))]),
@@ -123,6 +123,25 @@ test('outputs: removing a row field or adding a value a caller has never seen is
   );
   assert.deepEqual(summary([edited((draft) => (rows(draft).required = ['id']))]), [
     'BREAKING tasks.list output.tasks[].state: no longer required',
+  ]);
+});
+
+test('an enum that appears or disappears, and a non-string member, are compared', () => {
+  const rows = (draft: any) => draft.output_schema.properties.tasks.items;
+  assert.deepEqual(
+    summary([edited((draft) => (draft.input_schema.properties.project_id.enum = [1, 2]))]),
+    ['BREAKING tasks.list input.project_id: enum constraint added'],
+  );
+  assert.deepEqual(summary([edited((draft) => delete draft.input_schema.properties.status.enum)]), [
+    'ok tasks.list input.status: enum constraint removed',
+  ]);
+  assert.deepEqual(summary([edited((draft) => delete rows(draft).properties.state.enum)]), [
+    'BREAKING tasks.list output.tasks[].state: enum constraint removed',
+  ]);
+  const numeric = edited((draft) => (rows(draft).properties.id.enum = [1, 2]));
+  const wider = edited((draft) => (rows(draft).properties.id.enum = [1, 2, 3]));
+  assert.deepEqual(summary([wider], [numeric]), [
+    'BREAKING tasks.list output.tasks[].id: enum values added: 3',
   ]);
 });
 

@@ -42,6 +42,11 @@ function list(value: unknown): string[] {
     : [];
 }
 
+/** Enum members as JSON text, so numbers, booleans and null are compared too. */
+function members(value: unknown): string[] {
+  return Array.isArray(value) ? value.map((item) => JSON.stringify(item)) : [];
+}
+
 /** Keywords that say which values are valid, apart from the ones compared structurally. */
 const STRUCTURAL = new Set([
   'properties',
@@ -72,24 +77,35 @@ function compareSchema(
     });
   }
 
-  const beforeEnum = list(before.enum);
-  const afterEnum = list(after.enum);
-  const removed = beforeEnum.filter((value) => !afterEnum.includes(value));
-  const added = afterEnum.filter((value) => !beforeEnum.includes(value));
   // A caller may send any recorded input value and must handle any output value.
-  if (removed.length > 0) {
+  // No enum at all means every value: gaining one narrows, losing one widens.
+  const hadEnum = Array.isArray(before.enum);
+  const hasEnum = Array.isArray(after.enum);
+  if (hadEnum !== hasEnum) {
     changes.push({
-      breaking: direction === 'input',
+      breaking: direction === (hasEnum ? 'input' : 'output'),
       where,
-      what: `enum values removed: ${removed.join(', ')}`,
+      what: hasEnum ? 'enum constraint added' : 'enum constraint removed',
     });
-  }
-  if (added.length > 0) {
-    changes.push({
-      breaking: direction === 'output',
-      where,
-      what: `enum values added: ${added.join(', ')}`,
-    });
+  } else if (hadEnum) {
+    const beforeEnum = members(before.enum);
+    const afterEnum = members(after.enum);
+    const removed = beforeEnum.filter((value) => !afterEnum.includes(value));
+    const added = afterEnum.filter((value) => !beforeEnum.includes(value));
+    if (removed.length > 0) {
+      changes.push({
+        breaking: direction === 'input',
+        where,
+        what: `enum values removed: ${removed.join(', ')}`,
+      });
+    }
+    if (added.length > 0) {
+      changes.push({
+        breaking: direction === 'output',
+        where,
+        what: `enum values added: ${added.join(', ')}`,
+      });
+    }
   }
 
   const beforeProperties = isObject(before.properties) ? before.properties : {};
