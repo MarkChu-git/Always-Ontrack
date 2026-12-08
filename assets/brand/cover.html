@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- Source of cover-light.jpg and cover-dark.jpg: screenshot this page at 1280x640, scale 2; append ?dark for the dark one. -->
+<html><head><meta charset="utf-8"><style>
+@font-face{font-family:Geist;src:url("https://cdn.jsdelivr.net/npm/geist@1.3.1/dist/fonts/geist-sans/Geist-Variable.woff2");font-weight:100 900}
+@font-face{font-family:"Geist Mono";src:url("https://cdn.jsdelivr.net/npm/geist@1.3.1/dist/fonts/geist-mono/GeistMono-Variable.woff2");font-weight:100 900}
+:root{--canvas:#fff;--soft:#fafafa;--ink:#171717;--body:#4d4d4d;--mute:#888;--hair:#ebebeb;--hair2:#d4d4d4;--card:#fff;--inv:#171717;--oninv:#fff;--mesh:.55}
+.dark{--canvas:#000;--soft:#0a0a0a;--ink:#ededed;--body:#a1a1a1;--mute:#737373;--hair:#1f1f1f;--hair2:#333;--card:#0a0a0a;--inv:#ededed;--oninv:#0a0a0a;--mesh:.6}
+*{box-sizing:border-box;margin:0}
+body{width:1280px;height:640px;overflow:hidden;background:var(--canvas);color:var(--ink);font-family:Geist,Inter,sans-serif;position:relative;-webkit-font-smoothing:antialiased}
+.v,.h{position:absolute;background:var(--hair)}.v{top:0;bottom:0;width:1px}.h{left:0;right:0;height:1px}
+.x{position:absolute;width:21px;height:21px;margin:-10px 0 0 -10px}.x:before,.x:after{content:"";position:absolute;background:var(--mute)}.x:before{left:10px;top:0;width:1px;height:21px}.x:after{top:10px;left:0;height:1px;width:21px}
+.mesh{position:absolute;left:640px;top:64px;width:576px;height:512px;overflow:hidden}
+.mesh i{position:absolute;border-radius:50%;filter:blur(70px);opacity:var(--mesh)}
+.cap{position:absolute;left:104px;top:27px;font:400 12px/1 "Geist Mono";color:var(--mute);letter-spacing:.02em}
+.cap.r{left:auto;right:104px}
+.brand{position:absolute;left:104px;top:112px;display:flex;align-items:center;gap:12px;font-weight:600;font-size:20px;letter-spacing:-.6px}
+h1{position:absolute;left:104px;top:206px;font-size:76px;line-height:76px;font-weight:600;letter-spacing:-3.9px}
+p{position:absolute;left:104px;top:386px;width:440px;font-size:20px;line-height:30px;color:var(--body);letter-spacing:-.2px}
+.btn{position:absolute;left:104px;top:486px;height:48px;display:flex;align-items:center;gap:12px;padding:0 22px;border-radius:100px;background:var(--inv);color:var(--oninv);font:500 15px "Geist Mono"}
+.btn b{font-weight:400;opacity:.5}
+.win{position:absolute;left:704px;top:128px;width:448px;border-radius:12px;background:var(--card);box-shadow:0 0 0 1px var(--hair2),0 1px 1px rgba(0,0,0,.02),0 8px 16px -4px rgba(0,0,0,.06),0 24px 48px -8px rgba(0,0,0,.12);font-family:"Geist Mono";overflow:hidden}
+.bar{height:40px;display:flex;align-items:center;gap:7px;padding:0 14px;border-bottom:1px solid var(--hair)}
+.bar u{width:10px;height:10px;border-radius:50%;background:var(--hair2)}
+.bar span{margin-left:8px;font-size:12px;color:var(--mute)}
+.th{display:flex;justify-content:space-between;padding:14px 18px 8px;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.row{display:flex;align-items:center;gap:14px;height:46px;padding:0 18px;border-top:1px solid var(--hair);font-size:13px}
+.row .id{color:var(--mute);width:42px}.row .nm{flex:1;font-family:Geist;font-size:14px;letter-spacing:-.28px;color:var(--ink)}
+.row .st{display:flex;align-items:center;gap:7px;color:var(--body);font-size:12px}
+.row .st:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.row.sel{background:var(--soft);box-shadow:inset 2px 0 0 var(--ink)}
+.ft{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 18px;border-top:1px solid var(--hair);font-size:12px;color:var(--mute)}
+.ft div{flex:1;height:4px;border-radius:4px;background:var(--hair);overflow:hidden}.ft div i{display:block;width:68%;height:100%;background:var(--ink)}
+.json{position:absolute;left:880px;top:420px;width:304px;border-radius:12px;padding:16px 18px;background:#171717;color:#a1a1a1;font:400 13px/20px "Geist Mono";box-shadow:0 0 0 1px #333,0 16px 32px -8px rgba(0,0,0,.35)}
+.json b{font-weight:400;color:#ededed}.json em{font-style:normal;color:#50e3c2}.json s{text-decoration:none;color:#3291ff}
+</style></head><body>
+<script>if(location.search.includes('dark'))document.documentElement.classList.add('dark')</script>
+<div class="mesh"><i style="left:-40px;top:240px;width:340px;height:340px;background:#007cf0"></i><i style="left:180px;top:300px;width:300px;height:300px;background:#00dfd8"></i><i style="left:300px;top:-60px;width:340px;height:340px;background:#7928ca"></i><i style="left:400px;top:120px;width:260px;height:260px;background:#ff0080"></i><i style="left:60px;top:-80px;width:280px;height:280px;background:#f9cb28;opacity:calc(var(--mesh)*.6)"></i></div>
+<div class="v" style="left:64px"></div><div class="v" style="left:640px"></div><div class="v" style="left:1216px"></div>
+<div class="h" style="top:64px"></div><div class="h" style="top:576px"></div>
+<div class="x" style="left:64px;top:64px"></div><div class="x" style="left:1216px;top:576px"></div><div class="x" style="left:640px;top:64px"></div><div class="x" style="left:640px;top:576px"></div>
+<div class="cap">ontrack-cli</div><div class="cap r">CLI · TUI · Agent protocol</div>
+<div class="brand">Always Ontrack</div>
+<h1>Never miss<br>a task again.</h1>
+<p>The agent-first command line for Monash OnTrack / Doubtfire.</p>
+<div class="btn"><b>$</b>bun add --global ontrack-cli</div>
+<div class="win"><div class="bar"><u></u><u></u><u></u><span>ontrack</span></div>
+ <div class="th"><span>This week</span><span>4 tasks</span></div>
+ <div class="row"><span class="id">1.1P</span><span class="nm">Hello, world</span><span class="st" style="--c:#50e3c2">Complete</span></div>
+ <div class="row sel"><span class="id">2.3C</span><span class="nm">Data structures report</span><span class="st" style="--c:#0070f3">Ready for feedback</span></div>
+ <div class="row"><span class="id">3.2D</span><span class="nm">Concurrency lab</span><span class="st" style="--c:#f5a623">Working on it</span></div>
+ <div class="row"><span class="id">4.1HD</span><span class="nm">Research extension</span><span class="st" style="--c:var(--hair2)">Not started</span></div>
+ <div class="ft"><span>On track</span><div><i></i></div><span>68%</span></div></div>
+<div class="json">{<br>&nbsp;&nbsp;<b>"status"</b>: <em>"success"</em>,<br>&nbsp;&nbsp;<b>"command"</b>: <em>"tasks.list"</em>,<br>&nbsp;&nbsp;<b>"data"</b>: { <b>"rows"</b>: <s>4</s> }<br>}</div>
+</body></html>

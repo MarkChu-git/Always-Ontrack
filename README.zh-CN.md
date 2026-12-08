@@ -1,13 +1,24 @@
-# Always Ontrack (ontrack-cli)
-
-[English](./README.md)
-
 <p align="center">
-  <img src="./always-ontrack-poster.jpg" alt="Always OnTrack — 面向 Agent 的 Monash OnTrack / Doubtfire CLI 与 TUI" width="720" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/brand/cover-dark.jpg" />
+    <img src="./assets/brand/cover-light.jpg" alt="Always Ontrack——不再错过任何任务。面向 Agent 的 Monash OnTrack / Doubtfire 命令行。" width="880" />
+  </picture>
 </p>
+
+<h1 align="center">Always Ontrack</h1>
 
 <p align="center">
   面向 Agent 的 Monash OnTrack / Doubtfire CLI 与 TUI
+</p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/ontrack-cli"><img src="https://img.shields.io/npm/v/ontrack-cli?style=flat-square&label=npm&labelColor=000000&color=171717" alt="npm" /></a>
+  <a href="https://github.com/MarkChu-git/Always-Ontrack/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MarkChu-git/Always-Ontrack/ci.yml?branch=master&style=flat-square&label=ci&labelColor=000000" alt="CI" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-171717?style=flat-square&labelColor=000000" alt="Apache-2.0" /></a>
+</p>
+
+<p align="center">
+  <a href="./README.md">English</a> · <a href="docs/authentication.md">认证</a> · <a href="docs/agent-usage.md">Agent 使用</a> · <a href="docs/commands.md">命令</a> · <a href="docs/workflows.md">工作流</a> · <a href="docs/troubleshooting.md">故障排查</a> · <a href="docs/development.md">开发</a>
 </p>
 
 `ontrack-cli` 把 Monash OnTrack 中常见的登录、查看任务、跟踪反馈、下载 PDF、上传
@@ -15,36 +26,16 @@ submission 等操作统一到一个命令面（`ontrack <command>`），默认�
 站点（`https://ontrack.infotech.monash.edu/api`）。主要接口是版本化、可发现 Schema
 的 Agent 协议；人类表格与交互启动器继续复用同一执行引擎。
 
-详细指南（英文）:[认证](docs/authentication.md) ·
-[Agent 使用](docs/agent-usage.md) · [命令](docs/commands.md) ·
-[工作流](docs/workflows.md) · [故障排查](docs/troubleshooting.md) ·
-[开发](docs/development.md)
-
-## 目录
-
-- [功能概览](#功能概览)
-- [安装](#安装)
-- [快速开始](#快速开始)
-- [认证](#认证)
-- [Agent-first 使用方式](#agent-first-使用方式)
-- [命令参考](#命令参考)
-- [环境变量](#环境变量)
-- [故障排查](#故障排查)
-- [开发](#开发)
-- [项目结构](#项目结构)
-- [当前边界](#当前边界)
-- [许可证](#许可证)
-
 ## 功能概览
 
-- 登录与会话管理——交互选择配对中继或本机浏览器捕获、手动 redirect URL 导入、直接传入 token，以及从受限浏览器状态静默续期
-- 学习数据读取——`projects`、`units`、`tasks`、`inbox`、`task show`、`task resources`
-- 反馈与实时跟踪——`feedback list`、`feedback watch`、`watch`
-- 文件能力——`pdf task`、`pdf submission`、`task resources`、
-  `submission upload`、`submission upload-new-files`
-- 工程与排障——`doctor`、`discover`、`discover --probe`
-- 终端体验——默认彩色高亮表格输出；`--output agent-json` 提供版本化 Agent 自动化
-  协议；旧 `--json` 保持原始脚本输出兼容；自动处理部分 endpoint 权限差异和 fallback
+| | |
+| --- | --- |
+| **登录一次** | 本机浏览器、与任意已登录浏览器配对，或在终端输入用户名和密码。登录方式允许时，会话静默续期。 |
+| **查看学习数据** | `projects`、`units`、`tasks`、`inbox`、`task show`；不带参数运行 `ontrack` 进入全屏 TUI。 |
+| **跟踪反馈** | `feedback list`、`feedback watch`、`watch`。 |
+| **文件收发** | `pdf task`、`pdf submission`、`task resources`、`submission upload`、`submission upload-new-files`。上传默认只做预检，加 `--confirm` 才真正发送。 |
+| **交给 Agent 驱动** | 版本化的 `ontrack.agent/v1` 协议：Schema 可发现、输出有界、写操作幂等。 |
+| **排障** | `doctor`、`discover`、`discover --probe`。 |
 
 ## 安装
 
@@ -112,19 +103,6 @@ bun dist/cli.js auth-method   # 或: bun run dev -- auth-method
 在交互式终端中不带参数运行 `ontrack` 会打开全屏 TUI。使用
 `ontrack welcome` 可进入旧的编号启动器。端到端流程见
 [docs/workflows.md](docs/workflows.md)（英文）。
-
-## 认证
-
-`ontrack login` 在交互式终端里会推荐本机打开浏览器（可静默续期），配对或终端
-用户名/密码仍可作为另两个选项。`--pair` / `--auto` / `--sso` 跳过询问。配对把
-凭证端到端加密传回；`--auto` 能拿到可静默续期的 refresh cookie；`--sso` 在
-终端输入用户名密码，由隐藏浏览器填写 Okta。这两种方式都在 CLI 自己保留的私有
-浏览器 profile 里登录，Okta 能在多次登录之间认出这台机器。手动 redirect URL 导入与直接
-`--auth-token` 登录作为后备路径保留。配对得到的会话拿不到 refresh cookie——能续期
-的凭证是浏览器里的 HttpOnly cookie，任何书签都读不到它，所以配对会话只能活到
-access token 过期为止，`login` 会明确提示这一点。
-全部登录流程、会话缓存位置、登录输出与退出登录详见
-[docs/authentication.md](docs/authentication.md)（英文）。
 
 ## Agent-first 使用方式
 
@@ -216,6 +194,19 @@ ontrack agent list --full             # 一次给出全部 schema（约 37 KB）
 流以及基于幂等键的安全写操作详见
 [docs/agent-usage.md](docs/agent-usage.md)（英文）。
 
+## 认证
+
+`ontrack login` 在交互式终端里会推荐本机打开浏览器（可静默续期），配对或终端
+用户名/密码仍可作为另两个选项。`--pair` / `--auto` / `--sso` 跳过询问。配对把
+凭证端到端加密传回；`--auto` 能拿到可静默续期的 refresh cookie；`--sso` 在
+终端输入用户名密码，由隐藏浏览器填写 Okta。这两种方式都在 CLI 自己保留的私有
+浏览器 profile 里登录，Okta 能在多次登录之间认出这台机器。手动 redirect URL 导入与直接
+`--auth-token` 登录作为后备路径保留。配对得到的会话拿不到 refresh cookie——能续期
+的凭证是浏览器里的 HttpOnly cookie，任何书签都读不到它，所以配对会话只能活到
+access token 过期为止，`login` 会明确提示这一点。
+全部登录流程、会话缓存位置、登录输出与退出登录详见
+[docs/authentication.md](docs/authentication.md)（英文）。
+
 ## 命令参考
 
 | 命令 | 作用 |
@@ -236,6 +227,12 @@ ontrack agent list --full             # 一次给出全部 schema（约 37 KB）
 
 ## 环境变量
 
+Lightpanda 是显式、仅本地、无凭证的实验；闸门条件与公开页面探测命令见
+[docs/development.md](docs/development.md#lightpanda-experiment)（英文）。
+
+<details>
+<summary>全部环境变量</summary>
+
 | 环境变量 | 作用 | 备注 |
 | --- | --- | --- |
 | `ONTRACK_BASE_URL` | 覆盖默认 API base URL | 默认值为 Monash OnTrack API |
@@ -253,42 +250,7 @@ ontrack agent list --full             # 一次给出全部 schema（约 37 KB）
 | `XDG_CONFIG_HOME` | 控制 Linux/macOS 配置根目录 | 影响 session 存储路径 |
 | `APPDATA` | Windows 配置根目录 | 影响 session 存储路径 |
 
-Lightpanda 是显式、仅本地、无凭证的实验；闸门条件与公开页面探测命令见
-[docs/development.md](docs/development.md#lightpanda-experiment)（英文）。
-
-## 故障排查
-
-全部已知问题与修复方法——列课程 403、inbox 回退、找不到浏览器可执行文件、
-`419 Authentication Timeout`、任务缩写歧义、上传 key 不匹配、无颜色高亮——见
-[docs/troubleshooting.md](docs/troubleshooting.md)（英文）。
-
-## 开发
-
-本地环境、测试、coverage 门槛、真实账号烟测与 Lightpanda spike 见
-[docs/development.md](docs/development.md)（英文）。
-
-## 项目结构
-
-```text
-.
-├── always-ontrack-logo.png      # README logo
-├── package.json                 # Bun package metadata and scripts
-├── docs/                        # 详细指南（认证、agent 使用、命令、工作流、故障排查、开发，英文）
-├── scripts/
-│   └── smoke-real.mjs           # real-account smoke verification
-├── src/
-│   ├── cli.ts                   # command router and top-level handlers
-│   └── lib/
-│       ├── api.ts               # API client, downloads, uploads
-│       ├── auto-login.ts        # browser-based SSO credential capture
-│       ├── discovery.ts         # frontend surface discovery and probe
-│       ├── session.ts           # local session persistence
-│       ├── types.ts             # shared types
-│       ├── utils.ts             # selectors, formatting, colors, helpers
-│       └── whoami.ts            # allowlist、secret-safe 身份投影
-├── test/                        # unit tests
-└── tsconfig.json                # TypeScript build config
-```
+</details>
 
 ## 当前边界
 
@@ -299,11 +261,20 @@ Lightpanda 是显式、仅本地、无凭证的实验；闸门条件与公开页
 task / submission PDF；上传 submission；上传 new evidence / new files；上传后附带
 评论；学生侧任务状态流转（`task set-status`）。
 
-当前没有扩展到的方向：更复杂的 staff workflow mutation、交互式任务选择器、长期
+当前没有扩展到的方向：更复杂的 staff workflow mutation、长期
 持久化 watch 去重状态。
 
 如果你准备继续扩展，这个仓库最核心的入口文件是 [cli.ts](src/cli.ts)，最关键的
 协议层在 [api.ts](src/lib/api.ts)。
+
+## 故障排查与开发
+
+全部已知问题与修复方法——列课程 403、inbox 回退、找不到浏览器可执行文件、
+`419 Authentication Timeout`、任务缩写歧义、上传 key 不匹配、无颜色高亮——见
+[docs/troubleshooting.md](docs/troubleshooting.md)（英文）。
+
+本地环境、测试、coverage 门槛、真实账号烟测与 Lightpanda spike 见
+[docs/development.md](docs/development.md)（英文）。
 
 ## 许可证
 

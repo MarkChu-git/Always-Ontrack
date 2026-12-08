@@ -12,7 +12,6 @@ graphify-out/
 
 # User/course artifacts are not part of the CLI codebase.
 downloads/
-always-ontrack-logo.png
 
 # Keep credentials and browser-auth artifacts out even when a caller sets
 # GITNEXUS_NO_GITIGNORE=1.

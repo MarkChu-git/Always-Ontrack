@@ -1,13 +1,24 @@
-# Always Ontrack (ontrack-cli)
-
-[简体中文](./README.zh-CN.md)
-
 <p align="center">
-  <img src="./always-ontrack-poster.jpg" alt="Always OnTrack — agent-first CLI and TUI for Monash OnTrack / Doubtfire" width="720" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/brand/cover-dark.jpg" />
+    <img src="./assets/brand/cover-light.jpg" alt="Always Ontrack — never miss a task again. The agent-first command line for Monash OnTrack / Doubtfire." width="880" />
+  </picture>
 </p>
+
+<h1 align="center">Always Ontrack</h1>
 
 <p align="center">
   An agent-first CLI and TUI for Monash OnTrack / Doubtfire
+</p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/ontrack-cli"><img src="https://img.shields.io/npm/v/ontrack-cli?style=flat-square&label=npm&labelColor=000000&color=171717" alt="npm" /></a>
+  <a href="https://github.com/MarkChu-git/Always-Ontrack/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MarkChu-git/Always-Ontrack/ci.yml?branch=master&style=flat-square&label=ci&labelColor=000000" alt="CI" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-171717?style=flat-square&labelColor=000000" alt="Apache-2.0" /></a>
+</p>
+
+<p align="center">
+  <a href="./README.zh-CN.md">简体中文</a> · <a href="docs/authentication.md">Authentication</a> · <a href="docs/agent-usage.md">Agent usage</a> · <a href="docs/commands.md">Commands</a> · <a href="docs/workflows.md">Workflows</a> · <a href="docs/troubleshooting.md">Troubleshooting</a> · <a href="docs/development.md">Development</a>
 </p>
 
 `ontrack-cli` turns common Monash OnTrack workflows into a single command
@@ -16,39 +27,16 @@ surface (`ontrack <command>`), targeting the Monash OnTrack API by default
 versioned, schema-discoverable Agent protocol; human tables and the interactive
 launcher remain available over the same execution engine.
 
-Detailed guides: [authentication](docs/authentication.md) ·
-[agent usage](docs/agent-usage.md) · [commands](docs/commands.md) ·
-[workflows](docs/workflows.md) · [troubleshooting](docs/troubleshooting.md) · [development](docs/development.md)
-
-## Contents
-
-- [What it does](#what-it-does)
-- [Installation](#installation)
-- [Quick start](#quick-start)
-- [Authentication](#authentication)
-- [Agent-first usage](#agent-first-usage)
-- [Command reference](#command-reference)
-- [Environment variables](#environment-variables)
-- [Troubleshooting](#troubleshooting)
-- [Development](#development)
-- [Project structure](#project-structure)
-- [Current scope](#current-scope)
-- [License](#license)
-
 ## What it does
 
-- Authentication and session handling — interactive choice of pairing-relay,
-  this-machine browser capture, or terminal username/password, plus
-  manual redirect import, direct token login, and
-  silent token renewal from a restricted browser state
-- Read access — `projects`, `units`, `tasks`, `inbox`, `task show`, `task resources`
-- Feedback and live tracking — `feedback list`, `feedback watch`, `watch`
-- File operations — `pdf task`, `pdf submission`, `task resources`,
-  `submission upload`, `submission upload-new-files`
-- Engineering and diagnostics — `doctor`, `discover`, `discover --probe`
-- Terminal UX — colored tables by default, `--output agent-json` for versioned
-  Agent automation, legacy `--json` for compatible raw scripting output, and
-  fallback handling when some endpoints are not accessible for the current account
+| | |
+| --- | --- |
+| **Sign in once** | A browser on this machine, pairing with any signed-in browser, or username and password in the terminal. Sessions renew silently where the login method allows it. |
+| **See your work** | `projects`, `units`, `tasks`, `inbox`, `task show`, and a full-screen TUI when you run `ontrack` with no arguments. |
+| **Follow feedback** | `feedback list`, `feedback watch`, `watch`. |
+| **Move files** | `pdf task`, `pdf submission`, `task resources`, `submission upload`, `submission upload-new-files`. Uploads are a dry run until `--confirm`. |
+| **Drive it from an agent** | A versioned `ontrack.agent/v1` protocol with discoverable schemas, bounded output and idempotent writes. |
+| **Diagnose** | `doctor`, `discover`, `discover --probe`. |
 
 ## Installation
 
@@ -119,21 +107,6 @@ The shortest stable path from install to useful output.
 Running `ontrack` with no arguments opens the full-screen TUI in an interactive
 terminal. Use `ontrack welcome` for the legacy numbered launcher. End-to-end
 recipes: [docs/workflows.md](docs/workflows.md).
-
-## Authentication
-
-`ontrack login` in an interactive terminal recommends a browser window on this
-machine (renewable session) and still offers pairing or terminal
-username/password. `--pair` / `--auto` / `--sso` skip the prompt. Pairing sends
-the credential end-to-end encrypted; `--auto` captures a refresh cookie that can
-renew silently; `--sso` types credentials in the terminal and fills Okta in a
-hidden browser. Both sign in through a private browser profile the CLI keeps, so
-Okta can recognize this machine between logins. Manual redirect URL import and direct
-`--auth-token` login remain as fallbacks. A paired session cannot renew: the
-credential that renews a session is an HttpOnly cookie no bookmark can read, so
-it lasts as long as its access token and `login` says so. See
-[docs/authentication.md](docs/authentication.md) for every login flow, the
-session cache locations, login output, and logout.
 
 ## Agent-first usage
 
@@ -229,6 +202,21 @@ Per-command behavior, the `ontrack.agent/v1` envelope and next actions,
 structured input, authentication, watch streams, and safe writes with
 idempotency keys: [docs/agent-usage.md](docs/agent-usage.md).
 
+## Authentication
+
+`ontrack login` in an interactive terminal recommends a browser window on this
+machine (renewable session) and still offers pairing or terminal
+username/password. `--pair` / `--auto` / `--sso` skip the prompt. Pairing sends
+the credential end-to-end encrypted; `--auto` captures a refresh cookie that can
+renew silently; `--sso` types credentials in the terminal and fills Okta in a
+hidden browser. Both sign in through a private browser profile the CLI keeps, so
+Okta can recognize this machine between logins. Manual redirect URL import and direct
+`--auth-token` login remain as fallbacks. A paired session cannot renew: the
+credential that renews a session is an HttpOnly cookie no bookmark can read, so
+it lasts as long as its access token and `login` says so. See
+[docs/authentication.md](docs/authentication.md) for every login flow, the
+session cache locations, login output, and logout.
+
 ## Command reference
 
 | Command | Purpose |
@@ -249,6 +237,13 @@ The full reference with every flag and safety note: [docs/commands.md](docs/comm
 
 ## Environment variables
 
+Lightpanda is an explicit, local-only, credential-free experiment; see
+[docs/development.md](docs/development.md#lightpanda-experiment) for the gates
+and the public-page probe.
+
+<details>
+<summary>All environment variables</summary>
+
 | Variable | Purpose | Notes |
 | --- | --- | --- |
 | `ONTRACK_BASE_URL` | Override the default API base URL | Defaults to Monash OnTrack API |
@@ -266,44 +261,7 @@ The full reference with every flag and safety note: [docs/commands.md](docs/comm
 | `XDG_CONFIG_HOME` | Override the config root on Linux and macOS | Affects session storage |
 | `APPDATA` | Config root on Windows | Affects session storage |
 
-Lightpanda is an explicit, local-only, credential-free experiment; see
-[docs/development.md](docs/development.md#lightpanda-experiment) for the gates
-and the public-page probe.
-
-## Troubleshooting
-
-All known issues and fixes — unit-listing 403s, inbox fallback, missing browser
-executables, `419 Authentication Timeout`, ambiguous abbreviations, upload key
-mismatches, and missing colors — live in
-[docs/troubleshooting.md](docs/troubleshooting.md).
-
-## Development
-
-Local setup, tests, coverage gates, the real-account smoke check, and the
-Lightpanda spike live in [docs/development.md](docs/development.md).
-
-## Project structure
-
-```text
-.
-├── always-ontrack-logo.png      # README logo
-├── package.json                 # Bun package metadata and scripts
-├── docs/                        # detailed guides (authentication, agent usage, commands, workflows, troubleshooting, development)
-├── scripts/
-│   └── smoke-real.mjs           # real-account smoke verification
-├── src/
-│   ├── cli.ts                   # command router and top-level handlers
-│   └── lib/
-│       ├── api.ts               # API client, downloads, uploads
-│       ├── auto-login.ts        # browser-based SSO credential capture
-│       ├── discovery.ts         # frontend surface discovery and probe
-│       ├── session.ts           # local session persistence
-│       ├── types.ts             # shared types
-│       ├── utils.ts             # selectors, formatting, colors, helpers
-│       └── whoami.ts            # allowlisted, secret-safe identity projection
-├── test/                        # unit tests
-└── tsconfig.json                # TypeScript build config
-```
+</details>
 
 ## Current scope
 
@@ -316,11 +274,20 @@ and live conversation watch; task and submission PDF download; submission
 upload; new evidence or new file upload; posting a comment after upload; student
 task status transitions (`task set-status`).
 
-Not expanded yet: more complex staff-side write workflows, interactive task
-pickers, and persistent long-term watch deduplication across processes.
+Not expanded yet: more complex staff-side write workflows, and persistent long-term watch deduplication across processes.
 
 If you plan to extend the project, the main entry point is [cli.ts](src/cli.ts)
 and the protocol layer is [api.ts](src/lib/api.ts).
+
+## Troubleshooting and development
+
+All known issues and fixes — unit-listing 403s, inbox fallback, missing browser
+executables, `419 Authentication Timeout`, ambiguous abbreviations, upload key
+mismatches, and missing colors — live in
+[docs/troubleshooting.md](docs/troubleshooting.md).
+
+Local setup, tests, coverage gates, the real-account smoke check, and the
+Lightpanda spike live in [docs/development.md](docs/development.md).
 
 ## License
 
