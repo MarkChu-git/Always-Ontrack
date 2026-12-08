@@ -17,6 +17,8 @@ export type TransportFault =
   | { readonly kind: 'reset_after_request' }
   /** Deliver only the first bytes of the response, then drop the connection. */
   | { readonly kind: 'truncate_response'; readonly bytes: number }
+  /** Deliver the whole response head and only the first bytes of its body, then drop the connection. */
+  | { readonly kind: 'truncate_body'; readonly bytes: number }
   /** Close the connection cleanly without sending a response. */
   | { readonly kind: 'close_without_response' };
 
@@ -67,6 +69,7 @@ export async function startFaultProxy(
     let applied: TransportFault | undefined;
     let upstreamSocket: Socket | undefined;
     let delivered = 0;
+    let headEnd = -1;
 
     const openUpstream = (): Socket => {
       const socket = connect(upstreamPort, upstream.hostname);
@@ -76,6 +79,25 @@ export async function startFaultProxy(
       socket.on('data', (chunk: Buffer) => {
         if (applied?.kind === 'reset_after_request') {
           client.resetAndDestroy();
+          return;
+        }
+        if (applied?.kind === 'truncate_body') {
+          // The head ends at the first blank line; everything after it is body.
+          let allowed = chunk.length;
+          if (headEnd === -1) {
+            const marker = chunk.indexOf('\r\n\r\n');
+            if (marker === -1) {
+              client.write(chunk);
+              return;
+            }
+            headEnd = marker + 4;
+            allowed = Math.min(chunk.length, headEnd + applied.bytes);
+          } else {
+            allowed = Math.max(0, Math.min(chunk.length, applied.bytes - delivered));
+          }
+          client.write(chunk.subarray(0, allowed));
+          delivered += Math.max(0, allowed - (delivered === 0 ? headEnd : 0));
+          if (allowed < chunk.length || delivered >= applied.bytes) client.resetAndDestroy();
           return;
         }
         if (applied?.kind === 'truncate_response') {
@@ -95,6 +117,7 @@ export async function startFaultProxy(
       if (!applied || REQUEST_LINE.test(requestLine)) {
         applied = !scope || scope.test(requestLine) ? fault : { kind: 'none' };
         delivered = 0;
+        headEnd = -1;
       }
       if (applied.kind === 'reset_before_request') {
         client.resetAndDestroy();

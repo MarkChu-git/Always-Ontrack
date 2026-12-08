@@ -42,15 +42,17 @@ const BREAKING_FAULTS: readonly TransportFault[] = [
   // Cut inside the status line, inside the headers, and inside the body.
   { kind: 'truncate_response', bytes: 5 },
   { kind: 'truncate_response', bytes: 60 },
-  { kind: 'truncate_response', bytes: 200 },
+  { kind: 'truncate_body', bytes: 1 },
 ];
 
 const faultName = (fault: TransportFault): string =>
   fault.kind === 'truncate_response'
     ? `response cut after ${fault.bytes} bytes`
-    : fault.kind === 'latency'
-      ? `${fault.ms} ms latency`
-      : fault.kind.replaceAll('_', ' ');
+    : fault.kind === 'truncate_body'
+      ? `body cut after ${fault.bytes} byte`
+      : fault.kind === 'latency'
+        ? `${fault.ms} ms latency`
+        : fault.kind.replaceAll('_', ' ');
 
 const TASK = { project_id: 101, task_definition_id: 501 };
 const READS: readonly (readonly [string, object])[] = [
