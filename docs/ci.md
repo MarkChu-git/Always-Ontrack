@@ -17,6 +17,7 @@ every other job in `ci.yml` succeeded.
 | | `bun run lint:architecture` | Import cycles; `src/lib` importing the CLI or TUI (dependency-cruiser) |
 | | `bun run lint:licenses` | A shipped dependency under a licence off the allowlist |
 | | `bun run lint:docs` | A relative link or heading anchor that leads nowhere |
+| | `bun run contract:check` | A change to the Agent command surface that is not recorded in `contracts/agent-commands.json` |
 | Build and verify package | `bun run package:verify` | A tarball that does not install and start |
 | | `bun run package:size` | A tarball over its byte budget |
 | Reproducible build | `bun run build:reproducible` | Two builds that differ in any file |
@@ -51,10 +52,34 @@ published SHA-256 by `scripts/ci/install-security-tools.sh`.
 on a pull request. Release tarballs carry a Sigstore build-provenance
 attestation (`release.yml`).
 
+## Agent command contract
+
+`contracts/agent-commands.json` records every Agent command's policy and
+schemas. `bun run contract:check` fails on any difference and marks the ones
+that can break a caller: a removed command or field, a newly required input,
+a changed type or policy. `bun run contract:accept` records a compatible
+change; a breaking one needs `bun run contract:accept --breaking`, so it
+appears in review as a decision.
+
+## Transport faults
+
+`test/chaos/` drives every Agent read and the status write through a proxy
+that breaks the connection: reset before or after the request, a response cut
+at several points, a close with no response, added latency. It runs with the
+ordinary test suite.
+
 ## Nightly
 
-`deep.yml` runs the e2e matrices with one process per call, and the regression
-properties with 2,000 generated inputs under a fresh seed.
+`deep.yml` runs what is too slow or too variable for every push:
+
+| Job | What it finds |
+| --- | --- |
+| E2E matrices, one process per call | Behaviour that differs between the in-process harness and a real process |
+| Regression properties, 2,000 runs | A fixed bug that returns for an input the 100-run default never generated |
+| Tests in a random order | A test that passes only after another one has run |
+| Tests on macOS | A platform difference the install check does not reach |
+| Tests on the newest Bun | A runtime change, before the pinned version moves |
+| Upstream OnTrack drift | A change in doubtfire-api or doubtfire-web to something this client depends on |
 
 ## Formatting and blame
 

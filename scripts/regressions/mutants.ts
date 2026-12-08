@@ -191,8 +191,8 @@ export const MUTANTS: Mutant[] = [
   {
     bug: 'BUG-073',
     file: 'src/lib/api.ts',
-    find: '      : rejectHtmlPage(await response.text());',
-    replace: '      : await response.text();',
+    find: '      : rejectHtmlPage(await readTextResponse(response));',
+    replace: '      : await readTextResponse(response);',
     test: `${T}/upstream-drift.property.test.ts`,
   },
   {
@@ -201,6 +201,20 @@ export const MUTANTS: Mutant[] = [
     find: "    return typeof body === 'object' && body !== null && !Array.isArray(body)\n      ? (body as AuthMethodResponse)\n      : {};",
     replace: '    return body as AuthMethodResponse;',
     test: `${T}/upstream-drift.property.test.ts`,
+  },
+  {
+    bug: 'BUG-082',
+    file: 'src/lib/api.ts',
+    find: ': { ...init, keepalive: false };',
+    replace: ': init;',
+    test: 'test/chaos/transport-faults.test.ts',
+  },
+  {
+    bug: 'BUG-083',
+    file: 'src/lib/api.ts',
+    find: ': new OnTrackTransportError(error);',
+    replace: ': new InvalidJsonResponseError(error);',
+    test: 'test/chaos/transport-faults.test.ts',
   },
   {
     bug: 'BUG-081',

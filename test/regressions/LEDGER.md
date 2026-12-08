@@ -43,6 +43,8 @@ made while this stack was written.
 | BUG-074 | #94 | `auth/method` answering `null` crashed callers reading fields off it | `upstream-drift` | yes |
 | BUG-080 | #46 | `npm publish artifacts/x.tgz` was parsed as a GitHub shorthand and failed with exit 128 | `workflows` | yes |
 | BUG-081 | #52 | A release gate called the production API and failed on a WAF rate limit | `workflows` | yes |
+| BUG-082 | this stack | A confirmed status write could reach the server twice: on a reused connection that resets, the runtime re-sends PUT by itself | `test/chaos/transport-faults` | yes |
+| BUG-083 | this stack | A response cut off inside its body was reported as a non-retryable `INTERNAL_ERROR` instead of a retryable `REMOTE_UNAVAILABLE` | `test/chaos/transport-faults` | yes |
 
 ## Defects without a property, and why
 
