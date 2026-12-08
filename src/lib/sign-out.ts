@@ -4,10 +4,7 @@
  * local session file and any stored browser session state are always cleared.
  */
 import { clearAllBrowserSessionState, readStoredRefreshCookie } from './auto-login.js';
-import {
-  reportAuthDiagnosticToStderr,
-  type AuthDiagnosticSink,
-} from './auth-diagnostic.js';
+import { reportAuthDiagnosticToStderr, type AuthDiagnosticSink } from './auth-diagnostic.js';
 import { createAuthenticatedApi } from './project-catalogue.js';
 import {
   clearSession,

@@ -1,12 +1,6 @@
 import { z } from 'zod';
-import {
-  agentSuccessEnvelope,
-  assertAgentEnvelopeByteLimit,
-} from './agent-protocol.js';
-import {
-  agentPlanDateSchema,
-  agentRfc3339TimestampSchema,
-} from './agent-commands.js';
+import { agentSuccessEnvelope, assertAgentEnvelopeByteLimit } from './agent-protocol.js';
+import { agentPlanDateSchema, agentRfc3339TimestampSchema } from './agent-commands.js';
 import type { PlanDateKind, PlanDateValue } from './planner.js';
 import {
   AGENT_SAFE_TEXT_PATTERN,
@@ -134,8 +128,7 @@ export const agentWatchEventSchema = z
   .superRefine((event, context) => {
     if (
       event.type === 'date_changed' &&
-      (event.previous.kind !== event.date_kind ||
-        event.current.kind !== event.date_kind)
+      (event.previous.kind !== event.date_kind || event.current.kind !== event.date_kind)
     ) {
       context.addIssue({
         code: 'custom',
@@ -173,11 +166,7 @@ function optionalText(
   return safeText(record[key], MAX_AGENT_WATCH_TEXT_LENGTH, context);
 }
 
-function requiredText(
-  record: Record<string, unknown>,
-  key: string,
-  context: string,
-): string {
+function requiredText(record: Record<string, unknown>, key: string, context: string): string {
   if (!own(record, key)) {
     remoteFailure(`OnTrack omitted ${context}.`);
   }
@@ -216,26 +205,14 @@ function optionalTimestamp(
 
 function watchFeedback(value: unknown): AgentWatchState['feedback'] {
   const record = recordValue(value, 'watch feedback');
-  const commentCount = positiveOrZero(
-    record,
-    'comment_count',
-    'watch comment count',
-  );
+  const commentCount = positiveOrZero(record, 'comment_count', 'watch comment count');
   return {
     comment_count: commentCount,
-    last_comment_at: optionalTimestamp(
-      record,
-      'last_comment_at',
-      'watch feedback timestamp',
-    ),
+    last_comment_at: optionalTimestamp(record, 'last_comment_at', 'watch feedback timestamp'),
   };
 }
 
-function positiveOrZero(
-  record: Record<string, unknown>,
-  key: string,
-  context: string,
-): number {
+function positiveOrZero(record: Record<string, unknown>, key: string, context: string): number {
   if (!own(record, key)) {
     remoteFailure(`OnTrack omitted ${context}.`);
   }
@@ -246,10 +223,7 @@ function positiveOrZero(
 export function projectAgentWatchState(value: unknown): AgentWatchState {
   const record = recordValue(value, 'watch state');
   const projectId = positiveInteger(record.project_id, 'watch project id');
-  const definitionId = positiveInteger(
-    record.task_definition_id,
-    'watch task definition id',
-  );
+  const definitionId = positiveInteger(record.task_definition_id, 'watch task definition id');
   const taskKey = requiredText(record, 'task_key', 'watch task key');
   if (taskKey !== `${projectId}:${definitionId}`) {
     remoteFailure('OnTrack returned an inconsistent watch task identity.');
@@ -260,16 +234,8 @@ export function projectAgentWatchState(value: unknown): AgentWatchState {
     unit_id: positiveInteger(record.unit_id, 'watch unit id'),
     unit_code: optionalText(record, 'unit_code', 'watch unit code'),
     task_definition_id: definitionId,
-    task_instance_id: optionalPositiveInteger(
-      record,
-      'task_instance_id',
-      'watch task instance id',
-    ),
-    abbreviation: requiredText(
-      record,
-      'abbreviation',
-      'watch task abbreviation',
-    ),
+    task_instance_id: optionalPositiveInteger(record, 'task_instance_id', 'watch task instance id'),
+    abbreviation: requiredText(record, 'abbreviation', 'watch task abbreviation'),
     status: requiredText(record, 'status', 'watch task status'),
     start: watchDate(record.start, 'start'),
     target: watchDate(record.target, 'target'),
@@ -284,8 +250,7 @@ export function assertAgentStreamFrameLimit<T>(command: string, frame: T): T {
     command,
     data: frame,
     maxBytes: MAX_AGENT_STREAM_FRAME_BYTES,
-    failureSummary:
-      'OnTrack returned stream data exceeding the output safety limit.',
+    failureSummary: 'OnTrack returned stream data exceeding the output safety limit.',
   });
 }
 
@@ -312,50 +277,32 @@ export function splitAgentWatchEventFrames(
     if (!parsedEvent.success) {
       remoteFailure('OnTrack returned an invalid Agent watch event.');
     }
-    const eventBytes = Buffer.byteLength(
-      JSON.stringify(parsedEvent.data),
-      'utf8',
-    );
-    const candidateBytes =
-      currentBytes + eventBytes + (current.length === 0 ? 0 : 1);
-    if (
-      current.length < MAX_AGENT_WATCH_EVENTS &&
-      candidateBytes <= MAX_AGENT_STREAM_FRAME_BYTES
-    ) {
+    const eventBytes = Buffer.byteLength(JSON.stringify(parsedEvent.data), 'utf8');
+    const candidateBytes = currentBytes + eventBytes + (current.length === 0 ? 0 : 1);
+    if (current.length < MAX_AGENT_WATCH_EVENTS && candidateBytes <= MAX_AGENT_STREAM_FRAME_BYTES) {
       current = [...current, parsedEvent.data];
       currentBytes = candidateBytes;
       continue;
     }
 
     if (current.length === 0) {
-      remoteFailure(
-        'OnTrack returned a watch event exceeding the output safety limit.',
-      );
+      remoteFailure('OnTrack returned a watch event exceeding the output safety limit.');
     }
-    frames.push(
-      validateAgentWatchFrame({ type: 'events', at, events: current }),
-    );
+    frames.push(validateAgentWatchFrame({ type: 'events', at, events: current }));
     current = [parsedEvent.data];
     currentBytes = agentWatchFrameEnvelopeBytes(at, current);
     if (currentBytes > MAX_AGENT_STREAM_FRAME_BYTES) {
-      remoteFailure(
-        'OnTrack returned a watch event exceeding the output safety limit.',
-      );
+      remoteFailure('OnTrack returned a watch event exceeding the output safety limit.');
     }
   }
 
   if (current.length > 0) {
-    frames.push(
-      validateAgentWatchFrame({ type: 'events', at, events: current }),
-    );
+    frames.push(validateAgentWatchFrame({ type: 'events', at, events: current }));
   }
   return frames;
 }
 
-function agentWatchFrameEnvelopeBytes(
-  at: string,
-  events: readonly AgentWatchEvent[],
-): number {
+function agentWatchFrameEnvelopeBytes(at: string, events: readonly AgentWatchEvent[]): number {
   return Buffer.byteLength(
     JSON.stringify(
       agentSuccessEnvelope({
@@ -371,10 +318,7 @@ function agentWatchFrameEnvelopeBytes(
 function eventBase(
   next: AgentWatchState,
   at: string,
-): Omit<
-  AgentWatchEvent,
-  'type' | 'previous' | 'current' | 'date_kind' | 'delta_comments'
-> {
+): Omit<AgentWatchEvent, 'type' | 'previous' | 'current' | 'date_kind' | 'delta_comments'> {
   return {
     task_key: next.task_key,
     project_id: next.project_id,
@@ -427,12 +371,8 @@ export function diffAgentWatchStates(
         });
       }
     }
-    const commentDelta =
-      next.feedback.comment_count - prior.feedback.comment_count;
-    if (
-      commentDelta > 0 ||
-      next.feedback.last_comment_at !== prior.feedback.last_comment_at
-    ) {
+    const commentDelta = next.feedback.comment_count - prior.feedback.comment_count;
+    if (commentDelta > 0 || next.feedback.last_comment_at !== prior.feedback.last_comment_at) {
       events.push({
         ...base,
         type: 'new_feedback',

@@ -93,11 +93,7 @@ function readPrerequisites(
   reportDiagnostic: AuthDiagnosticSink,
 ): Promise<ExtrasResult<PrerequisiteInfo[]>> {
   return withSession(async (session) => {
-    const output = await readAgentTaskPrerequisites(
-      selectorOf(task),
-      session,
-      reportDiagnostic,
-    );
+    const output = await readAgentTaskPrerequisites(selectorOf(task), session, reportDiagnostic);
     return output.prerequisites.map((row) => ({
       taskDefinitionId: row.prerequisite_task_definition_id,
       requiredStatus: row.required_status,
@@ -110,11 +106,7 @@ function readSubmissionStatus(
   reportDiagnostic: AuthDiagnosticSink,
 ): Promise<ExtrasResult<SubmissionStatusInfo>> {
   return withSession(async (session) => {
-    const output = await readAgentSubmissionStatus(
-      selectorOf(task),
-      session,
-      reportDiagnostic,
-    );
+    const output = await readAgentSubmissionStatus(selectorOf(task), session, reportDiagnostic);
     return {
       pdfState: output.pdf_state,
       submissionObserved: output.submission_observed,
@@ -131,40 +123,24 @@ function readArtifact<T>(
   return withSession(read, reportDiagnostic);
 }
 
-export function createTaskExtrasActions(
-  reportDiagnostic: AuthDiagnosticSink,
-): TaskExtrasActions {
+export function createTaskExtrasActions(reportDiagnostic: AuthDiagnosticSink): TaskExtrasActions {
   return {
     prerequisites: (task) => readPrerequisites(task, reportDiagnostic),
     submissionStatus: (task) => readSubmissionStatus(task, reportDiagnostic),
     downloadTaskPdf: (task) =>
       readArtifact(reportDiagnostic, async (session) => {
-        const output = await readAgentTaskPdf(
-          selectorOf(task),
-          session,
-          reportDiagnostic,
-        );
+        const output = await readAgentTaskPdf(selectorOf(task), session, reportDiagnostic);
         return { path: output.artifact.path, bytes: output.artifact.bytes };
       }),
     downloadResources: (task) =>
       readArtifact(reportDiagnostic, async (session) => {
-        const output = await readAgentTaskResources(
-          selectorOf(task),
-          session,
-          reportDiagnostic,
-        );
+        const output = await readAgentTaskResources(selectorOf(task), session, reportDiagnostic);
         const first = output.downloads[0];
-        return first
-          ? { path: first.artifact.path, bytes: first.artifact.bytes }
-          : null;
+        return first ? { path: first.artifact.path, bytes: first.artifact.bytes } : null;
       }),
     downloadSubmissionPdf: (task) =>
       readArtifact(reportDiagnostic, async (session) => {
-        const output = await readAgentSubmissionPdf(
-          selectorOf(task),
-          session,
-          reportDiagnostic,
-        );
+        const output = await readAgentSubmissionPdf(selectorOf(task), session, reportDiagnostic);
         return { path: output.artifact.path, bytes: output.artifact.bytes };
       }),
   };

@@ -74,9 +74,7 @@ test('Student Task View catalogue fails closed when nested unit identity conflic
 
   await assert.rejects(
     () => listTasks({ project_id: 1001 }),
-    (error: unknown) =>
-      error instanceof AgentProtocolError &&
-      error.code === 'REMOTE_UNAVAILABLE',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
   );
 });
 
@@ -160,9 +158,7 @@ test('Student Task View catalogue fails closed when a Task Instance references n
     readProject: async () => ({
       id: 1001,
       unit_id: 2001,
-      tasks: [
-        { id: 9001, task_definition_id: 3999, status: 'working_on_it' },
-      ],
+      tasks: [{ id: 9001, task_definition_id: 3999, status: 'working_on_it' }],
     }),
     readUnit: async () => ({
       id: 2001,
@@ -205,9 +201,7 @@ test('Student Task View catalogue rejects conflicting flat and nested Task Defin
 
   await assert.rejects(
     () => listTasks({ project_id: 1001 }),
-    (error: unknown) =>
-      error instanceof AgentProtocolError &&
-      error.code === 'REMOTE_UNAVAILABLE',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
   );
 });
 
@@ -342,17 +336,13 @@ test('Student Task View catalogue fails closed when visibility cannot be determi
     }),
     readUnit: async () => ({
       id: 2001,
-      task_definitions: [
-        { id: 3001, abbreviation: 'T1', target_grade: 1 },
-      ],
+      task_definitions: [{ id: 3001, abbreviation: 'T1', target_grade: 1 }],
     }),
   });
 
   await assert.rejects(
     () => listTasks({ project_id: 1001 }),
-    (error: unknown) =>
-      error instanceof AgentProtocolError &&
-      error.code === 'REMOTE_UNAVAILABLE',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
   );
 });
 
@@ -375,9 +365,7 @@ test('Student Task View catalogue enforces the 200-item result limit', async () 
 
   await assert.rejects(
     () => listTasks({ project_id: 1001 }),
-    (error: unknown) =>
-      error instanceof AgentProtocolError &&
-      error.code === 'REMOTE_UNAVAILABLE',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
   );
 });
 
@@ -429,8 +417,7 @@ test('Student Task View catalogue rejects unsafe control, format, and separator 
     await assert.rejects(
       () => listTasks({ project_id: 1001 }),
       (error: unknown) =>
-        error instanceof AgentProtocolError &&
-        error.code === 'REMOTE_UNAVAILABLE',
+        error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
     );
   }
 });
@@ -454,9 +441,7 @@ test('Student Task View catalogue bounds the complete pretty Agent envelope', as
 
   await assert.rejects(
     () => listTasks({ project_id: 1001 }),
-    (error: unknown) =>
-      error instanceof AgentProtocolError &&
-      error.code === 'REMOTE_UNAVAILABLE',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
   );
 });
 
@@ -476,9 +461,7 @@ test('Student Task View catalogue classifies a caller-provided unit hint mismatc
 
   await assert.rejects(
     () => listTasks({ project_id: 1001, unit_id: 2999 }),
-    (error: unknown) =>
-      error instanceof AgentProtocolError &&
-      error.code === 'INVALID_ARGUMENT',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'INVALID_ARGUMENT',
   );
   assert.equal(unitReads, 0);
 });
@@ -510,8 +493,6 @@ test('Student Task View catalogue rejects duplicate tutorial identities before v
 
   await assert.rejects(
     () => listTasks({ project_id: 1001 }),
-    (error: unknown) =>
-      error instanceof AgentProtocolError &&
-      error.code === 'REMOTE_UNAVAILABLE',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
   );
 });

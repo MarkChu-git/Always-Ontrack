@@ -3,10 +3,7 @@ import {
   type AgentUnitShowInput,
   type AgentUnitShowOutput,
 } from './agent-commands.js';
-import {
-  AgentProtocolError,
-  agentSuccessEnvelope,
-} from './agent-protocol.js';
+import { AgentProtocolError, agentSuccessEnvelope } from './agent-protocol.js';
 import {
   contractAliasedArray as aliasedArray,
   contractAliasedValue as aliasedValue,
@@ -46,10 +43,7 @@ function authoritativeProject(
 
 function projectCapabilities(
   project: Record<string, unknown>,
-): Pick<
-  AgentUnitShowOutput,
-  'target_grade' | 'submitted_grade' | 'enrolled'
-> {
+): Pick<AgentUnitShowOutput, 'target_grade' | 'submitted_grade' | 'enrolled'> {
   return {
     target_grade: aliasedValue(
       project,
@@ -70,10 +64,7 @@ function projectCapabilities(
 function unitDetail(
   rawUnit: unknown,
   expectedUnitId: number,
-): Pick<
-  AgentUnitShowOutput,
-  'unit_code' | 'unit_name' | 'active' | 'task_definition_count'
-> {
+): Pick<AgentUnitShowOutput, 'unit_code' | 'unit_name' | 'active' | 'task_definition_count'> {
   const unit = recordValue(rawUnit, 'unit');
   const unitId = requiredPositiveInteger(unit, ['id'], 'unit id');
   if (unitId !== expectedUnitId) {
@@ -86,20 +77,25 @@ function unitDetail(
     true,
   );
   if (definitions.length > MAX_AGENT_TASK_DEFINITIONS) {
-    remoteFailure(
-      `OnTrack returned more than ${MAX_AGENT_TASK_DEFINITIONS} task definitions.`,
-    );
+    remoteFailure(`OnTrack returned more than ${MAX_AGENT_TASK_DEFINITIONS} task definitions.`);
   }
   const definitionIds = definitions.map((definition) =>
-    requiredPositiveInteger(recordValue(definition, 'task definition'), ['id'], 'task definition id'));
+    requiredPositiveInteger(
+      recordValue(definition, 'task definition'),
+      ['id'],
+      'task definition id',
+    ),
+  );
   if (new Set(definitionIds).size !== definitionIds.length) {
     remoteFailure('OnTrack returned duplicate task definition identities.');
   }
   return {
     unit_code: aliasedValue(unit, ['code'], 'unit code', (value, context) =>
-      safeText(value, 80, context)),
+      safeText(value, 80, context),
+    ),
     unit_name: aliasedValue(unit, ['name'], 'unit name', (value, context) =>
-      safeText(value, 512, context)),
+      safeText(value, 512, context),
+    ),
     active: aliasedValue(unit, ['active'], 'active flag', booleanValue),
     task_definition_count: definitions.length,
   };

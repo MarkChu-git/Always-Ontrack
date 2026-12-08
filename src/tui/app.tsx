@@ -4,12 +4,7 @@ import { useKeyboard, useRenderer } from '@opentui/react';
 import type { AuthDiagnosticSink } from '../lib/auth-diagnostic';
 import type { StudentStatusTrigger } from '../lib/types';
 import { DEFAULT_TUI_AUTH, type TuiAuthActions } from './auth';
-import {
-  bucketStatus,
-  createOnTrackTaskLoader,
-  type LoadState,
-  type TaskLoader,
-} from './data';
+import { bucketStatus, createOnTrackTaskLoader, type LoadState, type TaskLoader } from './data';
 import { LoginWizard } from './login';
 import { createSetStatusRunner, type SetStatusRunner } from './status';
 import { isFilesRequiredRejection } from '../lib/set-task-status';
@@ -38,7 +33,8 @@ const TABS: { id: TabId; label: string; match: (t: TuiTask) => boolean }[] = [
   {
     id: 'active',
     label: 'Active',
-    match: (t) => t.status === 'not_started' || t.status === 'working_on_it' || t.status === 'need_help',
+    match: (t) =>
+      t.status === 'not_started' || t.status === 'working_on_it' || t.status === 'need_help',
   },
   {
     id: 'ready',
@@ -96,7 +92,10 @@ function dueBadge(task: TuiTask, theme: Theme): { text: string; fg: string } {
 }
 
 /** Colour-coded pill for the time left until the next sign-in is due. */
-function sessionBadge(signInDueAt: string | null, theme: Theme): { text: string; fg: string } | null {
+function sessionBadge(
+  signInDueAt: string | null,
+  theme: Theme,
+): { text: string; fg: string } | null {
   if (!signInDueAt) return null;
   const ms = Date.parse(signInDueAt) - Date.now();
   if (!Number.isFinite(ms)) return null;
@@ -272,13 +271,13 @@ function TaskDetailBody({ task, theme }: { task: TuiTask; theme: Theme }) {
     <box style={{ flexDirection: 'column', gap: 1 }}>
       <StatusPill task={task} theme={theme} />
       <text>
-        <span fg={theme.muted}>Due    </span>
+        <span fg={theme.muted}>Due </span>
         <span fg={theme.fg}>{task.due}</span>
-        <span fg={badge.fg}>  {badge.text}</span>
-        {task.dueInDays !== null ? <span fg={theme.muted}>  ({task.dateSource})</span> : null}
+        <span fg={badge.fg}> {badge.text}</span>
+        {task.dueInDays !== null ? <span fg={theme.muted}> ({task.dateSource})</span> : null}
       </text>
       <text>
-        <span fg={theme.muted}>Unit   </span>
+        <span fg={theme.muted}>Unit </span>
         <span fg={theme.fg}>{task.unit}</span>
       </text>
       {task.description !== '' ? <text fg={theme.fg}>{task.description}</text> : null}
@@ -299,8 +298,8 @@ function StatusBar({ theme, tasks }: { theme: Theme; tasks: TuiTask[] }) {
     return map;
   }, [tasks]);
 
-  const parts = (['ready_for_feedback', 'need_help', 'working_on_it'] as TaskStatus[]).filter(
-    (s) => counts.get(s),
+  const parts = (['ready_for_feedback', 'need_help', 'working_on_it'] as TaskStatus[]).filter((s) =>
+    counts.get(s),
   );
 
   return (
@@ -331,11 +330,11 @@ function StatusBar({ theme, tasks }: { theme: Theme; tasks: TuiTask[] }) {
       </text>
       <text>
         <span fg={theme.accent}>↑↓</span>
-        <span fg={theme.muted}> select  </span>
+        <span fg={theme.muted}> select </span>
         <span fg={theme.accent}>enter</span>
-        <span fg={theme.muted}> open  </span>
+        <span fg={theme.muted}> open </span>
         <span fg={theme.accent}>ctrl+←→</span>
-        <span fg={theme.muted}> tabs  </span>
+        <span fg={theme.muted}> tabs </span>
         <span fg={theme.accent}>ctrl+k</span>
         <span fg={theme.muted}> palette</span>
       </text>
@@ -431,14 +430,11 @@ export function App({
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), 2500);
   }, []);
-  const reportDiagnostic = useCallback<AuthDiagnosticSink>(
-    (diagnostic) => {
-      setAuthWarning(diagnostic.message);
-      if (authWarningTimer.current) clearTimeout(authWarningTimer.current);
-      authWarningTimer.current = setTimeout(() => setAuthWarning(null), 8000);
-    },
-    [],
-  );
+  const reportDiagnostic = useCallback<AuthDiagnosticSink>((diagnostic) => {
+    setAuthWarning(diagnostic.message);
+    if (authWarningTimer.current) clearTimeout(authWarningTimer.current);
+    authWarningTimer.current = setTimeout(() => setAuthWarning(null), 8000);
+  }, []);
   const load = useMemo(
     () => injectedLoad ?? createOnTrackTaskLoader(reportDiagnostic),
     [injectedLoad, reportDiagnostic],
@@ -585,7 +581,9 @@ export function App({
             showToast(`server remapped to ${humanizeStatus(outcome.after)}`);
             break;
           case 'refused':
-            showToast(`refused — still ${task.statusRaw ? humanizeStatus(task.statusRaw) : 'unchanged'}`);
+            showToast(
+              `refused — still ${task.statusRaw ? humanizeStatus(task.statusRaw) : 'unchanged'}`,
+            );
             break;
           case 'rejected':
             // An auth-classified rejection is an expired session, not a
@@ -878,8 +876,7 @@ export function App({
     }
     if (mode === 'main') {
       if (key.name === 'up') setSelected((i) => Math.max(i - 1, 0));
-      if (key.name === 'down')
-        setSelected((i) => Math.max(0, Math.min(i + 1, visible.length - 1)));
+      if (key.name === 'down') setSelected((i) => Math.max(0, Math.min(i + 1, visible.length - 1)));
     }
   });
 
@@ -1048,7 +1045,11 @@ export function App({
                 setSelected(0);
               }}
               onSubmit={onSubmitInput}
-              style={{ flexGrow: 1, backgroundColor: theme.panel, focusedBackgroundColor: theme.panel }}
+              style={{
+                flexGrow: 1,
+                backgroundColor: theme.panel,
+                focusedBackgroundColor: theme.panel,
+              }}
             />
           </box>
 
@@ -1109,8 +1110,16 @@ export function App({
             {(
               [
                 { keyLabel: 's', label: 'Submit files', run: () => setMode('submit') },
-                { keyLabel: 'd', label: 'Task PDF', run: () => runDownload('taskPdf', selectedTask) },
-                { keyLabel: 'z', label: 'Resources', run: () => runDownload('resources', selectedTask) },
+                {
+                  keyLabel: 'd',
+                  label: 'Task PDF',
+                  run: () => runDownload('taskPdf', selectedTask),
+                },
+                {
+                  keyLabel: 'z',
+                  label: 'Resources',
+                  run: () => runDownload('resources', selectedTask),
+                },
                 ...(selectedInfo?.pdfState === 'ready'
                   ? [
                       {
@@ -1221,7 +1230,7 @@ export function App({
             />
           </box>
           {visibleCommands.length === 0 ? (
-            <text fg={theme.muted}>  no matching commands</text>
+            <text fg={theme.muted}> no matching commands</text>
           ) : (
             visibleCommands.map((cmd, i) => (
               <box
@@ -1239,7 +1248,7 @@ export function App({
               >
                 <text>
                   <span fg={i === paletteSelected ? theme.accent : theme.fg}>/{cmd.name}</span>
-                  <span fg={theme.muted}>  {cmd.description}</span>
+                  <span fg={theme.muted}> {cmd.description}</span>
                 </text>
               </box>
             ))

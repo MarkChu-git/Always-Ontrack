@@ -36,7 +36,9 @@ function parseCookieHeader(header: string): Map<string, string> {
 
 /** RFC 6265 cookie-octet: what a Set-Cookie value, and so the stored pair, can hold. */
 const cookieValue = (maxLength: number) =>
-  fc.stringMatching(new RegExp(`^[\\x21\\x23-\\x2B\\x2D-\\x3A\\x3C-\\x5B\\x5D-\\x7E]{1,${maxLength}}$`));
+  fc.stringMatching(
+    new RegExp(`^[\\x21\\x23-\\x2B\\x2D-\\x3A\\x3C-\\x5B\\x5D-\\x7E]{1,${maxLength}}$`),
+  );
 
 test('BUG-070 sign-out carries the stored refresh pair, so the server can destroy it', async () => {
   await fc.assert(
@@ -77,7 +79,12 @@ test('BUG-070 sign-out carries the stored refresh pair, so the server can destro
         assert.doesNotMatch(seen[0]!.cookie!, /[\r\n]/);
       },
     ),
-    fcConfig({ examples: [[{ username: 'student1', refreshToken: 'opaque%3Btoken=with%2C+separators' }], [null]] }),
+    fcConfig({
+      examples: [
+        [{ username: 'student1', refreshToken: 'opaque%3Btoken=with%2C+separators' }],
+        [null],
+      ],
+    }),
   );
 });
 
@@ -104,7 +111,11 @@ test('BUG-071 a portfolio-only task sends its comment with the upload, except wh
 });
 
 const isoDate = fc
-  .date({ min: new Date('2020-01-01T00:00:00Z'), max: new Date('2035-12-31T00:00:00Z'), noInvalidDate: true })
+  .date({
+    min: new Date('2020-01-01T00:00:00Z'),
+    max: new Date('2035-12-31T00:00:00Z'),
+    noInvalidDate: true,
+  })
   .map((date) => date.toISOString().slice(0, 10));
 const endDate = fc.oneof(isoDate, fc.constantFrom<unknown>(undefined, null, '', 'TBA', 20260101));
 
@@ -115,7 +126,9 @@ test('BUG-072 a unit is current exactly when it and its teaching period are acti
       fc.option(fc.integer({ min: 1, max: 6 }), { nil: undefined }),
       endDate,
       isoDate,
-      fc.array(fc.record({ id: fc.integer({ min: 1, max: 6 }), active: fc.boolean() }), { maxLength: 6 }),
+      fc.array(fc.record({ id: fc.integer({ min: 1, max: 6 }), active: fc.boolean() }), {
+        maxLength: 6,
+      }),
       (active, periodId, end, today, rows) => {
         const unit = { id: 7, active, teaching_period_id: periodId, end_date: end } as UnitSummary;
         const periods = teachingPeriodActivity(rows);
@@ -184,7 +197,13 @@ test('BUG-072 teaching-period rows the server did not shape as expected are igno
 const htmlOpening = fc
   .record({
     lead: fc.constantFrom('', ' ', '\n', '\r\n\t', '﻿'),
-    tag: fc.constantFrom('<!doctype html>', '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN">', '<html>', '<HTML lang="en">', '<Html\n>'),
+    tag: fc.constantFrom(
+      '<!doctype html>',
+      '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN">',
+      '<html>',
+      '<HTML lang="en">',
+      '<Html\n>',
+    ),
     rest: fc.string({ maxLength: 60 }),
   })
   .map(({ lead, tag, rest }) => `${lead}${tag}${rest}`);
@@ -196,12 +215,17 @@ test('BUG-073 a 200 HTML page from a proxy is an invalid-JSON error, never a pay
       fc.constantFrom('text/html', 'text/html; charset=utf-8', 'text/plain', ''),
       async (page, contentType) => {
         globalThis.fetch = (async () =>
-          new Response(page, { status: 200, headers: contentType ? { 'content-type': contentType } : {} })) as typeof fetch;
+          new Response(page, {
+            status: 200,
+            headers: contentType ? { 'content-type': contentType } : {},
+          })) as typeof fetch;
         await assert.rejects(client().getAuthMethod(), InvalidJsonResponseError);
         await assert.rejects(client().listTeachingPeriods(), InvalidJsonResponseError);
       },
     ),
-    fcConfig({ examples: [['<!DOCTYPE html><html><head><title>Request Rejected</title>', 'text/html']] }),
+    fcConfig({
+      examples: [['<!DOCTYPE html><html><head><title>Request Rejected</title>', 'text/html']],
+    }),
   );
 });
 
@@ -216,6 +240,8 @@ test('BUG-074 auth/method always yields an object to read fields off, whatever J
       const plain = typeof body === 'object' && body !== null && !Array.isArray(body);
       assert.deepEqual(method, plain ? JSON.parse(JSON.stringify(body)) : {});
     }),
-    fcConfig({ examples: [[null], [[]], ['SSO'], [{ method: 'saml', redirect_to: 'https://idp.example/' }]] }),
+    fcConfig({
+      examples: [[null], [[]], ['SSO'], [{ method: 'saml', redirect_to: 'https://idp.example/' }]],
+    }),
   );
 });

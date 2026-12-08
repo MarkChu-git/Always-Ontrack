@@ -1,7 +1,4 @@
-import type {
-  AgentPlanShowInput,
-  AgentPlanShowOutput,
-} from './agent-commands.js';
+import type { AgentPlanShowInput, AgentPlanShowOutput } from './agent-commands.js';
 import { agentPlanShowOutputSchema } from './agent-commands.js';
 import { AgentProtocolError } from './agent-protocol.js';
 import {
@@ -11,10 +8,7 @@ import {
   hasOwnField as own,
   remoteContractFailure as remoteFailure,
 } from './agent-contract.js';
-import {
-  buildPlannerViews,
-  type RawTaskPrerequisite,
-} from './planner.js';
+import { buildPlannerViews, type RawTaskPrerequisite } from './planner.js';
 import { buildStudentTaskViews } from './student-task-view.js';
 import type { ProjectSummary } from './types.js';
 
@@ -31,22 +25,14 @@ function safeText(value: unknown, maxLength: number, context: string): string {
     remoteFailure(`OnTrack returned an invalid ${context}.`);
   }
   const normalized = value.trim();
-  if (
-    normalized.length === 0 ||
-    normalized.length > maxLength
-  ) {
+  if (normalized.length === 0 || normalized.length > maxLength) {
     remoteFailure(`OnTrack returned an invalid ${context}.`);
   }
   return normalized;
 }
 
-function aliasValues(
-  record: Record<string, unknown>,
-  keys: readonly string[],
-): unknown[] {
-  const values = keys
-    .filter((key) => own(record, key))
-    .map((key) => record[key]);
+function aliasValues(record: Record<string, unknown>, keys: readonly string[]): unknown[] {
+  const values = keys.filter((key) => own(record, key)).map((key) => record[key]);
   const present = values.filter((value) => value !== undefined && value !== null);
   if (present.length > 0 && present.length !== values.length) {
     remoteFailure('OnTrack returned conflicting null/alias values.');
@@ -60,9 +46,7 @@ function pairedPositiveInteger(
   context: string,
   required = false,
 ): number | undefined {
-  const values = aliasValues(record, keys).map((value) =>
-    positiveInteger(value, context)
-  );
+  const values = aliasValues(record, keys).map((value) => positiveInteger(value, context));
   if (values.length === 0) {
     if (required) {
       remoteFailure(`OnTrack omitted ${context}.`);
@@ -80,9 +64,7 @@ function pairedNonNegativeInteger(
   keys: readonly string[],
   context: string,
 ): number | undefined {
-  const values = aliasValues(record, keys).map((value) =>
-    nonNegativeInteger(value, context)
-  );
+  const values = aliasValues(record, keys).map((value) => nonNegativeInteger(value, context));
   if (values.length === 0) {
     return undefined;
   }
@@ -99,9 +81,7 @@ function pairedText(
   context: string,
   required = false,
 ): string | undefined {
-  const values = aliasValues(record, keys).map((value) =>
-    safeText(value, maxLength, context)
-  );
+  const values = aliasValues(record, keys).map((value) => safeText(value, maxLength, context));
   if (values.length === 0) {
     if (required) {
       remoteFailure(`OnTrack omitted ${context}.`);
@@ -153,9 +133,7 @@ function pairedDate(
   keys: readonly string[],
   context: string,
 ): string | undefined {
-  const values = aliasValues(record, keys).map((value) =>
-    calendarDate(value, context)
-  );
+  const values = aliasValues(record, keys).map((value) => calendarDate(value, context));
   if (values.length === 0) {
     return undefined;
   }
@@ -188,11 +166,7 @@ function validateGradeDates(
   definition: Record<string, unknown>,
   projectTargetGrade: number | undefined,
 ): void {
-  const rows = pairedArray(
-    definition,
-    ['gradeDueDates', 'grade_due_dates'],
-    'grade date',
-  );
+  const rows = pairedArray(definition, ['gradeDueDates', 'grade_due_dates'], 'grade date');
   if (!rows) {
     return;
   }
@@ -215,11 +189,7 @@ function validateGradeDates(
     }
     matchingRows += 1;
     pairedDate(row, ['startDate', 'start_date'], 'grade default start date');
-    pairedDate(
-      row,
-      ['targetDueDate', 'target_due_date'],
-      'grade default target date',
-    );
+    pairedDate(row, ['targetDueDate', 'target_due_date'], 'grade default target date');
   }
   if (matchingRows > 1) {
     remoteFailure('OnTrack returned ambiguous grade default dates.');
@@ -240,9 +210,10 @@ function validateProjectMetadata(project: ProjectSummary): {
   );
   const unit = recordValue(projectRecord.unit, 'project unit');
   const unitId = positiveInteger(unit.id, 'unit id');
-  const unitCode = own(unit, 'code') && unit.code !== undefined && unit.code !== null
-    ? safeText(unit.code, 80, 'unit code')
-    : null;
+  const unitCode =
+    own(unit, 'code') && unit.code !== undefined && unit.code !== null
+      ? safeText(unit.code, 80, 'unit code')
+      : null;
   const flexibleDates = pairedBoolean(
     unit,
     ['allowFlexibleDates', 'allow_flexible_dates'],
@@ -252,11 +223,8 @@ function validateProjectMetadata(project: ProjectSummary): {
     remoteFailure('OnTrack omitted the unit flexible-date capability.');
   }
 
-  const definitions = pairedArray(
-    unit,
-    ['taskDefinitions', 'task_definitions'],
-    'task definition',
-  ) ?? [];
+  const definitions =
+    pairedArray(unit, ['taskDefinitions', 'task_definitions'], 'task definition') ?? [];
   if (definitions.length > MAX_PLAN_TASKS) {
     remoteFailure(`OnTrack returned more than ${MAX_PLAN_TASKS} task definitions.`);
   }
@@ -270,11 +238,7 @@ function validateProjectMetadata(project: ProjectSummary): {
     definitionIds.add(definitionId);
     pairedText(definition, ['abbreviation'], 80, 'task abbreviation', true);
     pairedText(definition, ['name'], 512, 'task name');
-    pairedNonNegativeInteger(
-      definition,
-      ['targetGrade', 'target_grade'],
-      'task target grade',
-    );
+    pairedNonNegativeInteger(definition, ['targetGrade', 'target_grade'], 'task target grade');
     pairedText(
       definition,
       ['tutorialStreamAbbr', 'tutorial_stream_abbr'],
@@ -313,10 +277,9 @@ function validateProjectMetadata(project: ProjectSummary): {
         : undefined;
     const definitionIdsForTask = [
       ...aliasValues(task, ['taskDefinitionId', 'task_definition_id']),
-      ...(definitionRecord && own(definitionRecord, 'id')
-        ? [definitionRecord.id]
-        : []),
-    ].filter((value) => value !== undefined && value !== null)
+      ...(definitionRecord && own(definitionRecord, 'id') ? [definitionRecord.id] : []),
+    ]
+      .filter((value) => value !== undefined && value !== null)
       .map((value) => positiveInteger(value, 'task definition id'));
     if (definitionIdsForTask.length === 0) {
       remoteFailure('OnTrack omitted a task instance definition id.');
@@ -368,12 +331,8 @@ function normalizePrerequisites(raw: unknown): RawTaskPrerequisite[] {
       'prerequisite task definition id',
       true,
     ) as number;
-    const status = pairedText(
-      row,
-      ['task_status', 'taskStatus'],
-      80,
-      'prerequisite task status',
-    ) ?? 'unknown';
+    const status =
+      pairedText(row, ['task_status', 'taskStatus'], 80, 'prerequisite task status') ?? 'unknown';
     const key = `${dependentId}:${prerequisiteId}`;
     const existing = statuses.get(key);
     if (existing !== undefined) {

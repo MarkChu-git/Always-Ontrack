@@ -18,9 +18,7 @@ function tutorialChangeAllowed(value: unknown): boolean | null {
   return typeof value === 'boolean' ? value : null;
 }
 
-function validateTutorialStatus(
-  output: AgentTutorialsStatusOutput,
-): AgentTutorialsStatusOutput {
+function validateTutorialStatus(output: AgentTutorialsStatusOutput): AgentTutorialsStatusOutput {
   const parsed = agentTutorialsStatusOutputSchema.safeParse(output);
   if (!parsed.success) {
     throw new AgentProtocolError({
@@ -29,8 +27,7 @@ function validateTutorialStatus(
     });
   }
   if (
-    Buffer.byteLength(JSON.stringify(parsed.data), 'utf8') >
-    MAX_AGENT_TUTORIALS_STATUS_OUTPUT_BYTES
+    Buffer.byteLength(JSON.stringify(parsed.data), 'utf8') > MAX_AGENT_TUTORIALS_STATUS_OUTPUT_BYTES
   ) {
     remoteFailure('OnTrack returned tutorial data exceeding the output safety limit.');
   }

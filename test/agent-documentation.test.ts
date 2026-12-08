@@ -5,28 +5,30 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 async function listNativeAgentCommands(): Promise<string[]> {
-  const result = await new Promise<{ readonly stdout: string; readonly stderr: string; readonly exitCode: number }>(
-    (resolveResult, reject) => {
-      const child = spawn(process.execPath, [resolve(process.cwd(), 'src/cli.ts'), 'agent', 'list'], {
-        cwd: process.cwd(),
-        stdio: ['ignore', 'pipe', 'pipe'],
-      });
-      let stdout = '';
-      let stderr = '';
-      child.stdout.setEncoding('utf8');
-      child.stderr.setEncoding('utf8');
-      child.stdout.on('data', (chunk: string) => {
-        stdout += chunk;
-      });
-      child.stderr.on('data', (chunk: string) => {
-        stderr += chunk;
-      });
-      child.once('error', reject);
-      child.once('close', (code) => {
-        resolveResult({ stdout, stderr, exitCode: code ?? 1 });
-      });
-    },
-  );
+  const result = await new Promise<{
+    readonly stdout: string;
+    readonly stderr: string;
+    readonly exitCode: number;
+  }>((resolveResult, reject) => {
+    const child = spawn(process.execPath, [resolve(process.cwd(), 'src/cli.ts'), 'agent', 'list'], {
+      cwd: process.cwd(),
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (chunk: string) => {
+      stdout += chunk;
+    });
+    child.stderr.on('data', (chunk: string) => {
+      stderr += chunk;
+    });
+    child.once('error', reject);
+    child.once('close', (code) => {
+      resolveResult({ stdout, stderr, exitCode: code ?? 1 });
+    });
+  });
 
   assert.equal(result.exitCode, 0, result.stderr);
   const envelope = JSON.parse(result.stdout) as {

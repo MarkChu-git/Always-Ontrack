@@ -28,9 +28,7 @@ async function readProcessStdin(): Promise<string> {
   for await (const chunk of process.stdin) {
     result += String(chunk);
     if (Buffer.byteLength(result, 'utf8') > MAX_AGENT_INPUT_BYTES) {
-      throw invalidArgument(
-        `Agent input exceeds ${MAX_AGENT_INPUT_BYTES} bytes.`,
-      );
+      throw invalidArgument(`Agent input exceeds ${MAX_AGENT_INPUT_BYTES} bytes.`);
     }
   }
   return result;
@@ -61,10 +59,7 @@ export async function parseAgentCallInvocation(
   if (!command || command.startsWith('--')) {
     throw invalidArgument(`${invocationLabel} requires a stable command path.`);
   }
-  if (
-    command.length > MAX_AGENT_COMMAND_PATH_LENGTH ||
-    !AGENT_COMMAND_PATH.test(command)
-  ) {
+  if (command.length > MAX_AGENT_COMMAND_PATH_LENGTH || !AGENT_COMMAND_PATH.test(command)) {
     throw invalidArgument(`${invocationLabel} requires a stable command path.`);
   }
 

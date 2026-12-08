@@ -1,11 +1,5 @@
-import {
-  agentProjectsListOutputSchema,
-  type AgentProjectsListOutput,
-} from './agent-commands.js';
-import {
-  AgentProtocolError,
-  agentSuccessEnvelope,
-} from './agent-protocol.js';
+import { agentProjectsListOutputSchema, type AgentProjectsListOutput } from './agent-commands.js';
+import { AgentProtocolError, agentSuccessEnvelope } from './agent-protocol.js';
 import {
   contractAliasedValue as aliasedValue,
   contractBoolean as booleanValue,
@@ -31,9 +25,7 @@ type AgentProjectCapabilities = Pick<
   | 'escalation_attempts_remaining'
 >;
 
-function projectCapabilities(
-  project: Record<string, unknown>,
-): AgentProjectCapabilities {
+function projectCapabilities(project: Record<string, unknown>): AgentProjectCapabilities {
   return {
     target_grade: aliasedValue(
       project,

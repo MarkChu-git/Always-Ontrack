@@ -58,10 +58,7 @@ function isWithinRoot(candidate: string, root: string): boolean {
 }
 
 /** Resolve a local artifact path and enforce the workspace boundary by default. */
-export function resolveArtifactPath(
-  rawPath: string,
-  options: ArtifactPathOptions,
-): string {
+export function resolveArtifactPath(rawPath: string, options: ArtifactPathOptions): string {
   const value = assertCleanPathInput(rawPath);
   const root = resolve(options.root);
   const candidate = resolve(root, value);
@@ -72,10 +69,7 @@ export function resolveArtifactPath(
 }
 
 /** Return the caller-supplied paths that resolve outside the selected workspace. */
-export function findExternalArtifactPaths(
-  rawPaths: readonly string[],
-  root: string,
-): string[] {
+export function findExternalArtifactPaths(rawPaths: readonly string[], root: string): string[] {
   const resolvedRoot = resolve(root);
   return rawPaths.filter((rawPath) => {
     const candidate = resolveArtifactPath(rawPath, {
@@ -92,20 +86,14 @@ async function scanForSymbolicLinkComponents(
   allowFilesystemRootAlias: boolean = false,
 ): Promise<void> {
   let current = trustedRoot;
-  const segments = absolutePath
-    .slice(trustedRoot.length)
-    .split(sep)
-    .filter(Boolean);
+  const segments = absolutePath.slice(trustedRoot.length).split(sep).filter(Boolean);
 
   for (const segment of segments) {
     current = join(current, segment);
     try {
       const info = await lstat(current);
       if (info.isSymbolicLink()) {
-        if (
-          allowFilesystemRootAlias &&
-          resolve(dirname(current)) === resolve(trustedRoot)
-        ) {
+        if (allowFilesystemRootAlias && resolve(dirname(current)) === resolve(trustedRoot)) {
           const canonicalAlias = await realpath(current);
           await scanForSymbolicLinkComponents(canonicalAlias, trustedRoot);
           continue;
@@ -171,10 +159,7 @@ async function openRegularFile(
   }
 }
 
-async function readBoundedFile(
-  handle: FileHandle,
-  maxBytes: number,
-): Promise<Buffer> {
+async function readBoundedFile(handle: FileHandle, maxBytes: number): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let total = 0;
   let position = 0;
@@ -312,21 +297,10 @@ export async function writeArtifactFile(
 
   const dir = await prepareOutputDirectory(options);
   const filePath = join(dir, filename);
-  await assertNoSymbolicLinkComponents(
-    filePath,
-    options.allowExternal ? undefined : options.root,
-  );
-  const handle = await open(
-    filePath,
-    constants.O_WRONLY | constants.O_CREAT | NOFOLLOW,
-    0o600,
-  );
+  await assertNoSymbolicLinkComponents(filePath, options.allowExternal ? undefined : options.root);
+  const handle = await open(filePath, constants.O_WRONLY | constants.O_CREAT | NOFOLLOW, 0o600);
   try {
-    await verifyOpenedPath(
-      handle,
-      filePath,
-      options.allowExternal ? undefined : options.root,
-    );
+    await verifyOpenedPath(handle, filePath, options.allowExternal ? undefined : options.root);
     const info = await handle.stat();
     if (!info.isFile()) {
       throw pathError('artifact destination must be a regular file.');

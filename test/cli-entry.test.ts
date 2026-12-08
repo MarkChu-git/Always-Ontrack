@@ -32,10 +32,10 @@ async function runNonInteractiveCli(args: readonly string[]): Promise<{
 }
 
 test('no-argument interactive CLI launches the TUI', () => {
-  assert.deepEqual(
-    resolveCliEntry([], { stdinIsTTY: true, stdoutIsTTY: true }),
-    { mode: 'tui', args: [] },
-  );
+  assert.deepEqual(resolveCliEntry([], { stdinIsTTY: true, stdoutIsTTY: true }), {
+    mode: 'tui',
+    args: [],
+  });
 });
 
 test('no-argument non-interactive CLI preserves the welcome fallback', () => {
@@ -49,10 +49,10 @@ test('no-argument non-interactive CLI preserves the welcome fallback', () => {
 });
 
 test('explicit welcome remains in the normal command dispatcher', () => {
-  assert.deepEqual(
-    resolveCliEntry(['welcome'], { stdinIsTTY: true, stdoutIsTTY: true }),
-    { mode: 'command', args: ['welcome'] },
-  );
+  assert.deepEqual(resolveCliEntry(['welcome'], { stdinIsTTY: true, stdoutIsTTY: true }), {
+    mode: 'command',
+    args: ['welcome'],
+  });
 });
 
 test('non-interactive no-argument and welcome processes preserve help output', async () => {

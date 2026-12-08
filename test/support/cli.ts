@@ -198,7 +198,10 @@ async function runInProcess(args: readonly string[], options: CliRunOptions): Pr
         run,
         new Promise<never>((_, reject) => {
           timer = setTimeout(
-            () => reject(new Error(`CLI still running after ${options.timeoutMs} ms: ${args.join(' ')}`)),
+            () =>
+              reject(
+                new Error(`CLI still running after ${options.timeoutMs} ms: ${args.join(' ')}`),
+              ),
             options.timeoutMs,
           );
         }),

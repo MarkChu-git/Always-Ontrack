@@ -14,7 +14,15 @@ import { afterAll, beforeAll, describe, test } from 'bun:test';
 import assert from 'node:assert/strict';
 import { exitCodeForAgentErrorCode } from '../../src/lib/agent-protocol.js';
 import { runCli } from '../support/cli.js';
-import { AUTH_TOKEN, FAULTS, FORMS, startWorld, type Fault, type Form, type World } from './world.js';
+import {
+  AUTH_TOKEN,
+  FAULTS,
+  FORMS,
+  startWorld,
+  type Fault,
+  type Form,
+  type World,
+} from './world.js';
 
 let world: World;
 beforeAll(async () => {
@@ -69,11 +77,19 @@ function assertFailure(
   if (UNVALIDATED_200.has(fault.name) && form.kind !== 'native') {
     // Finding: the legacy forms take a 200 at face value, so a body of the
     // wrong shape is printed (or tolerated) instead of being refused.
-    assert.ok(result.exitCode === 0 || result.exitCode === 1 || result.exitCode >= 2, String(result.exitCode));
+    assert.ok(
+      result.exitCode === 0 || result.exitCode === 1 || result.exitCode >= 2,
+      String(result.exitCode),
+    );
     return;
   }
   if (form.kind === 'native' || form.kind === 'envelope') {
-    const envelope = JSON.parse(result.stdout) as { schema_version: string; status: string; error?: { code: string; retryable: boolean }; data?: unknown };
+    const envelope = JSON.parse(result.stdout) as {
+      schema_version: string;
+      status: string;
+      error?: { code: string; retryable: boolean };
+      data?: unknown;
+    };
     assert.equal(envelope.schema_version, 'ontrack.agent/v1');
     if (mayDegrade && form.kind === 'envelope' && envelope.error === undefined) {
       // The envelope flag on a legacy command answers from the project listing.
@@ -83,10 +99,18 @@ function assertFailure(
     }
     assert.equal(envelope.data, undefined);
     const code = envelope.error!.code;
-    assert.equal(envelope.status, code === 'AUTH_REQUIRED' ? 'auth_required' : 'error', result.stdout);
+    assert.equal(
+      envelope.status,
+      code === 'AUTH_REQUIRED' ? 'auth_required' : 'error',
+      result.stdout,
+    );
     // Finding: the legacy `task show --output agent-json` swallows a failed unit
     // read and then reports the task as missing, whatever the real cause was.
-    const misreported = mayDegrade && form.kind === 'envelope' && form.label.startsWith('task show') && code === 'NOT_FOUND';
+    const misreported =
+      mayDegrade &&
+      form.kind === 'envelope' &&
+      form.label.startsWith('task show') &&
+      code === 'NOT_FOUND';
     assert.ok(misreported || EXPECTED_CODE[fault.name]!.includes(code), `${fault.name} -> ${code}`);
     assert.equal(result.exitCode, exitCodeForAgentErrorCode(code as never));
     if (NEVER_RETRYABLE.has(code)) assert.equal(envelope.error!.retryable, false);
@@ -114,7 +138,10 @@ describe('baseline: every form succeeds against a healthy server', () => {
       assertNoSecret(result.stdout + result.stderr);
       if (form.kind !== 'human') JSON.parse(result.stdout);
       if (form.kind === 'native' || form.kind === 'envelope') {
-        assert.match((JSON.parse(result.stdout) as { status: string }).status, /^(success|warning)$/);
+        assert.match(
+          (JSON.parse(result.stdout) as { status: string }).status,
+          /^(success|warning)$/,
+        );
         assert.equal(result.stderr, '');
       }
       for (const request of result.requests) assert.equal(request.method, 'GET');
@@ -150,11 +177,16 @@ describe('one request fails, the rest answer', () => {
 });
 
 describe('transient faults are retried a bounded number of times, then reported', () => {
-  const samples = (['native', 'envelope', 'json', 'human'] as const).map((kind) => FORMS.find((form) => form.kind === kind)!);
+  const samples = (['native', 'envelope', 'json', 'human'] as const).map((kind) =>
+    FORMS.find((form) => form.kind === kind)!,
+  );
   for (const fault of FAULTS.filter((candidate) => RETRIED.has(candidate.name))) {
     for (const form of samples) {
       test(`${fault.name}: ${form.label}`, async () => {
-        world.fail({ ...fault, reply: { ...fault.reply, headers: { 'content-type': 'application/json' } } });
+        world.fail({
+          ...fault,
+          reply: { ...fault.reply, headers: { 'content-type': 'application/json' } },
+        });
         const result = await invoke(form);
         assertFailure(form, fault, result);
         assert.equal(result.requests.length, 3, 'one attempt and two retries');
@@ -168,7 +200,9 @@ describe('the units listing falls back to projects when the units route is refus
     for (const fault of QUICK_FAULTS.filter((candidate) => candidate.name === '403')) {
       test(`${fault.name} on /units only: units (${kind})`, async () => {
         world.fail(fault, /\/units(?:\?.*)?$/);
-        const form = FORMS.find((candidate) => candidate.kind === kind && candidate.label.startsWith('units'))!;
+        const form = FORMS.find(
+          (candidate) => candidate.kind === kind && candidate.label.startsWith('units'),
+        )!;
         const result = await invoke(form);
         assert.equal(result.exitCode, 0, result.stderr);
         assert.match(result.stdout, /FIT0001/);

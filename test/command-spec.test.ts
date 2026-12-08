@@ -93,30 +93,18 @@ test('command path resolution handles grouped and top-level commands', () => {
   assert.equal(prerequisiteProperties.project_id.minimum, 1);
   assert.equal(prerequisiteProperties.project_id.maximum, Number.MAX_SAFE_INTEGER);
   assert.equal(prerequisiteProperties.task_definition_id.minimum, 1);
-  assert.equal(
-    prerequisiteProperties.task_definition_id.maximum,
-    Number.MAX_SAFE_INTEGER,
-  );
-  assert.equal(
-    prerequisiteProperties.abbreviation.pattern,
-    '^(?=[^,]*\\S)[^,]+$',
-  );
+  assert.equal(prerequisiteProperties.task_definition_id.maximum, Number.MAX_SAFE_INTEGER);
+  assert.equal(prerequisiteProperties.abbreviation.pattern, '^(?=[^,]*\\S)[^,]+$');
   const submissionStatus = getCommandSpec('submission.status');
   assert.deepEqual(submissionStatus.input_schema.anyOf, [
     { required: ['task_definition_id'] },
     { required: ['abbreviation'] },
   ]);
-  assert.deepEqual(
-    submissionStatus.input_schema.properties,
-    prerequisites.input_schema.properties,
-  );
+  assert.deepEqual(submissionStatus.input_schema.properties, prerequisites.input_schema.properties);
   const feedback = getCommandSpec('feedback.list');
   assert.deepEqual(feedback.input_schema, prerequisites.input_schema);
   assert.equal(feedback.input_schema.type, 'object');
-  assert.deepEqual(
-    feedback.output_schema,
-    z.toJSONSchema(agentFeedbackListOutputSchema),
-  );
+  assert.deepEqual(feedback.output_schema, z.toJSONSchema(agentFeedbackListOutputSchema));
   assert.equal(JSON.stringify(feedback.output_schema).includes('author'), false);
   assert.equal(JSON.stringify(feedback.output_schema).includes('recipient'), false);
   const feedbackWatch = getCommandSpec('feedback.watch');
@@ -126,36 +114,22 @@ test('command path resolution handles grouped and top-level commands', () => {
     { required: ['abbreviation'] },
   ]);
   assert.equal(
-    (
-      feedbackWatch.input_schema.properties as Record<
-        string,
-        Record<string, unknown>
-      >
-    ).interval_seconds.minimum,
+    (feedbackWatch.input_schema.properties as Record<string, Record<string, unknown>>)
+      .interval_seconds.minimum,
     1,
   );
   assert.equal(
-    (
-      feedbackWatch.input_schema.properties as Record<
-        string,
-        Record<string, unknown>
-      >
-    ).history.maximum,
+    (feedbackWatch.input_schema.properties as Record<string, Record<string, unknown>>).history
+      .maximum,
     200,
   );
-  assert.deepEqual(
-    feedbackWatch.output_schema,
-    z.toJSONSchema(agentFeedbackWatchFrameSchema),
-  );
-  assert.equal(
-    JSON.stringify(feedbackWatch.output_schema).includes('author'),
-    false,
-  );
+  assert.deepEqual(feedbackWatch.output_schema, z.toJSONSchema(agentFeedbackWatchFrameSchema));
+  assert.equal(JSON.stringify(feedbackWatch.output_schema).includes('author'), false);
   const watch = getCommandSpec('watch');
   assert.equal(watch.streaming, true);
   assert.equal(
-    (watch.input_schema.properties as Record<string, Record<string, unknown>>)
-      .interval_seconds.minimum,
+    (watch.input_schema.properties as Record<string, Record<string, unknown>>).interval_seconds
+      .minimum,
     1,
   );
   assert.deepEqual(watch.output_schema, z.toJSONSchema(agentWatchFrameSchema));
@@ -192,8 +166,8 @@ test('command path resolution handles grouped and top-level commands', () => {
   assert.deepEqual(planShow.input_schema, z.toJSONSchema(agentPlanShowInputSchema));
   assert.deepEqual(planShow.output_schema, z.toJSONSchema(agentPlanShowOutputSchema));
   assert.equal(
-    (planShow.input_schema.properties as Record<string, Record<string, unknown>>)
-      .project_id.maximum,
+    (planShow.input_schema.properties as Record<string, Record<string, unknown>>).project_id
+      .maximum,
     Number.MAX_SAFE_INTEGER,
   );
   assert.throws(() => getCommandSpec('missing.command'), /Unknown Agent command/);

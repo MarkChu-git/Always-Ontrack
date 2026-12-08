@@ -11,7 +11,9 @@ export function fcRuns(scale = 1): number {
 }
 
 /** Shared fast-check parameters: fixed seed, FC_NUM_RUNS (default 100) scaled per property. */
-export function fcConfig<T>(overrides: fc.Parameters<T> & { scale?: number } = {}): fc.Parameters<T> {
+export function fcConfig<T>(
+  overrides: fc.Parameters<T> & { scale?: number } = {},
+): fc.Parameters<T> {
   const { scale, ...parameters } = overrides;
   return { seed: FC_SEED, numRuns: fcRuns(scale), ...parameters };
 }

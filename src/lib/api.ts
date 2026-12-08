@@ -78,7 +78,12 @@ function methodOf(init: RequestInit): string {
 }
 
 /** Retry only idempotent requests and only for retryable HTTP statuses. */
-function shouldRetry(response: Response, init: RequestInit, attempt: number, maxRetries: number): boolean {
+function shouldRetry(
+  response: Response,
+  init: RequestInit,
+  attempt: number,
+  maxRetries: number,
+): boolean {
   if (attempt >= maxRetries) {
     return false;
   }
@@ -219,11 +224,12 @@ async function requestJson<T>(
   }
 
   const contentType = response.headers.get('content-type') || '';
-  const body = maxResponseBytes !== undefined
-    ? await readBoundedJsonResponse(response, maxResponseBytes)
-    : contentType.includes('application/json')
-      ? await readJsonResponse(response)
-      : rejectHtmlPage(await response.text());
+  const body =
+    maxResponseBytes !== undefined
+      ? await readBoundedJsonResponse(response, maxResponseBytes)
+      : contentType.includes('application/json')
+        ? await readJsonResponse(response)
+        : rejectHtmlPage(await response.text());
   return body as T;
 }
 
@@ -240,17 +246,14 @@ function rejectHtmlPage(text: string): string {
 
 async function readJsonResponse(response: Response): Promise<unknown> {
   try {
-    return await response.json() as unknown;
+    return (await response.json()) as unknown;
   } catch (error) {
     throw new InvalidJsonResponseError(error);
   }
 }
 
 /** Read a JSON response without buffering beyond the caller's explicit limit. */
-async function readBoundedJsonResponse(
-  response: Response,
-  maxBytes: number,
-): Promise<unknown> {
+async function readBoundedJsonResponse(response: Response, maxBytes: number): Promise<unknown> {
   const declaredLength = Number(response.headers.get('content-length'));
   if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
     await response.body?.cancel().catch(() => undefined);
@@ -346,14 +349,7 @@ async function requestBinary(
 
   if (!response.ok && shouldRetry(response, init, attempt, maxRetries)) {
     await wait(retryDelayMs(attempt));
-    return requestBinary(
-      url,
-      init,
-      attempt + 1,
-      maxRetries,
-      refreshAuth,
-      authRetried,
-    );
+    return requestBinary(url, init, attempt + 1, maxRetries, refreshAuth, authRetried);
   }
 
   if (
@@ -417,7 +413,7 @@ async function readRangedDownload(
   firstResponse: Response,
 ): Promise<DownloadResult> {
   const firstRange = parseContentRange(firstResponse.headers.get('content-range'));
-  if (!firstRange || firstRange.start !== 0) {
+  if (firstRange?.start !== 0) {
     throw new Error('Remote returned a partial download without a valid Content-Range header.');
   }
   if (firstRange.total > MAX_DOWNLOAD_BYTES) {
@@ -550,7 +546,10 @@ export async function readBoundedResponseBody(
     reader.releaseLock();
   }
 
-  return Buffer.concat(chunks.map((chunk) => Buffer.from(chunk)), total);
+  return Buffer.concat(
+    chunks.map((chunk) => Buffer.from(chunk)),
+    total,
+  );
 }
 
 /** Join path with API base URL while avoiding duplicate slashes. */
@@ -612,9 +611,7 @@ export class OnTrackApiClient {
       return undefined;
     }
     return async () => {
-      const refreshed = await this.options.refreshSession?.(
-        this.activeSession(session),
-      );
+      const refreshed = await this.options.refreshSession?.(this.activeSession(session));
       if (refreshed) {
         this.refreshedSession = { ...refreshed, user: { ...refreshed.user } };
       }
@@ -657,7 +654,9 @@ export class OnTrackApiClient {
       typeof body === 'object' && body !== null
         ? (body as { maxSubmissionFileSize?: unknown }).maxSubmissionFileSize
         : undefined;
-    return typeof limit === 'number' && Number.isSafeInteger(limit) && limit > 0 ? limit : undefined;
+    return typeof limit === 'number' && Number.isSafeInteger(limit) && limit > 0
+      ? limit
+      : undefined;
   }
 
   /**
@@ -841,12 +840,7 @@ export class OnTrackApiClient {
     projectId: number,
     signal?: AbortSignal,
   ): Promise<ProjectSummary> {
-    return this.getProjectWithLimit(
-      session,
-      projectId,
-      MAX_AGENT_PROJECT_RESPONSE_BYTES,
-      signal,
-    );
+    return this.getProjectWithLimit(session, projectId, MAX_AGENT_PROJECT_RESPONSE_BYTES, signal);
   }
 
   /** List units; some roles may receive 403 (handled by caller fallback). */
@@ -890,7 +884,6 @@ export class OnTrackApiClient {
     );
   }
 
-
   /** Fetch a single unit, often used to resolve task definition metadata. */
   getUnit(session: SessionData, unitId: number): Promise<UnitSummary> {
     return this.getUnitWithLimit(session, unitId);
@@ -902,12 +895,7 @@ export class OnTrackApiClient {
     unitId: number,
     signal?: AbortSignal,
   ): Promise<UnitSummary> {
-    return this.getUnitWithLimit(
-      session,
-      unitId,
-      MAX_AGENT_UNIT_RESPONSE_BYTES,
-      signal,
-    );
+    return this.getUnitWithLimit(session, unitId, MAX_AGENT_UNIT_RESPONSE_BYTES, signal);
   }
 
   /** Inbox endpoint for a specific unit. */
@@ -947,7 +935,11 @@ export class OnTrackApiClient {
   }
 
   /** Read prerequisites for one task definition within a unit. */
-  listTaskPrerequisites(session: SessionData, unitId: number, taskDefId: number): Promise<unknown[]> {
+  listTaskPrerequisites(
+    session: SessionData,
+    unitId: number,
+    taskDefId: number,
+  ): Promise<unknown[]> {
     return requestJson<unknown[]>(
       withApiPath(this.baseUrl, `units/${unitId}/task_definitions/${taskDefId}/prerequisites`),
       {
@@ -991,7 +983,11 @@ export class OnTrackApiClient {
   }
 
   /** Read comments/events for one task definition in a project. */
-  listTaskComments(session: SessionData, projectId: number, taskDefId: number): Promise<FeedbackItem[]> {
+  listTaskComments(
+    session: SessionData,
+    projectId: number,
+    taskDefId: number,
+  ): Promise<FeedbackItem[]> {
     return this.listTaskCommentsWithLimit(session, projectId, taskDefId);
   }
 
@@ -1080,9 +1076,16 @@ export class OnTrackApiClient {
   }
 
   /** Read submission state before a PDF download or lifecycle action. */
-  getSubmissionDetails(session: SessionData, projectId: number, taskDefId: number): Promise<unknown> {
+  getSubmissionDetails(
+    session: SessionData,
+    projectId: number,
+    taskDefId: number,
+  ): Promise<unknown> {
     return requestJson(
-      withApiPath(this.baseUrl, `projects/${projectId}/task_def_id/${taskDefId}/submission_details`),
+      withApiPath(
+        this.baseUrl,
+        `projects/${projectId}/task_def_id/${taskDefId}/submission_details`,
+      ),
       {
         method: 'GET',
         headers: {

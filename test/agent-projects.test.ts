@@ -20,9 +20,7 @@ test('project directory fails closed on nested and flat null identity conflicts'
           unit_id: null,
         },
       ]),
-    (error: unknown) =>
-      error instanceof AgentProtocolError &&
-      error.code === 'REMOTE_UNAVAILABLE',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
   );
 });
 
@@ -146,8 +144,7 @@ test('project directory rejects malformed, ambiguous, duplicate, and oversized r
     assert.throws(
       () => buildAgentProjectsListOutput(payload),
       (error: unknown) =>
-        error instanceof AgentProtocolError &&
-        error.code === 'REMOTE_UNAVAILABLE',
+        error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
     );
   }
 });
@@ -170,8 +167,6 @@ test('project directory bounds the complete pretty Agent envelope', () => {
 
   assert.throws(
     () => buildAgentProjectsListOutput(payload),
-    (error: unknown) =>
-      error instanceof AgentProtocolError &&
-      error.code === 'REMOTE_UNAVAILABLE',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
   );
 });

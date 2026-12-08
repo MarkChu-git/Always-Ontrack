@@ -14,16 +14,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { AgentProtocolError } from './agent-protocol.js';
 import type { OnTrackApiClient } from './api.js';
-import {
-  ArtifactSafetyError,
-  inspectUploadFile,
-  readUploadArtifact,
-} from './artifact-safety.js';
-import {
-  claimExecution,
-  updateExecution,
-  type ExecutionClaim,
-} from './execution-journal.js';
+import { ArtifactSafetyError, inspectUploadFile, readUploadArtifact } from './artifact-safety.js';
+import { claimExecution, updateExecution, type ExecutionClaim } from './execution-journal.js';
 import { loadProjectsWithTaskMetadata } from './project-catalogue.js';
 import {
   createSubmissionAttempt,
@@ -34,13 +26,8 @@ import {
   validateSubmissionMode,
   type SubmissionAttemptState,
 } from './submission-lifecycle.js';
-import {
-  isDefinitiveWriteRejection,
-} from './set-task-status.js';
-import {
-  buildStudentTaskViews,
-  resolveStudentTaskViews,
-} from './student-task-view.js';
+import { isDefinitiveWriteRejection } from './set-task-status.js';
+import { buildStudentTaskViews, resolveStudentTaskViews } from './student-task-view.js';
 import { OnTrackHttpError } from './auth.js';
 import type {
   FeedbackItem,
@@ -50,11 +37,7 @@ import type {
   TaskSelector,
   TaskSummary,
 } from './types.js';
-import {
-  getTaskStatus,
-  resolveTaskSelector,
-  type UploadFileSpec,
-} from './utils.js';
+import { getTaskStatus, resolveTaskSelector, type UploadFileSpec } from './utils.js';
 
 /** Infer default upload trigger from task status when not supplied explicitly. */
 export function deriveDefaultSubmissionTrigger(
@@ -89,8 +72,7 @@ export function requiresInlineSubmissionComment(
   definition: Readonly<Record<string, unknown>>,
   trigger: SubmissionTrigger | undefined,
 ): boolean {
-  const portfolioOnly =
-    definition.assess_in_portfolio_only ?? definition.assessInPortfolioOnly;
+  const portfolioOnly = definition.assess_in_portfolio_only ?? definition.assessInPortfolioOnly;
   return portfolioOnly === true && trigger !== 'need_help';
 }
 
@@ -142,9 +124,7 @@ export async function readUploadFiles(
           content: artifact.content,
         };
       } catch (error) {
-        throw new Error(
-          `Failed to read upload file ${index + 1}: ${safeArtifactFailure(error)}`,
-        );
+        throw new Error(`Failed to read upload file ${index + 1}: ${safeArtifactFailure(error)}`);
       }
     }),
   );
@@ -258,11 +238,7 @@ export async function applySubmissionUpload(
     input.trigger ??
     (mode === 'upload' ? deriveDefaultSubmissionTrigger(resolved.task) : undefined);
 
-  const view = resolveSelectedStudentTask(
-    projects,
-    resolved.project.id,
-    resolved.taskDefId,
-  );
+  const view = resolveSelectedStudentTask(projects, resolved.project.id, resolved.taskDefId);
   const inputDetails = await Promise.all(
     input.files.map(async (file, index) => {
       try {
@@ -310,11 +286,7 @@ export async function applySubmissionUpload(
 
   if (mode === 'upload-new-files') {
     const existing = parseSubmissionDetails(
-      await api.getSubmissionDetails(
-        session,
-        resolved.project.id,
-        resolved.taskDefId,
-      ),
+      await api.getSubmissionDetails(session, resolved.project.id, resolved.taskDefId),
     );
     validateSubmissionMode(mode, existing);
   }
@@ -348,10 +320,7 @@ export async function applySubmissionUpload(
   }
 
   const files = await readUploadFiles(prepared.files, input.allowExternalFile);
-  const command =
-    mode === 'upload'
-      ? 'submission.upload'
-      : 'submission.upload_new_files';
+  const command = mode === 'upload' ? 'submission.upload' : 'submission.upload_new_files';
   const executionInput = {
     project_id: resolved.project.id,
     task_definition_id: resolved.taskDefId,
@@ -362,9 +331,7 @@ export async function applySubmissionUpload(
       bytes: file.content.byteLength,
       sha256: createHash('sha256').update(file.content).digest('hex'),
     })),
-    comment_sha256: input.comment
-      ? createHash('sha256').update(input.comment).digest('hex')
-      : null,
+    comment_sha256: input.comment ? createHash('sha256').update(input.comment).digest('hex') : null,
   };
   const claim = await claimSubmissionWrite(
     input.idempotencyKey,
@@ -388,16 +355,10 @@ export async function applySubmissionUpload(
 
   try {
     // This non-idempotent request is dispatched exactly once.
-    await api.uploadTaskSubmission(
-      session,
-      resolved.project.id,
-      resolved.taskDefId,
-      files,
-      {
-        trigger,
-        comment: inlineComment,
-      },
-    );
+    await api.uploadTaskSubmission(session, resolved.project.id, resolved.taskDefId, files, {
+      trigger,
+      comment: inlineComment,
+    });
     attempt = transitionSubmissionAttempt(attempt, {
       type: 'upload_accepted',
       at: new Date().toISOString(),
@@ -441,11 +402,7 @@ export async function applySubmissionUpload(
     'not_observed';
   try {
     const details = parseSubmissionDetails(
-      await api.getSubmissionDetails(
-        session,
-        resolved.project.id,
-        resolved.taskDefId,
-      ),
+      await api.getSubmissionDetails(session, resolved.project.id, resolved.taskDefId),
     );
     if (isSubmissionObserved(details)) {
       attempt = transitionSubmissionAttempt(attempt, {
@@ -499,10 +456,10 @@ export async function applySubmissionUpload(
       : inlineComment
         ? { status: 'sent_with_submission' }
         : commentResult
-        ? { status: 'posted', id: commentResult.id }
-        : commentFailed
-          ? { status: 'failed' }
-          : { status: 'skipped_until_submission_observed' },
+          ? { status: 'posted', id: commentResult.id }
+          : commentFailed
+            ? { status: 'failed' }
+            : { status: 'skipped_until_submission_observed' },
   };
   if (claim) {
     await updateExecution(claim, command, executionInput, 'succeeded', output);

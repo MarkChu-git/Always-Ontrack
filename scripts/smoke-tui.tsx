@@ -124,7 +124,10 @@ await act(async () => {
 await act(async () => {
   await settle();
 });
-check('enter opens task detail', captureCharFrame(), ['H1: Code reading homework', 'click to close']);
+check('enter opens task detail', captureCharFrame(), [
+  'H1: Code reading homework',
+  'click to close',
+]);
 
 await act(async () => {
   await mockInput.pressKey('ESCAPE');
@@ -289,10 +292,7 @@ async function openWizard(setup: TuiSetup) {
 
 /** Confirm the method picker. Split from openWizard: a mode-change key only
  *  flushes at an act boundary, so picker paint and confirm must not share one. */
-async function confirmLoginMethod(
-  setup: TuiSetup,
-  key: 'RETURN' | '1' | '2' | '3' = 'RETURN',
-) {
+async function confirmLoginMethod(setup: TuiSetup, key: 'RETURN' | '1' | '2' | '3' = 'RETURN') {
   await act(async () => {
     await setup.mockInput.pressKey(key);
     await settle();
@@ -393,9 +393,7 @@ await act(async () => {
 await act(async () => {
   await settle();
 });
-check('pairing login reloads into the task view', pairingSetup.captureCharFrame(), [
-  'Tasks (7)',
-]);
+check('pairing login reloads into the task view', pairingSetup.captureCharFrame(), ['Tasks (7)']);
 await act(async () => {
   pairingSetup.renderer.destroy();
 });
@@ -628,10 +626,11 @@ for (let attempt = 0; attempt < 2; attempt += 1) {
 await act(async () => {
   await settle();
 });
-check('logout cleanup failure remains signed in and is visible', failedLogoutSetup.captureCharFrame(), [
-  'Tasks (7)',
-  'sign-out cleanup failed',
-]);
+check(
+  'logout cleanup failure remains signed in and is visible',
+  failedLogoutSetup.captureCharFrame(),
+  ['Tasks (7)', 'sign-out cleanup failed'],
+);
 await act(async () => {
   failedLogoutSetup.renderer.destroy();
 });
@@ -747,9 +746,7 @@ await act(async () => {
   await refuseSetup.mockInput.pressKey('ESCAPE');
   await settle();
 });
-check('refusal leaves the row unchanged', refuseSetup.captureCharFrame(), [
-  '● P1: Algorithm',
-]);
+check('refusal leaves the row unchanged', refuseSetup.captureCharFrame(), ['● P1: Algorithm']);
 await act(async () => {
   refuseSetup.renderer.destroy();
 });
@@ -1331,10 +1328,11 @@ await act(async () => {
 await act(async () => {
   await settle();
 });
-check('a 419 set-status rejection drops to the sign-in screen', expiredStatusSetup.captureCharFrame(), [
-  'Not signed in',
-  'session expired — sign in again',
-]);
+check(
+  'a 419 set-status rejection drops to the sign-in screen',
+  expiredStatusSetup.captureCharFrame(),
+  ['Not signed in', 'session expired — sign in again'],
+);
 await act(async () => {
   expiredStatusSetup.renderer.destroy();
 });

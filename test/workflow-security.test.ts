@@ -70,11 +70,18 @@ async function writeReleaseArtifact(
     join(root, 'artifacts', manifest),
     `${createHash('sha256').update(bytes).digest('hex')}  ${tarball}\n`,
   );
-  return { tarball, manifest, integrity: `sha512-${createHash('sha512').update(bytes).digest('base64')}` };
+  return {
+    tarball,
+    manifest,
+    integrity: `sha512-${createHash('sha512').update(bytes).digest('base64')}`,
+  };
 }
 
 /** Write stand-ins for the named commands into a new directory, to put first on PATH. */
-async function writeFakeCommands(directory: string, commands: Record<string, string>): Promise<void> {
+async function writeFakeCommands(
+  directory: string,
+  commands: Record<string, string>,
+): Promise<void> {
   await mkdir(directory);
   for (const [name, source] of Object.entries(commands)) {
     await writeFile(join(directory, name), source);
@@ -158,7 +165,13 @@ awk '{ elapsed += $1 } END { print 1000000 + elapsed }' "$STATE/clock"
       const lines = async (file: string): Promise<string[]> =>
         (await readFile(join(state, file), 'utf8')).split('\n').filter(Boolean);
       const elapsed = (await lines('clock')).reduce((total, seconds) => total + Number(seconds), 0);
-      return { exitCode, stdout, reads: await lines('npm'), sleeps: (await lines('sleeps')).map(Number), elapsed };
+      return {
+        exitCode,
+        stdout,
+        reads: await lines('npm'),
+        sleeps: (await lines('sleeps')).map(Number),
+        elapsed,
+      };
     };
 
     const read = 'view ontrack-cli@9.9.9 name version dist.integrity --json';
@@ -244,7 +257,10 @@ test('verify runs every release gate in order', async () => {
   const chain = (scripts: readonly string[]): string =>
     scripts.map((script) => `bun run ${script}`).join(' && ');
 
-  assert.equal(manifest.scripts['verify:fast'], 'bun run typecheck && bun run typecheck:tui && bun test');
+  assert.equal(
+    manifest.scripts['verify:fast'],
+    'bun run typecheck && bun run typecheck:tui && bun test',
+  );
   assert.equal(
     manifest.scripts.verify,
     chain([
@@ -269,7 +285,11 @@ test('the Verify Bun CLI gate always runs and needs every other CI job', async (
   const gate = jobBlock(workflow, 'gate');
   assert.match(gate, /\n    name: Verify Bun CLI\n/);
   assert.match(gate, /\n    if: always\(\)\n/);
-  const needs = /needs: \[([^\]]*)\]/.exec(gate)?.[1]?.split(',').map((job) => job.trim()) ?? [];
+  const needs =
+    /needs: \[([^\]]*)\]/
+      .exec(gate)?.[1]
+      ?.split(',')
+      .map((job) => job.trim()) ?? [];
   assert.deepEqual(
     [...needs].sort(),
     jobIds(workflow)
@@ -289,7 +309,11 @@ test('the gate fails unless every needed job succeeded', async () => {
     'cancelled success success success success success',
     '',
   ]) {
-    assert.equal((await runStep(script, { RESULTS: results })).exitCode, 1, `results: "${results}"`);
+    assert.equal(
+      (await runStep(script, { RESULTS: results })).exitCode,
+      1,
+      `results: "${results}"`,
+    );
   }
 });
 
@@ -305,7 +329,10 @@ test('CI audits a pull request against its base and every other event in full', 
       (await runStep(script, { PATH, BASE_SHA: 'abc123' })).stdout.trim(),
       'bun run audit:check --base abc123',
     );
-    assert.equal((await runStep(script, { PATH, BASE_SHA: '' })).stdout.trim(), 'bun run audit:check');
+    assert.equal(
+      (await runStep(script, { PATH, BASE_SHA: '' })).stdout.trim(),
+      'bun run audit:check',
+    );
   } finally {
     await rm(fakeBin, { recursive: true, force: true });
   }
@@ -318,7 +345,11 @@ test('every workflow installs from the lockfile without lifecycle scripts', asyn
     const workflow = await readFile(new URL(name, workflowRoot), 'utf8');
     for (const install of workflow.match(/bun install(?! -g)[^\n]*/g) ?? []) {
       installs.push(`${name}: ${install}`);
-      assert.match(install, /^bun install --frozen-lockfile --ignore-scripts$/, `${name}: ${install}`);
+      assert.match(
+        install,
+        /^bun install --frozen-lockfile --ignore-scripts$/,
+        `${name}: ${install}`,
+      );
     }
   }
   assert.ok(installs.length >= 6, installs.join('\n'));
@@ -335,7 +366,16 @@ test('CI runs the package scripts instead of inline gates', async () => {
     'build',
     'smoke:dist',
     'package:verify',
+    'package:size',
     'verify:graph',
+    'lint',
+    'fmt:check',
+    'lint:unused',
+    'lint:architecture',
+    'lint:licenses',
+    'lint:docs',
+    'build:reproducible',
+    'tree:clean',
   ]) {
     assert.match(workflow, new RegExp(`bun run ${script}\\n`), script);
   }
@@ -376,7 +416,10 @@ test('release attests the verified tarball before creating the draft', async () 
 test('release accepts only strict vMAJOR.MINOR.PATCH tags', async () => {
   const workflow = await readFile(new URL('release.yml', workflowRoot), 'utf8');
   const script = stepScript(workflow, 'Validate untrusted tag input format');
-  assert.equal((await runStep(script, { TAG: 'v3.0.0', GITHUB_REF: 'refs/tags/v3.0.0' })).exitCode, 0);
+  assert.equal(
+    (await runStep(script, { TAG: 'v3.0.0', GITHUB_REF: 'refs/tags/v3.0.0' })).exitCode,
+    0,
+  );
   for (const tag of ['v3.0.0x', 'v03.0.0', 'v3.0', '3.0.0', 'v3.0.0-rc.1', 'v3.0.0\nv9.9.9', '']) {
     const run = await runStep(script, { TAG: tag, GITHUB_REF: `refs/tags/${tag}` });
     assert.equal(run.exitCode, 1, `tag: ${JSON.stringify(tag)}`);
@@ -389,6 +432,23 @@ test('release refuses a run dispatched from anywhere but the tag it releases', a
   // The build provenance names the run's ref and commit, so a retry
   // dispatched from master would attest master instead of the tag it built.
   for (const ref of ['refs/heads/master', 'refs/tags/v2.4.0', '']) {
-    assert.equal((await runStep(script, { TAG: 'v3.0.0', GITHUB_REF: ref })).exitCode, 1, `ref: ${ref}`);
+    assert.equal(
+      (await runStep(script, { TAG: 'v3.0.0', GITHUB_REF: ref })).exitCode,
+      1,
+      `ref: ${ref}`,
+    );
   }
+});
+
+test('the packed tarball is installed and run on every supported operating system', async () => {
+  const workflow = await readFile(new URL('ci.yml', workflowRoot), 'utf8');
+  const install = jobBlock(workflow, 'install');
+  assert.match(install, /needs: package\n/);
+  assert.match(install, /os: \[ubuntu-latest, macos-latest, windows-latest\]/);
+  // One system failing must not hide the result on the others.
+  assert.match(install, /fail-fast: false/);
+  // The job tests the artifact, so it must not check out and build the source.
+  assert.doesNotMatch(install, /actions\/checkout/);
+  assert.match(install, /bun install -g "\$PWD"\/artifacts\/\*\.tgz/);
+  assert.match(install, /ontrack agent list/);
 });

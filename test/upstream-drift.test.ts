@@ -70,21 +70,41 @@ test('a unit past its end date stays current while its teaching period is still 
   const marking = { id: 1, active: true, teaching_period_id: 7, end_date: '2026-11-06' };
   assert.equal(isCurrentUnit(marking, today, periods), true);
   assert.equal(
-    isCurrentUnit({ id: 2, active: true, teaching_period_id: 6, end_date: '2026-06-05' }, today, periods),
+    isCurrentUnit(
+      { id: 2, active: true, teaching_period_id: 6, end_date: '2026-06-05' },
+      today,
+      periods,
+    ),
     false,
   );
   // Upstream shows a unit without a teaching period for as long as it is active.
-  assert.equal(isCurrentUnit({ id: 3, active: true, end_date: '2026-06-05' }, today, periods), true);
-  assert.equal(isCurrentUnit({ id: 4, active: false, teaching_period_id: 7 }, today, periods), false);
+  assert.equal(
+    isCurrentUnit({ id: 3, active: true, end_date: '2026-06-05' }, today, periods),
+    true,
+  );
+  assert.equal(
+    isCurrentUnit({ id: 4, active: false, teaching_period_id: 7 }, today, periods),
+    false,
+  );
   // A period the list does not describe falls back to the end-date heuristic.
-  assert.equal(isCurrentUnit({ id: 5, teaching_period_id: 99, end_date: '2026-06-05' }, today, periods), false);
+  assert.equal(
+    isCurrentUnit({ id: 5, teaching_period_id: 99, end_date: '2026-06-05' }, today, periods),
+    false,
+  );
 });
 
 test('teachingPeriodActivity ignores malformed rows and non-array bodies', () => {
   assert.equal(teachingPeriodActivity(null), undefined);
   assert.equal(teachingPeriodActivity('<html></html>'), undefined);
   assert.deepEqual(
-    [...(teachingPeriodActivity([{ id: 1, active: true }, { id: 'x', active: true }, { id: 2 }, null]) ?? [])],
+    [
+      ...(teachingPeriodActivity([
+        { id: 1, active: true },
+        { id: 'x', active: true },
+        { id: 2 },
+        null,
+      ]) ?? []),
+    ],
     [[1, true]],
   );
 });
@@ -147,7 +167,13 @@ function portfolioOnlyBackend(calls: { uploads: FormData[]; comments: number }) 
       return json([{ id: 5, unit: { id: 3, code: 'FIT1000' }, target_grade: 0 }]);
     }
     if (request.method === 'GET' && request.path === '/projects/5') {
-      return json({ id: 5, unit: { id: 3, code: 'FIT1000' }, unit_id: 3, target_grade: 0, tasks: [] });
+      return json({
+        id: 5,
+        unit: { id: 3, code: 'FIT1000' },
+        unit_id: 3,
+        target_grade: 0,
+        tasks: [],
+      });
     }
     if (request.method === 'GET' && request.path === '/units/3') {
       return json({ id: 3, code: 'FIT1000', task_definitions: [definition] });
@@ -158,12 +184,20 @@ function portfolioOnlyBackend(calls: { uploads: FormData[]; comments: number }) 
       // portfolio_evidence_api.rb: 422 unless a comment travels with the files.
       const comment = form.get('comment');
       if (typeof comment !== 'string' || !comment.trim()) {
-        return json({ error: 'Please provide a comment requesting specific feedback on your submission.' }, 422);
+        return json(
+          { error: 'Please provide a comment requesting specific feedback on your submission.' },
+          422,
+        );
       }
       return json({ id: 900, task_definition_id: 11, status: 'ready_for_feedback' }, 201);
     }
     if (request.method === 'GET' && request.path.endsWith('/submission_details')) {
-      return json({ has_pdf: false, processing_pdf: true, submission_date: '2026-08-01T00:00:00.000Z', task_status: 'ready_for_feedback' });
+      return json({
+        has_pdf: false,
+        processing_pdf: true,
+        submission_date: '2026-08-01T00:00:00.000Z',
+        task_status: 'ready_for_feedback',
+      });
     }
     if (request.method === 'POST' && request.path.endsWith('/comments')) {
       calls.comments += 1;
@@ -263,7 +297,13 @@ test('an HTML page answered with 200 is rejected instead of being returned as AP
 
 test('an intercepted status write is an unknown outcome, never a silent success', async () => {
   const { applyStudentStatusTrigger } = await import('../src/lib/set-task-status.js');
-  stubFetch(() => new Response('<html><body>blocked</body></html>', { status: 200, headers: { 'content-type': 'text/html' } }));
+  stubFetch(
+    () =>
+      new Response('<html><body>blocked</body></html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      }),
+  );
   const outcome = await applyStudentStatusTrigger(new OnTrackApiClient(session.baseUrl), session, {
     projectId: 5,
     taskDefinitionId: 11,
@@ -288,8 +328,8 @@ const snapshot = JSON.parse(
 
 test('every API path the client builds exists upstream', () => {
   const source = readFileSync(new URL('../src/lib/api.ts', import.meta.url), 'utf8');
-  const ours = [...source.matchAll(/withApiPath\(this\.baseUrl, [`']([^`']+)[`']/g)].map(
-    (match) => match[1]!.split('?', 1)[0]!.replace(/\$\{[^}]+\}/g, ':param'),
+  const ours = [...source.matchAll(/withApiPath\(this\.baseUrl, [`']([^`']+)[`']/g)].map((match) =>
+    match[1]!.split('?', 1)[0]!.replace(/\$\{[^}]+\}/g, ':param'),
   );
   assert.ok(ours.length >= 15, 'the path extraction regex no longer matches api.ts');
   const upstream = snapshot.routes.map((route) => route.path.replace(/:[a-z_]+/g, ':param'));
@@ -333,8 +373,19 @@ test('getMaxSubmissionFileSize reads the limit and ignores anything that is not 
     stubFetch(() => json(body));
     return new OnTrackApiClient(session.baseUrl).getMaxSubmissionFileSize();
   };
-  assert.equal(await read({ externalName: 'OnTrack', maxSubmissionFileSize: 10_000_000 }), 10_000_000);
-  for (const body of [null, 'Request Rejected', {}, { maxSubmissionFileSize: '10000000' }, { maxSubmissionFileSize: 0 }, { maxSubmissionFileSize: -5 }, { maxSubmissionFileSize: 1.5 }]) {
+  assert.equal(
+    await read({ externalName: 'OnTrack', maxSubmissionFileSize: 10_000_000 }),
+    10_000_000,
+  );
+  for (const body of [
+    null,
+    'Request Rejected',
+    {},
+    { maxSubmissionFileSize: '10000000' },
+    { maxSubmissionFileSize: 0 },
+    { maxSubmissionFileSize: -5 },
+    { maxSubmissionFileSize: 1.5 },
+  ]) {
     assert.equal(await read(body), undefined, JSON.stringify(body));
   }
 });

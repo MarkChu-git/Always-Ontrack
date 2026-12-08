@@ -65,7 +65,9 @@ async function runCli(
     new Response(child.stderr).text(),
   ]);
   if (exitCode !== 0) {
-    throw new Error(`dist smoke "${args.join(' ')}" exited with code ${exitCode}: ${stderr.trim()}`);
+    throw new Error(
+      `dist smoke "${args.join(' ')}" exited with code ${exitCode}: ${stderr.trim()}`,
+    );
   }
   return stdout;
 }

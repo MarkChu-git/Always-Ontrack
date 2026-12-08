@@ -62,9 +62,7 @@ function exchangeResponse(): Response {
   );
 }
 
-function pairedMaterial(
-  overrides: Partial<CapturedLoginMaterial> = {},
-): CapturedLoginMaterial {
+function pairedMaterial(overrides: Partial<CapturedLoginMaterial> = {}): CapturedLoginMaterial {
   return {
     authToken: PAIRED_TOKEN,
     username: 'student1',
@@ -106,7 +104,10 @@ test('a verified paired credential is persisted without a /auth exchange', async
   assert.equal(session.authToken, PAIRED_TOKEN);
   assert.equal(session.expiresAt, '2026-08-21T00:00:00.000Z');
   assert.equal(session.source, 'pair-relay');
-  assert.deepEqual(calls.map((call) => call.method), ['GET']);
+  assert.deepEqual(
+    calls.map((call) => call.method),
+    ['GET'],
+  );
   assert.match(await readPersistedSession(), new RegExp(PAIRED_TOKEN));
 });
 
@@ -115,10 +116,7 @@ test('a paired credential is kept when verification is inconclusive', async () =
   // token must not be thrown into an exchange that would reject it.
   for (const status of [403, 500]) {
     const calls = mockFetch(() => jsonResponse({ error: 'nope' }, status));
-    const session = await finalizeCapturedLogin(
-      new OnTrackApiClient(BASE_URL),
-      pairedMaterial(),
-    );
+    const session = await finalizeCapturedLogin(new OnTrackApiClient(BASE_URL), pairedMaterial());
     assert.equal(session.authToken, PAIRED_TOKEN);
     assert.equal(calls.length, 1, `status ${status} must not trigger an exchange`);
   }
@@ -129,10 +127,7 @@ test('a paired credential is kept when verification cannot reach the server', as
     throw new Error('connect ECONNREFUSED');
   });
 
-  const session = await finalizeCapturedLogin(
-    new OnTrackApiClient(BASE_URL),
-    pairedMaterial(),
-  );
+  const session = await finalizeCapturedLogin(new OnTrackApiClient(BASE_URL), pairedMaterial());
 
   assert.equal(session.authToken, PAIRED_TOKEN);
   assert.equal(calls.length, 1);
@@ -140,19 +135,19 @@ test('a paired credential is kept when verification cannot reach the server', as
 
 test('a paired credential OnTrack rejects is retried through the /auth exchange', async () => {
   const calls = mockFetch((url) =>
-    /\/api\/projects$/.test(url)
+    url.endsWith('/api/projects')
       ? jsonResponse({ error: 'unauthorized' }, 401)
       : exchangeResponse(),
   );
 
-  const session = await finalizeCapturedLogin(
-    new OnTrackApiClient(BASE_URL),
-    pairedMaterial(),
-  );
+  const session = await finalizeCapturedLogin(new OnTrackApiClient(BASE_URL), pairedMaterial());
 
   assert.equal(session.authToken, EXCHANGED_TOKEN);
   assert.equal(session.source, 'pair-relay');
-  assert.deepEqual(calls.map((call) => call.method), ['GET', 'POST']);
+  assert.deepEqual(
+    calls.map((call) => call.method),
+    ['GET', 'POST'],
+  );
 });
 
 test('a declared legacy-auth pairing contract exchanges without verifying first', async () => {
@@ -167,7 +162,10 @@ test('a declared legacy-auth pairing contract exchanges without verifying first'
   );
 
   assert.equal(session.authToken, EXCHANGED_TOKEN);
-  assert.deepEqual(calls.map((call) => call.method), ['POST']);
+  assert.deepEqual(
+    calls.map((call) => call.method),
+    ['POST'],
+  );
 });
 
 test('a declared legacy-auth pairing contract reports a 419 as re-pairing guidance', async () => {
@@ -227,7 +225,10 @@ test('a rejected access-token pairing contract is never offered to the exchange'
       ),
     PairedCredentialRejectedError,
   );
-  assert.deepEqual(calls.map((call) => call.method), ['GET']);
+  assert.deepEqual(
+    calls.map((call) => call.method),
+    ['GET'],
+  );
 });
 
 test('a paired credential rejected on both paths fails with re-pairing guidance', async () => {
@@ -283,7 +284,11 @@ test('a live credential from a stored browser page is kept as-is unless OnTrack 
 
     assert.equal(session.authToken, 'page-token', `status ${status}`);
     assert.equal(session.source, 'browser-sso');
-    assert.deepEqual(calls.map((call) => call.method), ['GET'], `status ${status}`);
+    assert.deepEqual(
+      calls.map((call) => call.method),
+      ['GET'],
+      `status ${status}`,
+    );
     assert.match(await readPersistedSession(), /page-token/);
   }
 });
@@ -301,7 +306,10 @@ test('a stored browser credential OnTrack rejects is never offered to the /auth 
       }),
     StoredBrowserCredentialRejectedError,
   );
-  assert.deepEqual(calls.map((call) => call.method), ['GET']);
+  assert.deepEqual(
+    calls.map((call) => call.method),
+    ['GET'],
+  );
   await assert.rejects(() => stat(join(configRoot, 'ontrack-cli', 'session.json')));
 });
 
@@ -321,5 +329,8 @@ test('a pending landing-URL token from a stored browser session goes through the
 
   assert.equal(session.authToken, EXCHANGED_TOKEN);
   assert.equal(session.source, 'browser-sso');
-  assert.deepEqual(calls.map((call) => call.method), ['POST']);
+  assert.deepEqual(
+    calls.map((call) => call.method),
+    ['POST'],
+  );
 });

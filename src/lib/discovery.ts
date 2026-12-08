@@ -14,7 +14,8 @@ const DEFAULT_SITE_URL = 'https://ontrack.infotech.monash.edu/home';
 const DEFAULT_SITE_ORIGIN = new URL(DEFAULT_SITE_URL).origin;
 
 const JS_SCRIPT_PATTERN = /<(?:script|link)\b[^>]*(?:src|href)=["']([^"']+\.js)["'][^>]*>/gi;
-const IDENTIFIER_EXPRESSION_PATTERN = /^[A-Za-z_$][A-Za-z0-9_$]*(?:\s*\.\s*[A-Za-z_$][A-Za-z0-9_$]*)*$/;
+const IDENTIFIER_EXPRESSION_PATTERN =
+  /^[A-Za-z_$][A-Za-z0-9_$]*(?:\s*\.\s*[A-Za-z_$][A-Za-z0-9_$]*)*$/;
 
 const ASSET_IGNORE_PATTERN = /\.(?:js|css|woff2?|ttf|png|jpe?g|svg|ico|map)$/i;
 
@@ -93,11 +94,7 @@ function normalizePath(raw: string): string | null {
   }
 
   const segments = value.split('/').filter(Boolean);
-  if (
-    segments.length === 2 &&
-    segments[0].length === 1 &&
-    /^[gimsuy]+$/i.test(segments[1])
-  ) {
+  if (segments.length === 2 && segments[0].length === 1 && /^[gimsuy]+$/i.test(segments[1])) {
     return null;
   }
 
@@ -213,7 +210,7 @@ function isStaticExpressionBoundary(character: string | undefined): boolean {
 /** Reconstruct a path assembled only from quoted strings and identifier members. */
 function readConcatenatedPath(source: string, start: number): ParsedString | null {
   const first = readQuotedString(source, start);
-  if (!first || !first.value.startsWith('/')) {
+  if (!first?.value.startsWith('/')) {
     return null;
   }
 
@@ -262,9 +259,10 @@ export function extractDiscoveredPaths(source: string): string[] {
   const matches = new Set<string>();
   for (let index = 0; index < source.length; index += 1) {
     const character = source[index];
-    const parsed = character === '`'
-      ? readTemplatePath(source, index)
-      : readConcatenatedPath(source, index) ?? readQuotedString(source, index);
+    const parsed =
+      character === '`'
+        ? readTemplatePath(source, index)
+        : (readConcatenatedPath(source, index) ?? readQuotedString(source, index));
     if (!parsed) {
       continue;
     }
@@ -306,11 +304,7 @@ export function classifyDiscoveredPaths(paths: string[]): {
 /** Resolve only exact-origin OnTrack paths; cross-origin assets are never fetched. */
 function resolveDiscoveryUrl(path: string): string {
   const candidate = new URL(path, DEFAULT_SITE_URL);
-  if (
-    candidate.origin !== DEFAULT_SITE_ORIGIN ||
-    candidate.username ||
-    candidate.password
-  ) {
+  if (candidate.origin !== DEFAULT_SITE_ORIGIN || candidate.username || candidate.password) {
     throw new Error('Discovery is restricted to the exact OnTrack origin.');
   }
   return new URL(`${candidate.pathname}${candidate.search}`, DEFAULT_SITE_ORIGIN).toString();
@@ -423,10 +417,10 @@ function contextKeyForParameter(
   }
 
   const prefix = template.slice(0, parameterOffset);
-  if (/\/projects\/$/.test(prefix)) {
+  if (prefix.endsWith('/projects/')) {
     return 'projectId';
   }
-  if (/\/units\/$/.test(prefix)) {
+  if (prefix.endsWith('/units/')) {
     return 'unitId';
   }
   if (/\/(?:task_def_id|task_definitions)\/$/.test(prefix)) {
@@ -436,20 +430,26 @@ function contextKeyForParameter(
 }
 
 /** Replace `:param` placeholders with concrete context values where possible. */
-function materializeEndpoint(template: string, context: ProbeContext): {
+function materializeEndpoint(
+  template: string,
+  context: ProbeContext,
+): {
   endpoint?: string;
   unresolved: string[];
 } {
   const unresolved: string[] = [];
-  const endpoint = template.replace(/:([A-Za-z_][A-Za-z0-9_]*)/g, (_, rawName: string, offset: number) => {
-    const contextKey = contextKeyForParameter(rawName, template, offset);
-    if (!contextKey || context[contextKey] === undefined) {
-      unresolved.push(rawName);
-      return `:${rawName}`;
-    }
+  const endpoint = template.replace(
+    /:([A-Za-z_][A-Za-z0-9_]*)/g,
+    (_, rawName: string, offset: number) => {
+      const contextKey = contextKeyForParameter(rawName, template, offset);
+      if (!contextKey || context[contextKey] === undefined) {
+        unresolved.push(rawName);
+        return `:${rawName}`;
+      }
 
-    return String(context[contextKey]);
-  });
+      return String(context[contextKey]);
+    },
+  );
 
   if (unresolved.length > 0) {
     return {
@@ -465,7 +465,11 @@ function materializeEndpoint(template: string, context: ProbeContext): {
 
 function probeRequestBudget(options: ProbeOptions): number {
   const requested = options.requestBudget ?? DEFAULT_DISCOVERY_PROBE_REQUEST_BUDGET;
-  if (!Number.isInteger(requested) || requested < 1 || requested > MAX_DISCOVERY_PROBE_REQUEST_BUDGET) {
+  if (
+    !Number.isInteger(requested) ||
+    requested < 1 ||
+    requested > MAX_DISCOVERY_PROBE_REQUEST_BUDGET
+  ) {
     throw new Error(
       `Probe request budget must be an integer between 1 and ${MAX_DISCOVERY_PROBE_REQUEST_BUDGET}.`,
     );

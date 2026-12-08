@@ -19,11 +19,8 @@ import {
 
 const RELAY = 'https://pair.example.test';
 
-function mockFetch(
-  handler: (url: string) => Response | Promise<Response>,
-): typeof fetch {
-  return ((url: unknown) =>
-    Promise.resolve(handler(String(url)))) as unknown as typeof fetch;
+function mockFetch(handler: (url: string) => Response | Promise<Response>): typeof fetch {
+  return ((url: unknown) => Promise.resolve(handler(String(url)))) as unknown as typeof fetch;
 }
 
 const noSleep = async (): Promise<void> => {};
@@ -41,10 +38,7 @@ test('generatePairingCode is deterministic with injected bytes', () => {
 
 test('deriveMailboxId is the SHA-256 hex of the raw code', () => {
   const code = 'abcdefghijklmnop';
-  assert.equal(
-    deriveMailboxId(code),
-    createHash('sha256').update(code, 'utf8').digest('hex'),
-  );
+  assert.equal(deriveMailboxId(code), createHash('sha256').update(code, 'utf8').digest('hex'));
 });
 
 test('formatDisplayCode groups the code in four-char chunks', () => {
@@ -67,22 +61,13 @@ test('resolveRelayUrl prefers the flag, then env, then the default', () => {
 
 test('resolveRelayUrl treats an empty value as disabled', () => {
   assert.equal(resolveRelayUrl('', {}), null);
-  assert.equal(
-    resolveRelayUrl(undefined, { ONTRACK_RELAY_URL: '   ' }),
-    null,
-  );
+  assert.equal(resolveRelayUrl(undefined, { ONTRACK_RELAY_URL: '   ' }), null);
 });
 
 test('resolveRelayUrl rejects non-https relays except loopback', () => {
   assert.throws(() => resolveRelayUrl('http://relay.example.test', {}), /https/);
-  assert.equal(
-    resolveRelayUrl('http://127.0.0.1:8787', {}),
-    'http://127.0.0.1:8787',
-  );
-  assert.equal(
-    resolveRelayUrl('http://localhost:8787', {}),
-    'http://localhost:8787',
-  );
+  assert.equal(resolveRelayUrl('http://127.0.0.1:8787', {}), 'http://127.0.0.1:8787');
+  assert.equal(resolveRelayUrl('http://localhost:8787', {}), 'http://localhost:8787');
   assert.throws(() => resolveRelayUrl('not a url', {}), /Invalid relay URL/);
 });
 
@@ -91,10 +76,7 @@ test('generatePairingSession assembles code, mailbox, and pairing URL', async ()
   assert.match(session.code, /^[a-z2-7]{16}$/);
   assert.equal(session.mailboxId, deriveMailboxId(session.code));
   assert.equal(session.displayCode, formatDisplayCode(session.code));
-  assert.equal(
-    session.pairingUrl,
-    `${RELAY}/#c=${session.code}&k=${session.publicKeyBase64Url}`,
-  );
+  assert.equal(session.pairingUrl, `${RELAY}/#c=${session.code}&k=${session.publicKeyBase64Url}`);
   assert.ok(session.privateKey);
 });
 
@@ -162,7 +144,7 @@ test('decryptFromBrowser rejects malformed envelopes and payloads', async () => 
     authToken: 'token-123',
     username: 'student1',
   });
-  const tampered: RelayEnvelope = { ...good, ct: good.ct.slice(0, -4) + 'AAAA' };
+  const tampered: RelayEnvelope = { ...good, ct: `${good.ct.slice(0, -4)}AAAA` };
   assert.equal(await decryptFromBrowser(session.privateKey, tampered), null);
 });
 
@@ -239,25 +221,20 @@ test('waitForPairedCredentials aborts on relay 5xx and network failures', async 
   await assert.rejects(
     waitForPairedCredentials({
       session,
-      fetchImpl: mockFetch(
-        () => new Response('boom', { status: 500 }),
-      ),
+      fetchImpl: mockFetch(() => new Response('boom', { status: 500 })),
       sleepImpl: noSleep,
     }),
     (error: unknown) =>
-      error instanceof PairRelayUnavailableError &&
-      /HTTP 500/.test(error.message),
+      error instanceof PairRelayUnavailableError && /HTTP 500/.test(error.message),
   );
   await assert.rejects(
     waitForPairedCredentials({
       session,
-      fetchImpl: (() =>
-        Promise.reject(new Error('connection refused'))) as unknown as typeof fetch,
+      fetchImpl: (() => Promise.reject(new Error('connection refused'))) as unknown as typeof fetch,
       sleepImpl: noSleep,
     }),
     (error: unknown) =>
-      error instanceof PairRelayUnavailableError &&
-      /connection refused/.test(error.message),
+      error instanceof PairRelayUnavailableError && /connection refused/.test(error.message),
   );
 });
 
@@ -316,10 +293,7 @@ test('decryptFromBrowser keeps a known contract and drops an unknown one', async
     username: 'student1',
     contract: 'legacy-auth',
   });
-  assert.equal(
-    (await decryptFromBrowser(session.privateKey, declared))?.contract,
-    'legacy-auth',
-  );
+  assert.equal((await decryptFromBrowser(session.privateKey, declared))?.contract, 'legacy-auth');
 
   // A payload cannot talk the CLI into a contract it does not implement.
   const bogus = await encryptForCli(session.publicKeyBase64Url, {

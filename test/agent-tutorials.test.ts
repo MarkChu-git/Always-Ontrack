@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'bun:test';
 import { AgentProtocolError } from '../src/lib/agent-protocol.js';
-import {
-  createAgentTutorialsStatus,
-  type AgentTasksListSource,
-} from '../src/lib/agent-tasks.js';
+import { createAgentTutorialsStatus, type AgentTasksListSource } from '../src/lib/agent-tasks.js';
 
 test('tutorial status resolves enrolled streams without exposing tutorial or learner details', async () => {
   const project = {
@@ -159,9 +156,7 @@ test('tutorial status fails closed on malformed tutorial join aliases', async ()
       project: { id: 1001, unit_id: 2001 },
       unit: {
         id: 2001,
-        tutorials: [
-          { id: 4001, tutorialStreamAbbr: 'A', tutorial_stream_abbr: 'B' },
-        ],
+        tutorials: [{ id: 4001, tutorialStreamAbbr: 'A', tutorial_stream_abbr: 'B' }],
       },
     },
   ];
@@ -191,8 +186,7 @@ test('tutorial status rejects a mismatched unit hint before reading the unit', a
 
   await assert.rejects(
     () => readTutorialStatus({ project_id: 1001, unit_id: 2999 }),
-    (error: unknown) =>
-      error instanceof AgentProtocolError && error.code === 'INVALID_ARGUMENT',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'INVALID_ARGUMENT',
   );
   assert.equal(unitReads, 0);
 });

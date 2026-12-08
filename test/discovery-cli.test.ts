@@ -6,7 +6,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'bun:test';
 
-async function runCli(args: string[], configRoot: string): Promise<{
+async function runCli(
+  args: string[],
+  configRoot: string,
+): Promise<{
   readonly stdout: string;
   readonly stderr: string;
   readonly exitCode: number;
@@ -26,7 +29,7 @@ async function runCli(args: string[], configRoot: string): Promise<{
   child.stderr.on('data', (chunk: string) => {
     stderr += chunk;
   });
-  const [code] = await once(child, 'close') as [number | null];
+  const [code] = (await once(child, 'close')) as [number | null];
   return { stdout, stderr, exitCode: code ?? 1 };
 }
 
@@ -48,7 +51,10 @@ test('discover probe rejects malformed numeric selectors before authentication o
     assert.notEqual(malformedLimit.exitCode, 0);
     assert.match(malformedLimit.stderr, /Expected an integer for --limit/);
 
-    const malformedProject = await runCli(['discover', '--probe', '--project-id', '9junk'], configRoot);
+    const malformedProject = await runCli(
+      ['discover', '--probe', '--project-id', '9junk'],
+      configRoot,
+    );
     assert.notEqual(malformedProject.exitCode, 0);
     assert.match(malformedProject.stderr, /Expected an integer for --project-id/);
   } finally {
@@ -72,7 +78,10 @@ test('discover help advertises the explicit probe selectors', async () => {
   try {
     const result = await runCli(['help'], configRoot);
     assert.equal(result.exitCode, 0, result.stderr);
-    assert.match(result.stdout, /discover \[--probe\] \[--project-id ID\] \[--unit-id ID\] \[--task-definition-id ID\]/);
+    assert.match(
+      result.stdout,
+      /discover \[--probe\] \[--project-id ID\] \[--unit-id ID\] \[--task-definition-id ID\]/,
+    );
   } finally {
     await rm(configRoot, { recursive: true, force: true });
   }

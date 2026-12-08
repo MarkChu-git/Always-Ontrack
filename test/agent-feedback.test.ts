@@ -7,11 +7,13 @@ import {
 } from '../src/lib/agent-feedback.js';
 import { AgentProtocolError } from '../src/lib/agent-protocol.js';
 
-function feedbackSource(overrides: {
-  readonly project?: unknown;
-  readonly unit?: unknown;
-  readonly feedback?: unknown;
-} = {}) {
+function feedbackSource(
+  overrides: {
+    readonly project?: unknown;
+    readonly unit?: unknown;
+    readonly feedback?: unknown;
+  } = {},
+) {
   return {
     readProject: async () =>
       overrides.project ?? {
@@ -148,10 +150,7 @@ test('Agent feedback list preserves bounded multi-line feedback while normalizin
 
   const output = await listFeedback({ project_id: 1001, abbreviation: 'D4' });
 
-  assert.equal(
-    output.feedback[0]?.text,
-    'First observation.\n\nSecond observation.',
-  );
+  assert.equal(output.feedback[0]?.text, 'First observation.\n\nSecond observation.');
 });
 
 test('Agent feedback list fails closed on malformed comment aliases and unsafe or oversized feedback text', async () => {
@@ -242,7 +241,10 @@ test('Agent feedback watch emits safe deltas once and stops immediately when can
   const delta = await iterator.next();
   assert.equal(delta.done, false);
   assert.equal(delta.value?.type, 'feedback');
-  assert.deepEqual(delta.value?.feedback.map((item) => item.feedback_id), [7002]);
+  assert.deepEqual(
+    delta.value?.feedback.map((item) => item.feedback_id),
+    [7002],
+  );
   assert.equal(JSON.stringify(delta.value).includes('marker-private'), false);
 
   controller.abort();
@@ -273,7 +275,9 @@ test('Agent feedback watch rejects id-less records instead of collapsing distinc
           history: 1,
         },
         { signal: new AbortController().signal },
-      )[Symbol.asyncIterator]().next(),
+      )
+        [Symbol.asyncIterator]()
+        .next(),
     (error: unknown) =>
       error instanceof AgentProtocolError &&
       error.code === 'REMOTE_UNAVAILABLE' &&
@@ -301,8 +305,7 @@ test('Agent feedback watch rejects id-less records instead of collapsing distinc
           },
         ],
       }),
-    (error: unknown) =>
-      error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
   );
 });
 
@@ -333,7 +336,9 @@ test('Agent feedback watch forwards cancellation into every baseline read', asyn
       history: 1,
     },
     { signal: controller.signal },
-  )[Symbol.asyncIterator]().next();
+  )
+    [Symbol.asyncIterator]()
+    .next();
 
   assert.equal(frame.done, false);
   assert.deepEqual(signals, [controller.signal, controller.signal, controller.signal]);
@@ -391,8 +396,7 @@ test('Agent feedback projections redact sensitive values embedded in feedback te
         },
         {
           id: 7002,
-          comment:
-            `Contact ${email} with ${credentialField}=${credentialValue}.`,
+          comment: `Contact ${email} with ${credentialField}=${credentialValue}.`,
         },
       ],
     }),

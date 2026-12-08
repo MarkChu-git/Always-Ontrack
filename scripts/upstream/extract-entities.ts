@@ -134,7 +134,9 @@ function read(root: string, file: string): string {
 
 function must<T>(value: T | null | undefined, what: string): T {
   if (value === null || value === undefined) {
-    throw new Error(`Upstream extraction failed: ${what} not found. Upstream moved; update the extractor.`);
+    throw new Error(
+      `Upstream extraction failed: ${what} not found. Upstream moved; update the extractor.`,
+    );
   }
   return value;
 }
@@ -173,10 +175,12 @@ export function extractEntity(source: string): UpstreamExpose[] {
       name: options.match(/\bas: :(\w+)/)?.[1] ?? match[1].replace(/\?$/, ''),
     };
     if (/expose_nil: false/.test(options)) expose.omittedWhenNil = true;
-    const condition = options.match(/\b((?:if|unless): .*?)(?:, (?:using|as|expose_nil|unless|if):| do\b|$)/);
-    const conditions = [...options.matchAll(/\b(if|unless): (:\w+|->\([^)]*\) \{.*?\}|lambda \{.*?\})/g)].map(
-      (found) => `${found[1]}: ${found[2]}`,
+    const condition = options.match(
+      /\b((?:if|unless): .*?)(?:, (?:using|as|expose_nil|unless|if):| do\b|$)/,
     );
+    const conditions = [
+      ...options.matchAll(/\b(if|unless): (:\w+|->\([^)]*\) \{.*?\}|lambda \{.*?\})/g),
+    ].map((found) => `${found[1]}: ${found[2]}`);
     if (conditions.length > 0) expose.condition = conditions.join(', ');
     else if (condition) expose.condition = condition[1].trim();
     const using = options.match(/\busing: ([\w:]+)/)?.[1];
@@ -187,7 +191,11 @@ export function extractEntity(source: string): UpstreamExpose[] {
   return exposes;
 }
 
-export function extractRoutes(source: string, file: string, wanted: readonly string[]): UpstreamRoute[] {
+export function extractRoutes(
+  source: string,
+  file: string,
+  wanted: readonly string[],
+): UpstreamRoute[] {
   const lines = source.split('\n');
   const routes: UpstreamRoute[] = [];
   let params: UpstreamRouteParam[] = [];
@@ -202,7 +210,13 @@ export function extractRoutes(source: string, file: string, wanted: readonly str
     if (route) {
       const key = `${route[1].toUpperCase()} ${route[2]}`;
       if (wanted.includes(key)) {
-        routes.push({ verb: route[1].toUpperCase(), path: route[2], file, line: index + 1, params });
+        routes.push({
+          verb: route[1].toUpperCase(),
+          path: route[2],
+          file,
+          line: index + 1,
+          params,
+        });
       }
       params = [];
       inParams = false;
@@ -214,7 +228,7 @@ export function extractRoutes(source: string, file: string, wanted: readonly str
       return;
     }
     if (!inParams) return;
-    const param = line.match(/^\s*(requires|optional) :(\w+)(?:, type: ([\w:\[\]]+))?/);
+    const param = line.match(/^\s*(requires|optional) :(\w+)(?:, type: ([\w:[\]]+))?/);
     if (param) {
       params.push({ name: param[2], type: param[3] ?? null, required: param[1] === 'requires' });
     }
@@ -228,7 +242,10 @@ function statusNames(list: string): string[] {
 
 function extractTaskStatus(apiRoot: string): UpstreamSnapshot['taskStatus'] {
   const statusModel = read(apiRoot, 'app/models/task_status.rb');
-  const idToKey = must(statusModel.match(/def self\.id_to_key\(id\)([\s\S]*?)\n  end/), 'TaskStatus.id_to_key')[1];
+  const idToKey = must(
+    statusModel.match(/def self\.id_to_key\(id\)([\s\S]*?)\n  end/),
+    'TaskStatus.id_to_key',
+  )[1];
   const keys = [...new Set([...idToKey.matchAll(/:(\w+)/g)].map((found) => found[1]))].sort();
 
   const task = read(apiRoot, 'app/models/task.rb');
@@ -249,15 +266,20 @@ function extractTaskStatus(apiRoot: string): UpstreamSnapshot['taskStatus'] {
   )[1];
   const closedForStudents: string[] = [];
   if (/complete\?/.test(closed)) closedForStudents.push('complete');
-  if (/discuss_or_demonstrate\?/.test(closed)) closedForStudents.push('demonstrate', 'discuss', 'rediscuss');
+  if (/discuss_or_demonstrate\?/.test(closed))
+    closedForStudents.push('demonstrate', 'discuss', 'rediscuss');
   if (/feedback_exceeded\?/.test(closed)) closedForStudents.push('feedback_exceeded');
   if (/fail\?/.test(closed)) closedForStudents.push('fail');
   return { keys, studentTriggers, closedForStudents: closedForStudents.sort() };
 }
 
 function rubySeconds(expression: string): number {
-  const match = must(expression.match(/(\d+)\.(hours?|weeks?|days?|minutes?)/), `duration in "${expression}"`);
-  const unit = { hour: 3600, week: 604800, day: 86400, minute: 60 }[match[2].replace(/s$/, '')] ?? 0;
+  const match = must(
+    expression.match(/(\d+)\.(hours?|weeks?|days?|minutes?)/),
+    `duration in "${expression}"`,
+  );
+  const unit =
+    { hour: 3600, week: 604800, day: 86400, minute: 60 }[match[2].replace(/s$/, '')] ?? 0;
   return Number(match[1]) * unit;
 }
 
@@ -273,10 +295,20 @@ function extractAuth(apiRoot: string): UpstreamSnapshot['auth'] {
     'set_refresh_cookie_in_response',
   )[1];
   return {
-    accessTokenExpirySeconds: rubySeconds(must(config.match(/DF_ACCESS_TOKEN_EXPIRY_SECONDS', (.*?)\)/), 'access token expiry')[1]),
-    refreshTokenExpirySeconds: rubySeconds(must(config.match(/DF_REFRESH_TOKEN_EXPIRY_SECONDS', (.*?)\)/), 'refresh token expiry')[1]),
-    failureStatuses: [...new Set([...authenticated.matchAll(/error!\(.*?, (\d{3})\)/g)].map((found) => Number(found[1])))].sort(),
-    refreshCookieNames: [...new Set([...refreshCookie.matchAll(/cookies\[:(\w+)\] = \{/g)].map((found) => found[1]))].sort(),
+    accessTokenExpirySeconds: rubySeconds(
+      must(config.match(/DF_ACCESS_TOKEN_EXPIRY_SECONDS', (.*?)\)/), 'access token expiry')[1],
+    ),
+    refreshTokenExpirySeconds: rubySeconds(
+      must(config.match(/DF_REFRESH_TOKEN_EXPIRY_SECONDS', (.*?)\)/), 'refresh token expiry')[1],
+    ),
+    failureStatuses: [
+      ...new Set(
+        [...authenticated.matchAll(/error!\(.*?, (\d{3})\)/g)].map((found) => Number(found[1])),
+      ),
+    ].sort((a, b) => a - b),
+    refreshCookieNames: [
+      ...new Set([...refreshCookie.matchAll(/cookies\[:(\w+)\] = \{/g)].map((found) => found[1])),
+    ].sort(),
     refreshCookiePath: must(refreshCookie.match(/path: '([^']+)'/), 'refresh cookie path')[1],
   };
 }
@@ -284,12 +316,20 @@ function extractAuth(apiRoot: string): UpstreamSnapshot['auth'] {
 function extractSubmission(apiRoot: string): UpstreamSnapshot['submission'] {
   const task = read(apiRoot, 'app/models/task.rb');
   const upload = read(apiRoot, 'app/api/submission/portfolio_evidence_api.rb');
-  const triggerBlock = must(upload.match(/trigger = if params\[:trigger\]([\s\S]*?)\n\s*end\n/), 'upload trigger mapping')[0];
+  const triggerBlock = must(
+    upload.match(/trigger = if params\[:trigger\]([\s\S]*?)\n\s*end\n/),
+    'upload trigger mapping',
+  )[0];
   return {
     defaultMaxFileBytes: Number(
-      must(task.match(/def self\.max_submission_file_size[\s\S]*?: ([\d_]+)\n/), 'max_submission_file_size')[1].replace(/_/g, ''),
+      must(
+        task.match(/def self\.max_submission_file_size[\s\S]*?: ([\d_]+)\n/),
+        'max_submission_file_size',
+      )[1].replace(/_/g, ''),
     ),
-    uploadTriggers: [...new Set([...triggerBlock.matchAll(/'(\w+)'\n/g)].map((found) => found[1]))].sort(),
+    uploadTriggers: [
+      ...new Set([...triggerBlock.matchAll(/'(\w+)'\n/g)].map((found) => found[1])),
+    ].sort(),
   };
 }
 
@@ -297,12 +337,23 @@ function extractWeb(webRoot: string): UpstreamSnapshot['web'] {
   const status = read(webRoot, 'src/app/api/models/task-status.ts');
   const unit = read(webRoot, 'src/app/api/models/unit.ts');
   const auth = read(webRoot, 'src/app/api/services/authentication.service.ts');
-  const student = must(status.match(/SWITCHABLE_STATES = \{\s*student: \[([^\]]*)\]/), 'SWITCHABLE_STATES.student')[1];
-  const cycle = must(auth.match(/setTimeout\(\(\) => this\.cycleAccessToken\(\), ([\d *]+)\)/), 'cycleAccessToken timer')[1];
+  const student = must(
+    status.match(/SWITCHABLE_STATES = \{\s*student: \[([^\]]*)\]/),
+    'SWITCHABLE_STATES.student',
+  )[1];
+  const cycle = must(
+    auth.match(/setTimeout\(\(\) => this\.cycleAccessToken\(\), ([\d *]+)\)/),
+    'cycleAccessToken timer',
+  )[1];
   return {
     studentSwitchableStates: [...student.matchAll(/'(\w+)'/g)].map((found) => found[1]).sort(),
-    unitIsActive: must(unit.match(/public get isActive\(\): boolean \{\s*return (.*?);/), 'Unit.isActive')[1],
-    accessTokenCycleMs: cycle.split('*').reduce((product, factor) => product * Number(factor.trim()), 1),
+    unitIsActive: must(
+      unit.match(/public get isActive\(\): boolean \{\s*return (.*?);/),
+      'Unit.isActive',
+    )[1],
+    accessTokenCycleMs: cycle
+      .split('*')
+      .reduce((product, factor) => product * Number(factor.trim()), 1),
   };
 }
 
@@ -310,7 +361,11 @@ function gitCommit(root: string): string {
   return execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 }
 
-export function extractSnapshot(apiRoot: string, webRoot: string, branch: string): UpstreamSnapshot {
+export function extractSnapshot(
+  apiRoot: string,
+  webRoot: string,
+  branch: string,
+): UpstreamSnapshot {
   const entities: Record<string, UpstreamExpose[]> = {};
   for (const [name, file] of Object.entries(ENTITY_FILES)) {
     entities[name] = extractEntity(read(apiRoot, file));
@@ -321,7 +376,10 @@ export function extractSnapshot(apiRoot: string, webRoot: string, branch: string
     const found = extractRoutes(read(apiRoot, file), file, wanted);
     for (const key of wanted) {
       // SAML/AAF and database deployments each mount their own `POST /auth`.
-      must(found.find((route) => `${route.verb} ${route.path}` === key), `route ${key} in ${file}`);
+      must(
+        found.find((route) => `${route.verb} ${route.path}` === key),
+        `route ${key} in ${file}`,
+      );
     }
     routes.push(...found);
   }
@@ -371,7 +429,11 @@ export function diffSnapshots(expected: UpstreamSnapshot, actual: UpstreamSnapsh
     if (typeof left === 'object' && left !== null && typeof right === 'object' && right !== null) {
       const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
       for (const key of [...keys].sort()) {
-        walk((left as Record<string, unknown>)[key], (right as Record<string, unknown>)[key], `${path}.${key}`);
+        walk(
+          (left as Record<string, unknown>)[key],
+          (right as Record<string, unknown>)[key],
+          `${path}.${key}`,
+        );
       }
       return;
     }
@@ -408,7 +470,9 @@ function main(): void {
   if (!args.includes('--check')) {
     mkdirSync(dirname(snapshotPath), { recursive: true });
     writeFileSync(snapshotPath, `${JSON.stringify(fresh, null, 2)}\n`);
-    console.log(`Wrote ${snapshotPath} (api ${fresh.commits.api.slice(0, 7)}, web ${fresh.commits.web.slice(0, 7)}).`);
+    console.log(
+      `Wrote ${snapshotPath} (api ${fresh.commits.api.slice(0, 7)}, web ${fresh.commits.web.slice(0, 7)}).`,
+    );
     return;
   }
 
@@ -424,7 +488,9 @@ function main(): void {
   }
   console.error(`Upstream contract drift (${differences.length}):`);
   for (const difference of differences) console.error(`  ${difference}`);
-  console.error('Review docs/upstream-compatibility.md, fix the client, then re-run without --check.');
+  console.error(
+    'Review docs/upstream-compatibility.md, fix the client, then re-run without --check.',
+  );
   process.exit(1);
 }
 

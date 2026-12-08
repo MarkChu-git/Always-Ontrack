@@ -4,10 +4,7 @@ import { mkdir, mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'bun:test';
-import {
-  createAuthRuntime,
-  type AuthRuntimeAdapter,
-} from '../src/lib/auth-runtime.js';
+import { createAuthRuntime, type AuthRuntimeAdapter } from '../src/lib/auth-runtime.js';
 import {
   AUTH_REFRESH_LOCK_TIMEOUT,
   saveSession,
@@ -51,13 +48,15 @@ function createAdapter(overrides: Partial<AuthRuntimeAdapter> = {}): AuthRuntime
 
 test('auth runtime returns ready without adapter refresh when expiry exceeds the requested margin', async () => {
   let refreshCalls = 0;
-  const runtime = createAuthRuntime(createAdapter({
-    silentRefresh: async () => {
-      refreshCalls += 1;
-      return freshSession();
-    },
-    now: () => new Date('2026-07-31T00:00:00.000Z'),
-  }));
+  const runtime = createAuthRuntime(
+    createAdapter({
+      silentRefresh: async () => {
+        refreshCalls += 1;
+        return freshSession();
+      },
+      now: () => new Date('2026-07-31T00:00:00.000Z'),
+    }),
+  );
 
   const result = await runtime.ensure({ minTtlSeconds: 600 });
 
@@ -77,14 +76,16 @@ test('auth runtime default accepts a session with nearly ten minutes remaining w
     savedAt: '2026-07-31T09:03:53.181Z',
     expiresAt: '2026-07-31T09:13:53.402Z',
   };
-  const runtime = createAuthRuntime(createAdapter({
-    loadSession: async () => session,
-    silentRefresh: async () => {
-      silentRefreshCalls += 1;
-      return freshSession();
-    },
-    now: () => new Date('2026-07-31T09:03:54.000Z'),
-  }));
+  const runtime = createAuthRuntime(
+    createAdapter({
+      loadSession: async () => session,
+      silentRefresh: async () => {
+        silentRefreshCalls += 1;
+        return freshSession();
+      },
+      now: () => new Date('2026-07-31T09:03:54.000Z'),
+    }),
+  );
 
   const result = await runtime.ensure();
 
@@ -99,16 +100,18 @@ test('auth runtime default accepts a session with nearly ten minutes remaining w
 test('auth runtime silently refreshes sessions inside the expiry margin and persists the replacement', async () => {
   let saved: SessionData | undefined;
   let refreshCalls = 0;
-  const runtime = createAuthRuntime(createAdapter({
-    silentRefresh: async () => {
-      refreshCalls += 1;
-      return freshSession();
-    },
-    saveSession: async (session) => {
-      saved = session;
-    },
-    now: () => new Date('2026-07-31T00:55:00.000Z'),
-  }));
+  const runtime = createAuthRuntime(
+    createAdapter({
+      silentRefresh: async () => {
+        refreshCalls += 1;
+        return freshSession();
+      },
+      saveSession: async (session) => {
+        saved = session;
+      },
+      now: () => new Date('2026-07-31T00:55:00.000Z'),
+    }),
+  );
 
   const result = await runtime.ensure({ minTtlSeconds: 600 });
 
@@ -124,13 +127,15 @@ test('auth runtime silently refreshes sessions inside the expiry margin and pers
 
 test('auth runtime force refresh bypasses a locally usable token after server rejection', async () => {
   let refreshCalls = 0;
-  const runtime = createAuthRuntime(createAdapter({
-    silentRefresh: async () => {
-      refreshCalls += 1;
-      return freshSession();
-    },
-    now: () => new Date('2026-07-31T00:00:00.000Z'),
-  }));
+  const runtime = createAuthRuntime(
+    createAdapter({
+      silentRefresh: async () => {
+        refreshCalls += 1;
+        return freshSession();
+      },
+      now: () => new Date('2026-07-31T00:00:00.000Z'),
+    }),
+  );
 
   const result = await runtime.ensure({
     minTtlSeconds: 0,
@@ -145,14 +150,16 @@ test('auth runtime force refresh bypasses a locally usable token after server re
 
 test('auth runtime starts interactive fallback only when silent refresh cannot produce a session', async () => {
   let interactiveCalls = 0;
-  const runtime = createAuthRuntime(createAdapter({
-    silentRefresh: async () => null,
-    beginInteractiveLogin: async () => {
-      interactiveCalls += 1;
-      return freshSession('interactive-token-must-not-leak');
-    },
-    now: () => new Date('2026-07-31T00:55:00.000Z'),
-  }));
+  const runtime = createAuthRuntime(
+    createAdapter({
+      silentRefresh: async () => null,
+      beginInteractiveLogin: async () => {
+        interactiveCalls += 1;
+        return freshSession('interactive-token-must-not-leak');
+      },
+      now: () => new Date('2026-07-31T00:55:00.000Z'),
+    }),
+  );
 
   const result = await runtime.ensure({
     minTtlSeconds: 600,
@@ -170,14 +177,16 @@ test('auth runtime starts interactive fallback only when silent refresh cannot p
 
 test('auth runtime reports auth_required without starting an interactive flow when interaction is disabled', async () => {
   let interactiveCalls = 0;
-  const runtime = createAuthRuntime(createAdapter({
-    silentRefresh: async () => null,
-    beginInteractiveLogin: async () => {
-      interactiveCalls += 1;
-      return freshSession();
-    },
-    now: () => new Date('2026-07-31T00:55:00.000Z'),
-  }));
+  const runtime = createAuthRuntime(
+    createAdapter({
+      silentRefresh: async () => null,
+      beginInteractiveLogin: async () => {
+        interactiveCalls += 1;
+        return freshSession();
+      },
+      now: () => new Date('2026-07-31T00:55:00.000Z'),
+    }),
+  );
 
   const result = await runtime.ensure({ minTtlSeconds: 600, interaction: 'never' });
 
@@ -195,14 +204,16 @@ test('auth runtime deduplicates concurrent same-process refresh operations', asy
   const refreshGate = new Promise<void>((resolve) => {
     releaseRefresh = resolve;
   });
-  const runtime = createAuthRuntime(createAdapter({
-    silentRefresh: async () => {
-      refreshCalls += 1;
-      await refreshGate;
-      return freshSession();
-    },
-    now: () => new Date('2026-07-31T00:55:00.000Z'),
-  }));
+  const runtime = createAuthRuntime(
+    createAdapter({
+      silentRefresh: async () => {
+        refreshCalls += 1;
+        await refreshGate;
+        return freshSession();
+      },
+      now: () => new Date('2026-07-31T00:55:00.000Z'),
+    }),
+  );
 
   const first = runtime.ensure({ minTtlSeconds: 600 });
   const second = runtime.ensure({ minTtlSeconds: 600 });
@@ -231,20 +242,22 @@ test('auth runtime does not share in-flight results across different normalized 
   const firstRefreshGate = new Promise<void>((resolve) => {
     releaseFirstRefresh = resolve;
   });
-  const runtime = createAuthRuntime(createAdapter({
-    silentRefresh: async () => {
-      silentRefreshCalls += 1;
-      if (silentRefreshCalls === 1) {
-        await firstRefreshGate;
-      }
-      return null;
-    },
-    beginInteractiveLogin: async () => {
-      interactiveCalls += 1;
-      return freshSession('interactive-token-must-not-leak');
-    },
-    now: () => new Date('2026-07-31T00:55:00.000Z'),
-  }));
+  const runtime = createAuthRuntime(
+    createAdapter({
+      silentRefresh: async () => {
+        silentRefreshCalls += 1;
+        if (silentRefreshCalls === 1) {
+          await firstRefreshGate;
+        }
+        return null;
+      },
+      beginInteractiveLogin: async () => {
+        interactiveCalls += 1;
+        return freshSession('interactive-token-must-not-leak');
+      },
+      now: () => new Date('2026-07-31T00:55:00.000Z'),
+    }),
+  );
 
   const never = runtime.ensure({ minTtlSeconds: 600, interaction: 'never' });
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -313,16 +326,18 @@ test('separate runtimes reuse a credential refreshed while waiting on the shared
 
 test('auth runtime stops on silent refresh failure without opening interactive login or exposing the cause', async () => {
   let interactiveCalls = 0;
-  const runtime = createAuthRuntime(createAdapter({
-    silentRefresh: async () => {
-      throw new Error('private refresh diagnostic token=do-not-leak');
-    },
-    beginInteractiveLogin: async () => {
-      interactiveCalls += 1;
-      return freshSession();
-    },
-    now: () => new Date('2026-07-31T00:55:00.000Z'),
-  }));
+  const runtime = createAuthRuntime(
+    createAdapter({
+      silentRefresh: async () => {
+        throw new Error('private refresh diagnostic token=do-not-leak');
+      },
+      beginInteractiveLogin: async () => {
+        interactiveCalls += 1;
+        return freshSession();
+      },
+      now: () => new Date('2026-07-31T00:55:00.000Z'),
+    }),
+  );
 
   const result = await runtime.ensure({ minTtlSeconds: 600, interaction: 'if_required' });
 
@@ -336,12 +351,14 @@ test('auth runtime stops on silent refresh failure without opening interactive l
 });
 
 test('auth runtime converts refresh-lock failures into a redacted terminal error result', async () => {
-  const runtime = createAuthRuntime(createAdapter({
-    withRefreshLock: async () => {
-      throw new Error('lock credential detail must not escape');
-    },
-    now: () => new Date('2026-07-31T00:55:00.000Z'),
-  }));
+  const runtime = createAuthRuntime(
+    createAdapter({
+      withRefreshLock: async () => {
+        throw new Error('lock credential detail must not escape');
+      },
+      now: () => new Date('2026-07-31T00:55:00.000Z'),
+    }),
+  );
 
   const result = await runtime.ensure({ minTtlSeconds: 600 });
 
@@ -355,20 +372,22 @@ test('auth runtime converts refresh-lock failures into a redacted terminal error
 
 test('auth runtime reuses a session another process refreshed after a refresh-lock timeout', async () => {
   let loadCalls = 0;
-  const runtime = createAuthRuntime(createAdapter({
-    loadSession: async () => {
-      loadCalls += 1;
-      return loadCalls === 1
-        ? { ...baseSession, expiresAt: '2026-07-31T00:00:30.000Z' }
-        : baseSession;
-    },
-    withRefreshLock: async () => {
-      throw Object.assign(new Error('refresh lock timed out'), {
-        code: AUTH_REFRESH_LOCK_TIMEOUT,
-      });
-    },
-    now: () => new Date('2026-07-31T00:00:00.000Z'),
-  }));
+  const runtime = createAuthRuntime(
+    createAdapter({
+      loadSession: async () => {
+        loadCalls += 1;
+        return loadCalls === 1
+          ? { ...baseSession, expiresAt: '2026-07-31T00:00:30.000Z' }
+          : baseSession;
+      },
+      withRefreshLock: async () => {
+        throw Object.assign(new Error('refresh lock timed out'), {
+          code: AUTH_REFRESH_LOCK_TIMEOUT,
+        });
+      },
+      now: () => new Date('2026-07-31T00:00:00.000Z'),
+    }),
+  );
 
   const result = await runtime.ensure({ minTtlSeconds: 60 });
 
@@ -385,26 +404,28 @@ test('auth runtime reports human verification after a refresh-lock timeout witho
   let silentRefreshCalls = 0;
   let interactiveCalls = 0;
   const stale = { ...baseSession, expiresAt: '2026-07-31T00:00:30.000Z' };
-  const runtime = createAuthRuntime(createAdapter({
-    loadSession: async () => {
-      loadCalls += 1;
-      return stale;
-    },
-    withRefreshLock: async () => {
-      throw Object.assign(new Error('refresh lock timed out'), {
-        code: AUTH_REFRESH_LOCK_TIMEOUT,
-      });
-    },
-    silentRefresh: async () => {
-      silentRefreshCalls += 1;
-      return freshSession();
-    },
-    beginInteractiveLogin: async () => {
-      interactiveCalls += 1;
-      return freshSession();
-    },
-    now: () => new Date('2026-07-31T00:00:00.000Z'),
-  }));
+  const runtime = createAuthRuntime(
+    createAdapter({
+      loadSession: async () => {
+        loadCalls += 1;
+        return stale;
+      },
+      withRefreshLock: async () => {
+        throw Object.assign(new Error('refresh lock timed out'), {
+          code: AUTH_REFRESH_LOCK_TIMEOUT,
+        });
+      },
+      silentRefresh: async () => {
+        silentRefreshCalls += 1;
+        return freshSession();
+      },
+      beginInteractiveLogin: async () => {
+        interactiveCalls += 1;
+        return freshSession();
+      },
+      now: () => new Date('2026-07-31T00:00:00.000Z'),
+    }),
+  );
 
   const result = await runtime.ensure({
     minTtlSeconds: 60,
@@ -441,16 +462,18 @@ test('auth runtime keeps min-TTL and force-refresh variants out of the same in-f
     const firstRefreshGate = new Promise<void>((resolve) => {
       releaseFirstRefresh = resolve;
     });
-    const runtime = createAuthRuntime(createAdapter({
-      silentRefresh: async () => {
-        silentRefreshCalls += 1;
-        if (silentRefreshCalls === 1) {
-          await firstRefreshGate;
-        }
-        return freshSession();
-      },
-      now: () => new Date('2026-07-31T00:55:00.000Z'),
-    }));
+    const runtime = createAuthRuntime(
+      createAdapter({
+        silentRefresh: async () => {
+          silentRefreshCalls += 1;
+          if (silentRefreshCalls === 1) {
+            await firstRefreshGate;
+          }
+          return freshSession();
+        },
+        now: () => new Date('2026-07-31T00:55:00.000Z'),
+      }),
+    );
 
     const first = runtime.ensure(firstOptions);
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -469,17 +492,23 @@ test('session refresh lock serializes contenders, recovers a stale lock, times o
     let active = 0;
     let peakActive = 0;
     await Promise.all([
-      withSessionRefreshLock(async () => {
-        active += 1;
-        peakActive = Math.max(peakActive, active);
-        await new Promise((resolve) => setTimeout(resolve, 20));
-        active -= 1;
-      }, { lockPath, timeoutMs: 200, pollIntervalMs: 2 }),
-      withSessionRefreshLock(async () => {
-        active += 1;
-        peakActive = Math.max(peakActive, active);
-        active -= 1;
-      }, { lockPath, timeoutMs: 200, pollIntervalMs: 2 }),
+      withSessionRefreshLock(
+        async () => {
+          active += 1;
+          peakActive = Math.max(peakActive, active);
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          active -= 1;
+        },
+        { lockPath, timeoutMs: 200, pollIntervalMs: 2 },
+      ),
+      withSessionRefreshLock(
+        async () => {
+          active += 1;
+          peakActive = Math.max(peakActive, active);
+          active -= 1;
+        },
+        { lockPath, timeoutMs: 200, pollIntervalMs: 2 },
+      ),
     ]);
     assert.equal(peakActive, 1);
     assert.equal(existsSync(lockPath), false);
@@ -487,29 +516,35 @@ test('session refresh lock serializes contenders, recovers a stale lock, times o
     active = 0;
     peakActive = 0;
     await Promise.all([
-      withSessionRefreshLock(async () => {
-        active += 1;
-        peakActive = Math.max(peakActive, active);
-        await new Promise((resolve) => setTimeout(resolve, 45));
-        active -= 1;
-      }, {
-        lockPath,
-        timeoutMs: 150,
-        staleMs: 12,
-        pollIntervalMs: 2,
-      }),
+      withSessionRefreshLock(
+        async () => {
+          active += 1;
+          peakActive = Math.max(peakActive, active);
+          await new Promise((resolve) => setTimeout(resolve, 45));
+          active -= 1;
+        },
+        {
+          lockPath,
+          timeoutMs: 150,
+          staleMs: 12,
+          pollIntervalMs: 2,
+        },
+      ),
       new Promise<void>((resolve, reject) => {
         setTimeout(() => {
-          void withSessionRefreshLock(async () => {
-            active += 1;
-            peakActive = Math.max(peakActive, active);
-            active -= 1;
-          }, {
-            lockPath,
-            timeoutMs: 150,
-            staleMs: 12,
-            pollIntervalMs: 2,
-          }).then(resolve, reject);
+          void withSessionRefreshLock(
+            async () => {
+              active += 1;
+              peakActive = Math.max(peakActive, active);
+              active -= 1;
+            },
+            {
+              lockPath,
+              timeoutMs: 150,
+              staleMs: 12,
+              pollIntervalMs: 2,
+            },
+          ).then(resolve, reject);
         }, 18);
       }),
     ]);
@@ -529,26 +564,28 @@ test('session refresh lock serializes contenders, recovers a stale lock, times o
 
     await mkdir(lockPath);
     await assert.rejects(
-      () => withSessionRefreshLock(async () => undefined, {
-        lockPath,
-        timeoutMs: 20,
-        staleMs: 60_000,
-        pollIntervalMs: 2,
-      }),
+      () =>
+        withSessionRefreshLock(async () => undefined, {
+          lockPath,
+          timeoutMs: 20,
+          staleMs: 60_000,
+          pollIntervalMs: 2,
+        }),
       (error: unknown) => {
-        assert.equal(
-          (error as { code?: unknown }).code,
-          AUTH_REFRESH_LOCK_TIMEOUT,
-        );
+        assert.equal((error as { code?: unknown }).code, AUTH_REFRESH_LOCK_TIMEOUT);
         return true;
       },
     );
     await rm(lockPath, { recursive: true, force: true });
 
     await assert.rejects(
-      () => withSessionRefreshLock(async () => {
-        throw new Error('expected action failure');
-      }, { lockPath }),
+      () =>
+        withSessionRefreshLock(
+          async () => {
+            throw new Error('expected action failure');
+          },
+          { lockPath },
+        ),
       /expected action failure/,
     );
     assert.equal(existsSync(lockPath), false);

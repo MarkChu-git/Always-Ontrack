@@ -18,10 +18,7 @@ import { inspectUploadFile } from '../lib/artifact-safety';
 import { OnTrackHttpError } from '../lib/auth';
 import type { AuthDiagnosticSink } from '../lib/auth-diagnostic';
 import { createAuthenticatedApi } from '../lib/project-catalogue';
-import {
-  applySubmissionUpload,
-  type SubmissionUploadCompleted,
-} from '../lib/submission-upload';
+import { applySubmissionUpload, type SubmissionUploadCompleted } from '../lib/submission-upload';
 import type { SubmissionTrigger } from '../lib/types';
 import { readySession } from './data';
 import type { TuiTask } from './tasks';
@@ -87,9 +84,7 @@ async function runSubmission(
   return { kind: 'completed', output: outcome.output };
 }
 
-export function createSubmitActions(
-  reportDiagnostic: AuthDiagnosticSink,
-): SubmitActions {
+export function createSubmitActions(reportDiagnostic: AuthDiagnosticSink): SubmitActions {
   return {
     inspect: async (path, allowExternal) => {
       const artifact = await inspectUploadFile(path, {

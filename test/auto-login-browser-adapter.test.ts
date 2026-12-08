@@ -112,7 +112,10 @@ function createBrowserAdapter(options: FakeBrowserOptions): BrowserLaunchAdapter
     frames: () => [page],
     mainFrame: () => page,
     locator: (selector: string) => {
-      if (options.guidedFields && (selector === 'input#okta-signin-username' || selector === 'input#okta-signin-password')) {
+      if (
+        options.guidedFields &&
+        (selector === 'input#okta-signin-username' || selector === 'input#okta-signin-password')
+      ) {
         return field;
       }
       if (options.captcha && selector.includes('recaptcha')) return field;
@@ -122,18 +125,18 @@ function createBrowserAdapter(options: FakeBrowserOptions): BrowserLaunchAdapter
     getByRole: () => invisibleLocator,
     getByText: (pattern: RegExp) => {
       const textLocator = {
-      ...invisibleLocator,
-      first: () => textLocator,
-      nth: () => textLocator,
-      count: async () => 1,
-      isVisible: async () => Boolean(
-        options.visibilityNeverSettles
-          ? await new Promise<boolean>(() => undefined)
-          :
-        (options.captcha && pattern.test('captcha')) ||
-        (options.unsupportedMfa && pattern.test('security key')) ||
-        (options.oktaVerify && pattern.test('okta verify')),
-      ),
+        ...invisibleLocator,
+        first: () => textLocator,
+        nth: () => textLocator,
+        count: async () => 1,
+        isVisible: async () =>
+          Boolean(
+            options.visibilityNeverSettles
+              ? await new Promise<boolean>(() => undefined)
+              : (options.captcha && pattern.test('captcha')) ||
+                  (options.unsupportedMfa && pattern.test('security key')) ||
+                  (options.oktaVerify && pattern.test('okta verify')),
+          ),
       };
       return textLocator;
     },
@@ -156,12 +159,13 @@ function createBrowserAdapter(options: FakeBrowserOptions): BrowserLaunchAdapter
       }
     },
     waitForLoadState: async () => undefined,
-    evaluate: async () => options.storageCredentials
-      ? [
-          { scope: 'local', key: 'doubtfire_credentials_token', value: 'storage-token' },
-          { scope: 'local', key: 'doubtfire_user', value: '{"username":"storage-user"}' },
-        ]
-      : [],
+    evaluate: async () =>
+      options.storageCredentials
+        ? [
+            { scope: 'local', key: 'doubtfire_credentials_token', value: 'storage-token' },
+            { scope: 'local', key: 'doubtfire_user', value: '{"username":"storage-user"}' },
+          ]
+        : [],
   };
   const close = async () => {
     if (options.lifecycle) {
@@ -176,18 +180,22 @@ function createBrowserAdapter(options: FakeBrowserOptions): BrowserLaunchAdapter
     cookies: async () => {
       if (options.cookiesError) throw options.cookiesError;
       return [
-      ...(options.cookieCredentials
-        ? [
-            { name: 'auth_token', value: 'cookie-token', domain: 'ontrack.infotech.monash.edu' },
-            { name: 'username', value: 'cookie-user', domain: 'ontrack.infotech.monash.edu' },
-          ]
-        : []),
-      ...(options.refreshCookie
-        ? [
-            { name: 'refresh_token', value: 'restored-refresh', domain: 'ontrack.infotech.monash.edu' },
-            { name: 'username', value: 'url-user', domain: 'ontrack.infotech.monash.edu' },
-          ]
-        : []),
+        ...(options.cookieCredentials
+          ? [
+              { name: 'auth_token', value: 'cookie-token', domain: 'ontrack.infotech.monash.edu' },
+              { name: 'username', value: 'cookie-user', domain: 'ontrack.infotech.monash.edu' },
+            ]
+          : []),
+        ...(options.refreshCookie
+          ? [
+              {
+                name: 'refresh_token',
+                value: 'restored-refresh',
+                domain: 'ontrack.infotech.monash.edu',
+              },
+              { name: 'username', value: 'url-user', domain: 'ontrack.infotech.monash.edu' },
+            ]
+          : []),
       ];
     },
     storageState: async () => ({ cookies: options.storageCookies ?? [], origins: [] }),
@@ -276,7 +284,11 @@ test('browser Adapter accepts only OnTrack auth request credentials and preserve
       },
     }),
   });
-  assert.deepEqual(credentials, { authToken: 'request-token', username: 'request-user', source: 'auth_request' });
+  assert.deepEqual(credentials, {
+    authToken: 'request-token',
+    username: 'request-user',
+    source: 'auth_request',
+  });
 });
 
 test('browser Adapter marks the observed access-token response contract', async () => {
@@ -348,13 +360,21 @@ test('browser Adapter falls back to target-local storage and target cookies only
     apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
     browserAdapter: createBrowserAdapter({ storageCredentials: true }),
   });
-  assert.deepEqual(fromStorage, { authToken: 'storage-token', username: 'storage-user', source: 'local_storage' });
+  assert.deepEqual(fromStorage, {
+    authToken: 'storage-token',
+    username: 'storage-user',
+    source: 'local_storage',
+  });
   const fromCookies = await captureSsoCredentials({
     ssoUrl: 'https://sso.example/login',
     apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
     browserAdapter: createBrowserAdapter({ cookieCredentials: true }),
   });
-  assert.deepEqual(fromCookies, { authToken: 'cookie-token', username: 'cookie-user', source: 'cookie' });
+  assert.deepEqual(fromCookies, {
+    authToken: 'cookie-token',
+    username: 'cookie-user',
+    source: 'cookie',
+  });
 });
 
 test('browser Adapter maps CAPTCHA and unsupported MFA to explicit non-retryable fallback errors', async () => {
@@ -363,12 +383,13 @@ test('browser Adapter maps CAPTCHA and unsupported MFA to explicit non-retryable
     [{ unsupportedMfa: true }, 'unsupported_mfa'],
   ] as const) {
     await assert.rejects(
-      () => captureSsoCredentials({
-        ssoUrl: 'https://sso.example/login',
-        apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
-        timeoutMs: 50,
-        browserAdapter: createBrowserAdapter(input),
-      }),
+      () =>
+        captureSsoCredentials({
+          ssoUrl: 'https://sso.example/login',
+          apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
+          timeoutMs: 50,
+          browserAdapter: createBrowserAdapter(input),
+        }),
       (error: unknown) => error instanceof SsoFallbackError && error.reason === reason,
     );
   }
@@ -376,17 +397,21 @@ test('browser Adapter maps CAPTCHA and unsupported MFA to explicit non-retryable
 
 test('guided capture records terminal steps while using only fake visible selectors', async () => {
   const steps: string[] = [];
-  const credentials = await captureSsoCredentialsWithGuidedLogin({
-    ssoUrl: 'https://monashuni.okta.com/login',
-    apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
-    username: 'student',
-    password: 'secret',
-    browserAdapter: createBrowserAdapter({
-      guidedFields: true,
-      urlAfterGoto: 'https://monashuni.okta.com/login',
-      guidedRedirectAfterPassword: 'https://ontrack.infotech.monash.edu/sign_in?authToken=guided-token&username=guided-user',
-    }),
-  }, (step) => steps.push(step));
+  const credentials = await captureSsoCredentialsWithGuidedLogin(
+    {
+      ssoUrl: 'https://monashuni.okta.com/login',
+      apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
+      username: 'student',
+      password: 'secret',
+      browserAdapter: createBrowserAdapter({
+        guidedFields: true,
+        urlAfterGoto: 'https://monashuni.okta.com/login',
+        guidedRedirectAfterPassword:
+          'https://ontrack.infotech.monash.edu/sign_in?authToken=guided-token&username=guided-user',
+      }),
+    },
+    (step) => steps.push(step),
+  );
   assert.equal(credentials.authToken, 'guided-token');
   assert.deepEqual(steps, ['username', 'password', 'completed']);
 });
@@ -395,17 +420,20 @@ test('capture enforces one hard deadline when a selector operation never settles
   const lifecycle = { closeCalls: 0 };
 
   await assert.rejects(
-    () => settleWithin(captureSsoCredentials({
-      ssoUrl: 'https://sso.example/login',
-      apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
-      timeoutMs: 20,
-      browserAdapter: createBrowserAdapter({
-        visibilityNeverSettles: true,
-        lifecycle,
-      }),
-    }), 150),
-    (error: unknown) =>
-      error instanceof SsoFallbackError && error.reason === 'timeout',
+    () =>
+      settleWithin(
+        captureSsoCredentials({
+          ssoUrl: 'https://sso.example/login',
+          apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
+          timeoutMs: 20,
+          browserAdapter: createBrowserAdapter({
+            visibilityNeverSettles: true,
+            lifecycle,
+          }),
+        }),
+        150,
+      ),
+    (error: unknown) => error instanceof SsoFallbackError && error.reason === 'timeout',
   );
 
   assert.equal(lifecycle.closeCalls, 1);
@@ -415,18 +443,19 @@ test('guided capture never fills credentials into an untrusted top-level origin'
   const lifecycle = { closeCalls: 0, fillCalls: 0 };
 
   await assert.rejects(
-    () => captureSsoCredentialsWithGuidedLogin({
-      ssoUrl: 'https://evil.example/phish',
-      apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
-      username: 'student',
-      password: 'secret',
-      timeoutMs: 20,
-      browserAdapter: createBrowserAdapter({
-        guidedFields: true,
-        urlAfterGoto: 'https://evil.example/phish',
-        lifecycle,
+    () =>
+      captureSsoCredentialsWithGuidedLogin({
+        ssoUrl: 'https://evil.example/phish',
+        apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
+        username: 'student',
+        password: 'secret',
+        timeoutMs: 20,
+        browserAdapter: createBrowserAdapter({
+          guidedFields: true,
+          urlAfterGoto: 'https://evil.example/phish',
+          lifecycle,
+        }),
       }),
-    }),
     (error: unknown) =>
       error instanceof SsoFallbackError &&
       (error.reason === 'selector_missing' || error.reason === 'timeout'),
@@ -445,21 +474,21 @@ test('deadline closes the browser before an in-flight credential fill can comple
   };
 
   await assert.rejects(
-    () => captureSsoCredentialsWithGuidedLogin({
-      ssoUrl: 'https://monashuni.okta.com/login',
-      apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
-      username: 'student',
-      password: 'secret',
-      timeoutMs: 20,
-      browserAdapter: createBrowserAdapter({
-        guidedFields: true,
-        urlAfterGoto: 'https://monashuni.okta.com/login',
-        delayedFillAfterMs: 50,
-        lifecycle,
+    () =>
+      captureSsoCredentialsWithGuidedLogin({
+        ssoUrl: 'https://monashuni.okta.com/login',
+        apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
+        username: 'student',
+        password: 'secret',
+        timeoutMs: 20,
+        browserAdapter: createBrowserAdapter({
+          guidedFields: true,
+          urlAfterGoto: 'https://monashuni.okta.com/login',
+          delayedFillAfterMs: 50,
+          lifecycle,
+        }),
       }),
-    }),
-    (error: unknown) =>
-      error instanceof SsoFallbackError && error.reason === 'timeout',
+    (error: unknown) => error instanceof SsoFallbackError && error.reason === 'timeout',
   );
   await new Promise((resolve) => setTimeout(resolve, 60));
 
@@ -473,15 +502,16 @@ test('capture closes a launched browser when isolated context creation fails', a
   const lifecycle = { closeCalls: 0 };
 
   await assert.rejects(
-    () => captureSsoCredentials({
-      ssoUrl: 'https://sso.example/login',
-      apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
-      timeoutMs: 50,
-      browserAdapter: createBrowserAdapter({
-        newContextError: new Error('context creation failed'),
-        lifecycle,
+    () =>
+      captureSsoCredentials({
+        ssoUrl: 'https://sso.example/login',
+        apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
+        timeoutMs: 50,
+        browserAdapter: createBrowserAdapter({
+          newContextError: new Error('context creation failed'),
+          lifecycle,
+        }),
       }),
-    }),
     /context creation failed/,
   );
 
@@ -492,21 +522,22 @@ test('credential capture fails closed before launching unauthenticated Lightpand
   let launchCalls = 0;
 
   await assert.rejects(
-    () => captureSsoCredentials({
-      ssoUrl: 'https://monashuni.okta.com/login',
-      apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
-      timeoutMs: 50,
-      browserPlan: {
-        source: 'lightpanda',
-        executablePath: '/trusted/lightpanda',
-      },
-      browserAdapter: {
-        launch: async () => {
-          launchCalls += 1;
-          throw new Error('must not launch');
+    () =>
+      captureSsoCredentials({
+        ssoUrl: 'https://monashuni.okta.com/login',
+        apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
+        timeoutMs: 50,
+        browserPlan: {
+          source: 'lightpanda',
+          executablePath: '/trusted/lightpanda',
         },
-      },
-    }),
+        browserAdapter: {
+          launch: async () => {
+            launchCalls += 1;
+            throw new Error('must not launch');
+          },
+        },
+      }),
     (error: unknown) =>
       error instanceof SsoFallbackError &&
       error.reason === 'browser_unavailable' &&
@@ -662,7 +693,11 @@ test('a profile sign-in keeps the stored refresh cookie until the CLI exchange r
   // exchange has even run: if the exchange then failed, renewal would be gone.
   await withSsoProfileDir(async () => {
     persistRefreshCookie(
-      { username: 'url-user', refreshToken: 'stored-refresh', expiresAt: '2099-01-01T00:00:00.000Z' },
+      {
+        username: 'url-user',
+        refreshToken: 'stored-refresh',
+        expiresAt: '2099-01-01T00:00:00.000Z',
+      },
       { targetOrigin: 'https://ontrack.infotech.monash.edu' },
     );
     await captureSsoCredentials({
@@ -686,7 +721,8 @@ test('a profile sign-in keeps the stored refresh cookie until the CLI exchange r
       }),
     });
     assert.equal(
-      readStoredRefreshCookie({ targetOrigin: 'https://ontrack.infotech.monash.edu' })?.refreshToken,
+      readStoredRefreshCookie({ targetOrigin: 'https://ontrack.infotech.monash.edu' })
+        ?.refreshToken,
       'stored-refresh',
     );
   });
@@ -747,17 +783,18 @@ test('a guided login left waiting on Okta Verify reports the MFA timeout', async
   // Okta can skip straight to the push prompt for a profile it remembers. An
   // unanswered push is not a missing username/password field.
   await assert.rejects(
-    () => captureSsoCredentialsWithGuidedLogin({
-      ssoUrl: 'https://monashuni.okta.com/login',
-      apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
-      username: 'student',
-      password: 'secret',
-      timeoutMs: 200,
-      browserAdapter: createBrowserAdapter({
-        urlAfterGoto: 'https://monashuni.okta.com/signin/verify',
-        oktaVerify: true,
+    () =>
+      captureSsoCredentialsWithGuidedLogin({
+        ssoUrl: 'https://monashuni.okta.com/login',
+        apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
+        username: 'student',
+        password: 'secret',
+        timeoutMs: 200,
+        browserAdapter: createBrowserAdapter({
+          urlAfterGoto: 'https://monashuni.okta.com/signin/verify',
+          oktaVerify: true,
+        }),
       }),
-    }),
     (error: unknown) =>
       error instanceof SsoFallbackError &&
       error.reason === 'timeout' &&
@@ -772,19 +809,19 @@ test('terminal sign-in retries without the profile when it holds another Okta us
     const launches: PersistentLaunch[] = [];
     const contextOptions: unknown[] = [];
     await assert.rejects(
-      () => captureSsoCredentialsWithGuidedLogin({
-        ssoUrl: 'https://sso.example/login',
-        apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
-        username: 'student2',
-        password: 'secret',
-        browserAdapter: createBrowserAdapter({
-          urlAfterGoto: LANDING_URL,
-          persistent: { launches },
-          contextOptions,
+      () =>
+        captureSsoCredentialsWithGuidedLogin({
+          ssoUrl: 'https://sso.example/login',
+          apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
+          username: 'student2',
+          password: 'secret',
+          browserAdapter: createBrowserAdapter({
+            urlAfterGoto: LANDING_URL,
+            persistent: { launches },
+            contextOptions,
+          }),
         }),
-      }),
-      (error: unknown) =>
-        error instanceof SsoFallbackError && /another user/.test(error.message),
+      (error: unknown) => error instanceof SsoFallbackError && /another user/.test(error.message),
     );
     assert.equal(launches.length, 1);
     assert.equal(contextOptions.length, 1, 'the retry runs in a throwaway browser');

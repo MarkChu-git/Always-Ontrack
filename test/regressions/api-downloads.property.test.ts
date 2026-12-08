@@ -28,13 +28,25 @@ const session: SessionData = {
 };
 const client = () => new OnTrackApiClient(session.baseUrl);
 
-type Fault = 'none' | 'wrong-start' | 'wrong-total' | 'short-body' | 'no-range' | 'http-error' | 'end-before-start';
+type Fault =
+  | 'none'
+  | 'wrong-start'
+  | 'wrong-total'
+  | 'short-body'
+  | 'no-range'
+  | 'http-error'
+  | 'end-before-start';
 
 /**
  * doubtfire-api's stream_file: at most `cap` bytes per response, 206 with a
  * Content-Range whenever the file is larger. `fault` corrupts one later chunk.
  */
-function serveRanged(content: Uint8Array, cap: number, fault: Fault, faultAt: number): { requests: number } {
+function serveRanged(
+  content: Uint8Array,
+  cap: number,
+  fault: Fault,
+  faultAt: number,
+): { requests: number } {
   const state = { requests: 0 };
   globalThis.fetch = (async (_input: URL | RequestInfo, init?: RequestInit) => {
     state.requests += 1;
@@ -74,7 +86,14 @@ test('BUG-060 a download is the whole file or an error, however the server chunk
         content: fc.uint8Array({ minLength: 0, maxLength: 600 }),
         cap: fc.integer({ min: 1, max: 700 }),
         fault: fc.constantFrom<Fault>(
-          'none', 'none', 'wrong-start', 'wrong-total', 'short-body', 'no-range', 'http-error', 'end-before-start',
+          'none',
+          'none',
+          'wrong-start',
+          'wrong-total',
+          'short-body',
+          'no-range',
+          'http-error',
+          'end-before-start',
         ),
         faultAt: fc.integer({ min: 2, max: 4 }),
       }),
@@ -100,8 +119,22 @@ test('BUG-060 a download is the whole file or an error, however the server chunk
     fcConfig({
       examples: [
         // #39: a file over stream_file's cap was saved as its first chunk only.
-        [{ content: Uint8Array.from({ length: 25 }, (_, index) => index), cap: 10, fault: 'none', faultAt: 2 }],
-        [{ content: Uint8Array.from({ length: 25 }, (_, index) => index), cap: 10, fault: 'short-body', faultAt: 3 }],
+        [
+          {
+            content: Uint8Array.from({ length: 25 }, (_, index) => index),
+            cap: 10,
+            fault: 'none',
+            faultAt: 2,
+          },
+        ],
+        [
+          {
+            content: Uint8Array.from({ length: 25 }, (_, index) => index),
+            cap: 10,
+            fault: 'short-body',
+            faultAt: 3,
+          },
+        ],
       ],
     }),
   );
@@ -120,7 +153,14 @@ const disposition = (filename: string) =>
       const quoted = `${key}${spacing}=${spacing}"${filename}"`;
       const plain = `${key}=${filename}`;
       const star = `${key}*=UTF-8''${filename}`;
-      const part = form === 'quoted' ? quoted : form === 'plain' ? plain : form === 'star' ? star : `${quoted}; ${star}`;
+      const part =
+        form === 'quoted'
+          ? quoted
+          : form === 'plain'
+            ? plain
+            : form === 'star'
+              ? star
+              : `${quoted}; ${star}`;
       return `${type}; ${part}`;
     });
 
@@ -154,14 +194,22 @@ test('BUG-061 every placeholder the server serves is unavailable, and nothing el
     fc.asyncProperty(
       fc
         .record({
-          stem: fc.constantFrom('FileNotFound', 'AwaitingProcessing', 'filenotfound', 'AWAITINGPROCESSING'),
+          stem: fc.constantFrom(
+            'FileNotFound',
+            'AwaitingProcessing',
+            'filenotfound',
+            'AWAITINGPROCESSING',
+          ),
           placeholder: fc.boolean(),
           realName: fc.stringMatching(/^[A-Za-z0-9_-]{1,12}\.pdf$/),
           endpoint: fc.constantFrom('taskPdf', 'submissionPdf', 'resources' as const),
         })
         .filter(({ realName }) => !/^(filenotfound|awaitingprocessing)\.pdf$/i.test(realName))
         .chain((input) =>
-          disposition(input.placeholder ? `${input.stem}.pdf` : input.realName).map((header) => ({ ...input, header })),
+          disposition(input.placeholder ? `${input.stem}.pdf` : input.realName).map((header) => ({
+            ...input,
+            header,
+          })),
         ),
       async ({ placeholder, endpoint, header }) => {
         // doubtfire-api never sends `filename*` on its own, and the resource
@@ -172,16 +220,33 @@ test('BUG-061 every placeholder the server serves is unavailable, and nothing el
           () => 'saved',
           (error: unknown) => error,
         );
-        if (placeholder) assert.ok(outcome instanceof UnavailableDownloadError, `${header} -> ${String(outcome)}`);
+        if (placeholder)
+          assert.ok(outcome instanceof UnavailableDownloadError, `${header} -> ${String(outcome)}`);
         else assert.equal(outcome, 'saved', header);
       },
     ),
     fcConfig({
       examples: [
         // #39: AwaitingProcessing.pdf was saved as if it were the real file.
-        [{ stem: 'AwaitingProcessing', placeholder: true, realName: 'a.pdf', endpoint: 'submissionPdf', header: 'attachment; filename="AwaitingProcessing.pdf"' }],
+        [
+          {
+            stem: 'AwaitingProcessing',
+            placeholder: true,
+            realName: 'a.pdf',
+            endpoint: 'submissionPdf',
+            header: 'attachment; filename="AwaitingProcessing.pdf"',
+          },
+        ],
         // #39: task_resources serves FileNotFound.pdf, never FileNotFound.zip.
-        [{ stem: 'FileNotFound', placeholder: true, realName: 'a.pdf', endpoint: 'resources', header: 'attachment; filename="FileNotFound.pdf"' }],
+        [
+          {
+            stem: 'FileNotFound',
+            placeholder: true,
+            realName: 'a.pdf',
+            endpoint: 'resources',
+            header: 'attachment; filename="FileNotFound.pdf"',
+          },
+        ],
       ],
     }),
   );
@@ -191,7 +256,17 @@ test('BUG-063 a task resource is validated against the type its filename declare
   await fc.assert(
     fc.asyncProperty(
       fc.record({
-        extension: fc.constantFrom(undefined, '', '.zip', '.ZIP', '.pdf', '.PDF', '.docx', '.py', '.txt'),
+        extension: fc.constantFrom(
+          undefined,
+          '',
+          '.zip',
+          '.ZIP',
+          '.pdf',
+          '.PDF',
+          '.docx',
+          '.py',
+          '.txt',
+        ),
         payload: fc.constantFrom('zip', 'pdf', 'text' as const),
         quoted: fc.boolean(),
       }),
@@ -200,14 +275,17 @@ test('BUG-063 a task resource is validated against the type its filename declare
         const name = `resource${extension ?? ''}`;
         const seen = serveFile(
           body,
-          extension === undefined ? undefined : `attachment; filename=${quoted ? `"${name}"` : name}`,
+          extension === undefined
+            ? undefined
+            : `attachment; filename=${quoted ? `"${name}"` : name}`,
         );
         const outcome = await downloads.resources().then(
           (download) => download,
           (error: unknown) => error as Error,
         );
         const declared = (extension ?? '').toLowerCase();
-        const expected = declared === '' || declared === '.zip' ? 'zip' : declared === '.pdf' ? 'pdf' : payload;
+        const expected =
+          declared === '' || declared === '.zip' ? 'zip' : declared === '.pdf' ? 'pdf' : payload;
         if (expected === payload) {
           assert.ok(!(outcome instanceof Error), `${name}/${payload}: ${String(outcome)}`);
           assert.deepEqual(outcome.buffer, body);
@@ -238,12 +316,20 @@ test('BUG-063 a resource filename keeps the served extension and never leaves it
       fc.oneof(fc.stringMatching(/^\.[A-Za-z0-9]{1,10}$/), fc.string({ maxLength: 14 })),
       (unit, abbr, extension) => {
         const name = buildTaskResourceFilename(unit, abbr, extension);
-        assert.match(name, /^[A-Za-z0-9._-]{1,80}-[A-Za-z0-9._-]{1,80}-TaskResources\.[A-Za-z0-9]{1,10}$/);
+        assert.match(
+          name,
+          /^[A-Za-z0-9._-]{1,80}-[A-Za-z0-9._-]{1,80}-TaskResources\.[A-Za-z0-9]{1,10}$/,
+        );
         const valid = /^\.[A-Za-z0-9]{1,10}$/.test(extension);
         assert.ok(name.endsWith(`-TaskResources${valid ? extension : '.zip'}`));
       },
     ),
-    fcConfig({ examples: [['FIT1045', 'P1', '.pdf'], ['../../etc', 'a/b', '/../x']] }),
+    fcConfig({
+      examples: [
+        ['FIT1045', 'P1', '.pdf'],
+        ['../../etc', 'a/b', '/../x'],
+      ],
+    }),
   );
 });
 
@@ -272,7 +358,11 @@ test('BUG-062 a plan extension is sent as the integer week count Grape coerces',
       async (weeks, projectId, taskDefId) => {
         const bodies: Array<{ url: string; method?: string; body: unknown }> = [];
         globalThis.fetch = (async (input: URL | RequestInfo, init?: RequestInit) => {
-          bodies.push({ url: String(input), method: init?.method, body: JSON.parse(String(init?.body)) });
+          bodies.push({
+            url: String(input),
+            method: init?.method,
+            body: JSON.parse(String(init?.body)),
+          });
           return Response.json({});
         }) as typeof fetch;
         await client().updateTaskPlan(session, projectId, taskDefId, weeks);

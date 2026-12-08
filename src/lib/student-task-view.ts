@@ -1,9 +1,4 @@
-import type {
-  ProjectSummary,
-  TaskDefinitionSummary,
-  TaskSummary,
-  UnitSummary,
-} from './types.js';
+import type { ProjectSummary, TaskDefinitionSummary, TaskSummary, UnitSummary } from './types.js';
 
 export type StudentTaskVisibility =
   | 'within_target'
@@ -94,10 +89,7 @@ function definitionTargetGrade(definition: TaskDefinitionSummary): number | unde
 }
 
 function definitionTutorialStream(definition: TaskDefinitionSummary): string | undefined {
-  return (
-    stringValue(definition.tutorialStreamAbbr) ??
-    stringValue(definition.tutorial_stream_abbr)
-  );
+  return stringValue(definition.tutorialStreamAbbr) ?? stringValue(definition.tutorial_stream_abbr);
 }
 
 function taskDefinitionId(task: TaskSummary): number | undefined {
@@ -132,8 +124,7 @@ function embeddedDefinition(task: TaskSummary): TaskDefinitionSummary | undefine
       stringValue(task.abbreviation) ??
       stringValue(task.abbr),
     name: stringValue(task.definition?.name) ?? stringValue(task.name),
-    targetGrade:
-      integerValue(task.definition?.targetGrade) ?? integerValue(task.target_grade),
+    targetGrade: integerValue(task.definition?.targetGrade) ?? integerValue(task.target_grade),
     uploadRequirements:
       task.definition?.uploadRequirements ??
       task.definition?.upload_requirements ??
@@ -142,7 +133,10 @@ function embeddedDefinition(task: TaskSummary): TaskDefinitionSummary | undefine
   };
 }
 
-function definitionsForProject(project: ProjectSummary, unit: UnitSummary): TaskDefinitionSummary[] {
+function definitionsForProject(
+  project: ProjectSummary,
+  unit: UnitSummary,
+): TaskDefinitionSummary[] {
   const definitions = unitTaskDefinitions(unit);
   const byId = new Map<number, TaskDefinitionSummary>(
     definitions.map((definition) => [definition.id as number, { ...definition }]),
@@ -199,8 +193,7 @@ function enrolledTutorialStreams(project: ProjectSummary, unit: UnitSummary): Tu
   for (const rawStream of streams) {
     const stream = recordValue(rawStream);
     const abbreviation =
-      stringValue(stream?.abbreviation) ??
-      stringValue(stream?.tutorial_stream_abbr);
+      stringValue(stream?.abbreviation) ?? stringValue(stream?.tutorial_stream_abbr);
     if (!stream || !abbreviation) {
       return {
         state: 'unknown',
@@ -243,8 +236,7 @@ function enrolledTutorialStreams(project: ProjectSummary, unit: UnitSummary): Tu
     }
 
     const stream =
-      stringValue(tutorial.tutorial_stream_abbr) ??
-      stringValue(tutorial.tutorialStreamAbbr);
+      stringValue(tutorial.tutorial_stream_abbr) ?? stringValue(tutorial.tutorialStreamAbbr);
     if (!stream) {
       // The upstream contract omits tutorial_stream_abbr for a generic tutorial.
       appliesToAllStreams = true;
@@ -297,11 +289,7 @@ function visibilityFor(
   tutorialContext: TutorialContext,
 ): StudentTaskVisibility {
   const requiredGrade = definitionTargetGrade(definition);
-  if (
-    targetGrade !== undefined &&
-    requiredGrade !== undefined &&
-    requiredGrade > targetGrade
-  ) {
+  if (targetGrade !== undefined && requiredGrade !== undefined && requiredGrade > targetGrade) {
     return 'beyond_target';
   }
 
@@ -334,29 +322,17 @@ function taskDates(
 ): StudentTaskDates {
   const definitionRecord = definition as Record<string, unknown>;
   return {
-    start:
-      stringValue(definitionRecord.startDate) ??
-      stringValue(definitionRecord.start_date),
-    target:
-      stringValue(definitionRecord.targetDate) ??
-      stringValue(definitionRecord.target_date),
-    unitDue:
-      stringValue(definitionRecord.dueDate) ??
-      stringValue(definitionRecord.due_date),
-    instanceDue:
-      stringValue(instance?.dueDate) ??
-      stringValue(instance?.due_date),
+    start: stringValue(definitionRecord.startDate) ?? stringValue(definitionRecord.start_date),
+    target: stringValue(definitionRecord.targetDate) ?? stringValue(definitionRecord.target_date),
+    unitDue: stringValue(definitionRecord.dueDate) ?? stringValue(definitionRecord.due_date),
+    instanceDue: stringValue(instance?.dueDate) ?? stringValue(instance?.due_date),
     effectiveDue:
       stringValue(instance?.dueDate) ??
       stringValue(instance?.due_date) ??
       stringValue(definitionRecord.dueDate) ??
       stringValue(definitionRecord.due_date),
-    completion:
-      stringValue(instance?.completionDate) ??
-      stringValue(instance?.completion_date),
-    submission:
-      stringValue(instance?.submissionDate) ??
-      stringValue(instance?.submission_date),
+    completion: stringValue(instance?.completionDate) ?? stringValue(instance?.completion_date),
+    submission: stringValue(instance?.submissionDate) ?? stringValue(instance?.submission_date),
   };
 }
 
@@ -428,12 +404,9 @@ export function buildStudentTaskViews(
         projectTargetGrade: targetGrade,
         taskTargetGrade: definitionTargetGrade(definition),
         tutorialStream: definitionTutorialStream(definition),
-        flexibleDates:
-          unit.allowFlexibleDates === true || unit.allow_flexible_dates === true,
+        flexibleDates: unit.allowFlexibleDates === true || unit.allow_flexible_dates === true,
         specialConsiderationDays:
-          integerValue(project.specConDays) ??
-          integerValue(project.spec_con_days) ??
-          0,
+          integerValue(project.specConDays) ?? integerValue(project.spec_con_days) ?? 0,
         visibility,
         status: stringValue(instance?.status) ?? 'not_instantiated',
         taskInstanceId: integerValue(instance?.id),
@@ -452,7 +425,7 @@ export function buildStudentTaskRows(
   options: BuildStudentTaskViewOptions = {},
 ): StudentTaskRow[] {
   return buildStudentTaskViews(projects, options).map((view) => ({
-    ...(view.instance ?? {}),
+    ...view.instance,
     taskDefinitionId: view.reference.taskDefinitionId,
     task_definition_id: view.reference.taskDefinitionId,
     taskInstanceId: view.taskInstanceId,
@@ -485,9 +458,7 @@ export function resolveStudentTaskViews(
   views: StudentTaskView[],
   selector: StudentTaskViewSelector,
 ): StudentTaskView[] {
-  const scoped = views.filter(
-    (view) => view.reference.projectId === selector.projectId,
-  );
+  const scoped = views.filter((view) => view.reference.projectId === selector.projectId);
   if (scoped.length === 0) {
     throw new Error(`Project ${selector.projectId} has no student task views.`);
   }
@@ -508,22 +479,16 @@ export function resolveStudentTaskViews(
   };
 
   for (const id of selector.taskDefinitionIds) {
-    const view = scoped.find(
-      (candidate) => candidate.reference.taskDefinitionId === id,
-    );
+    const view = scoped.find((candidate) => candidate.reference.taskDefinitionId === id);
     if (!view) {
-      throw new Error(
-        `Task definition id ${id} was not found in project ${selector.projectId}.`,
-      );
+      throw new Error(`Task definition id ${id} was not found in project ${selector.projectId}.`);
     }
     add(view);
   }
 
   for (const abbreviation of selector.abbreviations) {
     const normalized = abbreviation.trim().toLowerCase();
-    const matches = scoped.filter(
-      (view) => normalizedAbbreviation(view) === normalized,
-    );
+    const matches = scoped.filter((view) => normalizedAbbreviation(view) === normalized);
     if (matches.length > 1) {
       throw new Error(
         `Task abbreviation "${abbreviation}" is ambiguous in project ${selector.projectId}.`,

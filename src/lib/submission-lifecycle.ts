@@ -86,7 +86,7 @@ function booleanValue(value: unknown): boolean {
 }
 
 function hasOwnField(record: Record<string, unknown>, field: string): boolean {
-  return Object.prototype.hasOwnProperty.call(record, field);
+  return  Object.hasOwn(record, field);
 }
 
 function strictRecordValue(value: unknown): Record<string, unknown> {

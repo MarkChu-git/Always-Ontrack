@@ -362,7 +362,10 @@ export function SubmitWizard({
     >
       <text>
         <strong fg={theme.fg}>Submit: {task.title}</strong>
-        <span fg={theme.muted}>  {mode === 'upload-new-files' ? 'replace files' : 'first upload'}</span>
+        <span fg={theme.muted}>
+          {' '}
+          {mode === 'upload-new-files' ? 'replace files' : 'first upload'}
+        </span>
       </text>
 
       {stage.kind === 'loading' ? (
@@ -389,18 +392,20 @@ export function SubmitWizard({
                 <text>
                   <span fg={focused ? theme.accent : theme.muted}>{focused ? '▸ ' : '  '}</span>
                   <span fg={theme.accent}>{slot.key}</span>
-                  <span fg={theme.muted}>  {slot.name}</span>
-                  {size !== null ? <span fg={theme.status.complete}>  ✓ {humanizeBytes(size)}</span> : null}
+                  <span fg={theme.muted}> {slot.name}</span>
+                  {size !== null ? (
+                    <span fg={theme.status.complete}> ✓ {humanizeBytes(size)}</span>
+                  ) : null}
                 </text>
                 <text>
-                  <span fg={theme.muted}>    </span>
+                  <span fg={theme.muted}> </span>
                   <span fg={focused ? theme.fg : theme.muted}>
                     {paths[i] || (focused ? 'type or paste the file path…' : '—')}
                   </span>
                 </text>
                 {error ? (
                   <text>
-                    <span fg={theme.muted}>    </span>
+                    <span fg={theme.muted}> </span>
                     <span fg={theme.urgent}>{error}</span>
                   </text>
                 ) : null}
@@ -416,7 +421,7 @@ export function SubmitWizard({
             <text>
               <span fg={theme.accent}>{allowExternal ? '[x]' : '[ ]'} </span>
               <span fg={theme.fg}>allow files outside the project directory</span>
-              <span fg={theme.muted}>  (ctrl+x)</span>
+              <span fg={theme.muted}> (ctrl+x)</span>
             </text>
           </box>
           <box
@@ -443,22 +448,24 @@ export function SubmitWizard({
           <text fg={theme.muted}>Preflight — dispatched exactly once on confirm:</text>
           {slots.map((slot, i) => (
             <text key={slot.key}>
-              <span fg={theme.accent}>  {slot.key}</span>
-              <span fg={theme.fg}>  {paths[i]}</span>
-              {sizes[i] !== null ? <span fg={theme.muted}>  ({humanizeBytes(sizes[i]!)})</span> : null}
+              <span fg={theme.accent}> {slot.key}</span>
+              <span fg={theme.fg}> {paths[i]}</span>
+              {sizes[i] !== null ? (
+                <span fg={theme.muted}> ({humanizeBytes(sizes[i]!)})</span>
+              ) : null}
             </text>
           ))}
           <text>
-            <span fg={theme.muted}>  trigger  </span>
+            <span fg={theme.muted}> trigger </span>
             <span fg={theme.fg}>{TRIGGER_CHOICES[triggerIdx].label}</span>
-            <span fg={theme.muted}>  (t to change)</span>
+            <span fg={theme.muted}> (t to change)</span>
           </text>
           <text>
-            <span fg={theme.muted}>  comment  </span>
+            <span fg={theme.muted}> comment </span>
             <span fg={theme.fg}>{comment.trim() || '—'}</span>
           </text>
           <text>
-            <span fg={theme.muted}>  key      </span>
+            <span fg={theme.muted}> key </span>
             <span fg={theme.muted}>{operationIdRef.current}</span>
           </text>
           <text fg={theme.soon}>enter dispatch · esc back</text>
@@ -522,7 +529,7 @@ export function SubmitWizard({
           <text fg={theme.soon}>Outcome unknown — not retried automatically.</text>
           <text fg={theme.muted}>{stage.summary}</text>
           <text>
-            <span fg={theme.muted}>journal key  </span>
+            <span fg={theme.muted}>journal key </span>
             <span fg={theme.fg}>{stage.operationId}</span>
           </text>
           <text fg={theme.muted}>

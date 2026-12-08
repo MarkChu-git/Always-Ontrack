@@ -57,14 +57,19 @@ const MUTANTS: { name: string; file: string; find: string; replace: string }[] =
   },
 ];
 
-function check(file: string, command: 'check' | 'regen' = 'check'): { ok: boolean; summary: string } {
+function check(
+  file: string,
+  command: 'check' | 'regen' = 'check',
+): { ok: boolean; summary: string } {
   const run = spawnSync(lsc[0]!, [...lsc.slice(1), command, '--backend=dafny', file], {
     cwd: root,
     encoding: 'utf8',
     timeout: 600_000,
   });
   const output = `${run.stdout}${run.stderr}`;
-  const summary = /Dafny program verifier finished with .*/.exec(output)?.[0] ?? `no verdict: ${output.trim().split('\n').at(-1) ?? ''}`;
+  const summary =
+    /Dafny program verifier finished with .*/.exec(output)?.[0] ??
+    `no verdict: ${output.trim().split('\n').at(-1) ?? ''}`;
   return { ok: run.status === 0 && /, 0 errors/.test(summary), summary };
 }
 
@@ -81,7 +86,9 @@ console.log(`lemmascript: ${verified} verification conditions across ${FILES.len
 if (!process.argv.includes('--no-mutants')) {
   for (const mutant of MUTANTS) {
     const proof = join(root, 'formal/lemmascript/proofs', mutant.file.replace(/\.ts$/, '.dfy'));
-    const touched = [join(root, mutant.file), proof, `${proof}.gen`].filter((path) => existsSync(path));
+    const touched = [join(root, mutant.file), proof, `${proof}.gen`].filter((path) =>
+      existsSync(path),
+    );
     const saved = touched.map((path) => [path, readFileSync(path, 'utf8')] as const);
     const source = saved[0]![1];
     if (source.split(mutant.find).length !== 2) {
@@ -90,7 +97,10 @@ if (!process.argv.includes('--no-mutants')) {
       continue;
     }
     try {
-      writeFileSync(touched[0]!, source.replace(mutant.find, () => mutant.replace));
+      writeFileSync(
+        touched[0]!,
+        source.replace(mutant.find, () => mutant.replace),
+      );
       // Regenerate the Dafny from the mutated source first, so the verdict is
       // the prover's and not the "proof file is out of date" check.
       check(mutant.file, 'regen');

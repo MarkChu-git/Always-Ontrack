@@ -66,9 +66,7 @@ test('listTaskComments calls comments endpoint and includes auth headers', async
     assert.equal(headers.get('Auth-Token'), 'token-123');
     assert.equal(headers.get('Username'), 'student1');
     return new Response(
-      JSON.stringify([
-        { id: 1, comment: 'Looks good', createdAt: '2026-03-11T10:00:00.000Z' },
-      ]),
+      JSON.stringify([{ id: 1, comment: 'Looks good', createdAt: '2026-03-11T10:00:00.000Z' }]),
       {
         status: 200,
         headers: { 'content-type': 'application/json' },
@@ -99,22 +97,24 @@ test('Agent feedback reads bound comment response bytes while legacy feedback re
   const client = new OnTrackApiClient(session.baseUrl);
   const oversized = JSON.stringify([{ id: 1, comment: 'x'.repeat(512 * 1024) }]);
 
-  mockFetch(async () =>
-    new Response(oversized, {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-    }),
+  mockFetch(
+    async () =>
+      new Response(oversized, {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
   );
   await assert.rejects(
     () => client.listTaskCommentsForAgent(session, 101, 501),
     (error: unknown) => error instanceof OversizedJsonResponseError,
   );
 
-  mockFetch(async () =>
-    new Response(oversized, {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-    }),
+  mockFetch(
+    async () =>
+      new Response(oversized, {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
   );
   assert.deepEqual(await client.listTaskComments(session, 101, 501), JSON.parse(oversized));
 });
@@ -153,54 +153,49 @@ test('Agent feedback reads abort a stalled transport through the caller signal',
     });
   });
 
-  const pending = client.listTaskCommentsForAgent(
-    session,
-    101,
-    501,
-    controller.signal,
-  );
+  const pending = client.listTaskCommentsForAgent(session, 101, 501, controller.signal);
   controller.abort();
 
-  await assert.rejects(
-    pending,
-    (error: unknown) => error instanceof OnTrackTransportError,
-  );
+  await assert.rejects(pending, (error: unknown) => error instanceof OnTrackTransportError);
   assert.equal(observedSignal, controller.signal);
 });
 
 test('Agent project listing bounds declared and streamed JSON responses', async () => {
   const client = new OnTrackApiClient(session.baseUrl);
   const oversized = JSON.stringify([{ id: 1, value: 'x'.repeat(512 * 1024) }]);
-  mockFetch(async () =>
-    new Response(oversized, {
-      status: 200,
-      headers: {
-        'content-type': 'application/json',
-        'content-length': String(Buffer.byteLength(oversized)),
-      },
-    }),
+  mockFetch(
+    async () =>
+      new Response(oversized, {
+        status: 200,
+        headers: {
+          'content-type': 'application/json',
+          'content-length': String(Buffer.byteLength(oversized)),
+        },
+      }),
   );
   await assert.rejects(
     () => client.listProjectsForAgent(session),
     (error: unknown) => error instanceof OversizedJsonResponseError,
   );
 
-  mockFetch(async () =>
-    new Response(oversized, {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-    }),
+  mockFetch(
+    async () =>
+      new Response(oversized, {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
   );
   await assert.rejects(
     () => client.listProjectsForAgent(session),
     (error: unknown) => error instanceof OversizedJsonResponseError,
   );
 
-  mockFetch(async () =>
-    new Response(oversized, {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-    }),
+  mockFetch(
+    async () =>
+      new Response(oversized, {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
   );
   assert.deepEqual(await client.listProjects(session), JSON.parse(oversized));
 });
@@ -213,31 +208,31 @@ test('Agent Student Task View detail reads are bounded while legacy detail reads
     () => client.getProjectForAgent(session, 101),
     () => client.getUnitForAgent(session, 55),
   ]) {
-    mockFetch(async () =>
+    mockFetch(
+      async () =>
+        new Response(oversized, {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+    );
+    await assert.rejects(read, (error: unknown) => error instanceof OversizedJsonResponseError);
+  }
+
+  mockFetch(
+    async () =>
       new Response(oversized, {
         status: 200,
         headers: { 'content-type': 'application/json' },
       }),
-    );
-    await assert.rejects(
-      read,
-      (error: unknown) => error instanceof OversizedJsonResponseError,
-    );
-  }
-
-  mockFetch(async () =>
-    new Response(oversized, {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-    }),
   );
   assert.deepEqual(await client.getProject(session, 101), JSON.parse(oversized));
 
-  mockFetch(async () =>
-    new Response(oversized, {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-    }),
+  mockFetch(
+    async () =>
+      new Response(oversized, {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
   );
   assert.deepEqual(await client.getUnit(session, 55), JSON.parse(oversized));
 });
@@ -268,10 +263,7 @@ test('listInboxTasks surfaces 419 errors', async () => {
     });
   });
 
-  await assert.rejects(
-    () => client.listInboxTasks(session, 55),
-    /419 Authentication Timeout/,
-  );
+  await assert.rejects(() => client.listInboxTasks(session, 55), /419 Authentication Timeout/);
 });
 
 test('a rejected read refreshes once and the client reuses the replacement token', async () => {
@@ -323,14 +315,7 @@ test('a rejected mutation is never refreshed or replayed', async () => {
   });
 
   await assert.rejects(
-    () =>
-      client.updateTaskTargetDates(
-        session,
-        101,
-        501,
-        '2026-08-01',
-        '2026-08-10',
-      ),
+    () => client.updateTaskTargetDates(session, 101, 501, '2026-08-01', '2026-08-10'),
     /419 Authentication Timeout/,
   );
   assert.equal(requests, 1);
@@ -339,11 +324,14 @@ test('a rejected mutation is never refreshed or replayed', async () => {
 
 test('typed auth errors classify 401/419 and redact credential-like response details', async () => {
   const client = new OnTrackApiClient(session.baseUrl);
-  mockFetch(async () => new Response(JSON.stringify({ error: 'auth_token=do-not-expose' }), {
-    status: 419,
-    statusText: 'Authentication Timeout',
-    headers: { 'content-type': 'application/json' },
-  }));
+  mockFetch(
+    async () =>
+      new Response(JSON.stringify({ error: 'auth_token=do-not-expose' }), {
+        status: 419,
+        statusText: 'Authentication Timeout',
+        headers: { 'content-type': 'application/json' },
+      }),
+  );
 
   await assert.rejects(
     () => client.listInboxTasks(session, 55),
@@ -364,11 +352,14 @@ test('remote errors never expose raw server response bodies', async () => {
     'Basic dXNlcjpwYXNz',
     'api_key=production-api-key',
   ];
-  mockFetch(async () => new Response(canaries.join(' '), {
-    status: 500,
-    statusText: 'Internal Server Error',
-    headers: { 'content-type': 'text/plain' },
-  }));
+  mockFetch(
+    async () =>
+      new Response(canaries.join(' '), {
+        status: 500,
+        statusText: 'Internal Server Error',
+        headers: { 'content-type': 'text/plain' },
+      }),
+  );
 
   await assert.rejects(
     () => client.listProjects(session),
@@ -397,21 +388,24 @@ test('downloadTaskPdf returns binary payload', async () => {
   });
 
   const result = await client.downloadTaskPdf(session, 55, 501);
-  assert.ok(requestedUrl.endsWith('/units/55/task_definitions/501/task_pdf.json?as_attachment=true'));
+  assert.ok(
+    requestedUrl.endsWith('/units/55/task_definitions/501/task_pdf.json?as_attachment=true'),
+  );
   assert.equal(result.contentType, 'application/pdf');
   assert.deepEqual([...result.buffer], [0x25, 0x50, 0x44, 0x46, 0x2d]);
 });
 
 test('downloadTaskPdf rejects OnTrack FileNotFound.pdf placeholders', async () => {
   const client = new OnTrackApiClient(session.baseUrl);
-  mockFetch(async () =>
-    new Response(Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d]), {
-      status: 200,
-      headers: {
-        'content-type': 'application/pdf',
-        'content-disposition': "attachment; filename*=UTF-8''FileNotFound.pdf",
-      },
-    }),
+  mockFetch(
+    async () =>
+      new Response(Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d]), {
+        status: 200,
+        headers: {
+          'content-type': 'application/pdf',
+          'content-disposition': "attachment; filename*=UTF-8''FileNotFound.pdf",
+        },
+      }),
   );
 
   await assert.rejects(
@@ -422,11 +416,12 @@ test('downloadTaskPdf rejects OnTrack FileNotFound.pdf placeholders', async () =
 
 test('downloadTaskPdf rejects successful non-PDF payloads', async () => {
   const client = new OnTrackApiClient(session.baseUrl);
-  mockFetch(async () =>
-    new Response('<html>not a PDF</html>', {
-      status: 200,
-      headers: { 'content-type': 'text/html' },
-    }),
+  mockFetch(
+    async () =>
+      new Response('<html>not a PDF</html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      }),
   );
 
   await assert.rejects(
@@ -438,42 +433,41 @@ test('downloadTaskPdf rejects successful non-PDF payloads', async () => {
 test('downloadSubmissionPdf validates PDF responses while the compatibility adapter remains pass-through', async () => {
   const client = new OnTrackApiClient(session.baseUrl);
   const placeholder = Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d]);
-  mockFetch(async () =>
-    new Response(placeholder, {
-      status: 200,
-      headers: {
-        'content-type': 'application/pdf',
-        'content-disposition': 'attachment; filename=FileNotFound.pdf',
-      },
-    }),
+  mockFetch(
+    async () =>
+      new Response(placeholder, {
+        status: 200,
+        headers: {
+          'content-type': 'application/pdf',
+          'content-disposition': 'attachment; filename=FileNotFound.pdf',
+        },
+      }),
   );
   await assert.rejects(
     () => client.downloadSubmissionPdf(session, 101, 501),
     (error: unknown) => error instanceof UnavailableDownloadError,
   );
 
-  mockFetch(async () =>
-    new Response('<html>not a PDF</html>', {
-      status: 200,
-      headers: { 'content-type': 'text/html' },
-    }),
+  mockFetch(
+    async () =>
+      new Response('<html>not a PDF</html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      }),
   );
   await assert.rejects(
     () => client.downloadSubmissionPdf(session, 101, 501),
     (error: unknown) => error instanceof InvalidPdfDownloadError,
   );
 
-  mockFetch(async () =>
-    new Response('<html>legacy payload</html>', {
-      status: 200,
-      headers: { 'content-type': 'text/html' },
-    }),
+  mockFetch(
+    async () =>
+      new Response('<html>legacy payload</html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      }),
   );
-  const compatibility = await client.downloadSubmissionPdfForCompatibility(
-    session,
-    101,
-    501,
-  );
+  const compatibility = await client.downloadSubmissionPdfForCompatibility(session, 101, 501);
   assert.equal(compatibility.buffer.toString('utf8'), '<html>legacy payload</html>');
 });
 
@@ -492,22 +486,19 @@ test('downloadTaskResources uses the production task-resource endpoint and retur
   });
 
   const result = await client.downloadTaskResources(session, 55, 501);
-  assert.ok(
-    requestedUrl.endsWith(
-      '/units/55/task_definitions/501/task_resources.json',
-    ),
-  );
+  assert.ok(requestedUrl.endsWith('/units/55/task_definitions/501/task_resources.json'));
   assert.equal(result.contentType, 'application/zip');
   assert.deepEqual([...result.buffer], [0x50, 0x4b, 0x03, 0x04]);
 });
 
 test('downloadTaskResources rejects a successful non-ZIP response', async () => {
   const client = new OnTrackApiClient(session.baseUrl);
-  mockFetch(async () =>
-    new Response('<html>not a ZIP</html>', {
-      status: 200,
-      headers: { 'content-type': 'text/html' },
-    }),
+  mockFetch(
+    async () =>
+      new Response('<html>not a ZIP</html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      }),
   );
 
   await assert.rejects(
@@ -519,14 +510,15 @@ test('downloadTaskResources rejects a successful non-ZIP response', async () => 
 test('downloadTaskResources classifies OnTrack FileNotFound.pdf placeholders as unavailable', async () => {
   const client = new OnTrackApiClient(session.baseUrl);
   // The server serves the FileNotFound.pdf placeholder even from this endpoint.
-  mockFetch(async () =>
-    new Response(Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d]), {
-      status: 200,
-      headers: {
-        'content-type': 'application/pdf',
-        'content-disposition': "attachment; filename*=UTF-8''FileNotFound.pdf",
-      },
-    }),
+  mockFetch(
+    async () =>
+      new Response(Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d]), {
+        status: 200,
+        headers: {
+          'content-type': 'application/pdf',
+          'content-disposition': "attachment; filename*=UTF-8''FileNotFound.pdf",
+        },
+      }),
   );
 
   await assert.rejects(
@@ -540,27 +532,29 @@ test('downloadTaskResources classifies OnTrack FileNotFound.pdf placeholders as 
 
 test('downloadTaskResources validates declared PDFs and passes other declared types through', async () => {
   const client = new OnTrackApiClient(session.baseUrl);
-  mockFetch(async () =>
-    new Response(Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d]), {
-      status: 200,
-      headers: {
-        'content-type': 'application/pdf',
-        'content-disposition': 'attachment; filename="week1-notes.pdf"',
-      },
-    }),
+  mockFetch(
+    async () =>
+      new Response(Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d]), {
+        status: 200,
+        headers: {
+          'content-type': 'application/pdf',
+          'content-disposition': 'attachment; filename="week1-notes.pdf"',
+        },
+      }),
   );
   const pdf = await client.downloadTaskResources(session, 55, 501);
   assert.deepEqual([...pdf.buffer], [0x25, 0x50, 0x44, 0x46, 0x2d]);
 
   // A declared PDF whose bytes are not a PDF is still rejected.
-  mockFetch(async () =>
-    new Response('<html>not a PDF</html>', {
-      status: 200,
-      headers: {
-        'content-type': 'application/pdf',
-        'content-disposition': 'attachment; filename="week1-notes.pdf"',
-      },
-    }),
+  mockFetch(
+    async () =>
+      new Response('<html>not a PDF</html>', {
+        status: 200,
+        headers: {
+          'content-type': 'application/pdf',
+          'content-disposition': 'attachment; filename="week1-notes.pdf"',
+        },
+      }),
   );
   await assert.rejects(
     () => client.downloadTaskResources(session, 55, 501),
@@ -568,14 +562,15 @@ test('downloadTaskResources validates declared PDFs and passes other declared ty
   );
 
   // Linked content resources keep their original type and pass through.
-  mockFetch(async () =>
-    new Response('{"cells": []}', {
-      status: 200,
-      headers: {
-        'content-type': 'application/x-ipynb+json',
-        'content-disposition': 'attachment; filename="lab 01.ipynb"',
-      },
-    }),
+  mockFetch(
+    async () =>
+      new Response('{"cells": []}', {
+        status: 200,
+        headers: {
+          'content-type': 'application/x-ipynb+json',
+          'content-disposition': 'attachment; filename="lab 01.ipynb"',
+        },
+      }),
   );
   const notebook = await client.downloadTaskResources(session, 55, 501);
   assert.equal(notebook.buffer.toString('utf8'), '{"cells": []}');
@@ -583,14 +578,15 @@ test('downloadTaskResources validates declared PDFs and passes other declared ty
 
 test('downloadSubmissionPdf rejects the awaiting-processing placeholder', async () => {
   const client = new OnTrackApiClient(session.baseUrl);
-  mockFetch(async () =>
-    new Response(Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d]), {
-      status: 200,
-      headers: {
-        'content-type': 'application/pdf',
-        'content-disposition': 'attachment; filename=AwaitingProcessing.pdf',
-      },
-    }),
+  mockFetch(
+    async () =>
+      new Response(Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d]), {
+        status: 200,
+        headers: {
+          'content-type': 'application/pdf',
+          'content-disposition': 'attachment; filename=AwaitingProcessing.pdf',
+        },
+      }),
   );
 
   await assert.rejects(
@@ -601,7 +597,14 @@ test('downloadSubmissionPdf rejects the awaiting-processing placeholder', async 
 
 test('binary downloads reassemble large files from 206 range chunks', async () => {
   const client = new OnTrackApiClient(session.baseUrl);
-  const total = Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d, ...Array.from({ length: 25 }, (_, index) => index)]);
+  const total = Uint8Array.from([
+    0x25,
+    0x50,
+    0x44,
+    0x46,
+    0x2d,
+    ...Array.from({ length: 25 }, (_, index) => index),
+  ]);
   const rangeRequests: string[] = [];
   mockFetch(async (input, init) => {
     void input;
@@ -645,10 +648,7 @@ test('binary downloads reject inconsistent range continuations', async () => {
     });
   });
 
-  await assert.rejects(
-    () => client.downloadTaskPdf(session, 55, 501),
-    /inconsistent range/,
-  );
+  await assert.rejects(() => client.downloadTaskPdf(session, 55, 501), /inconsistent range/);
   assert.ok(call > 1);
 });
 
@@ -656,17 +656,11 @@ test('binary downloads reject partial responses without a content range', async 
   const client = new OnTrackApiClient(session.baseUrl);
   mockFetch(async () => new Response(Uint8Array.from([1, 2, 3]), { status: 206 }));
 
-  await assert.rejects(
-    () => client.downloadTaskPdf(session, 55, 501),
-    /Content-Range/,
-  );
+  await assert.rejects(() => client.downloadTaskPdf(session, 55, 501), /Content-Range/);
 });
 
 test('contentDispositionFilename parses quoted and plain filename tokens', () => {
-  assert.equal(
-    contentDispositionFilename('attachment; filename="chapter 1.pdf"'),
-    'chapter 1.pdf',
-  );
+  assert.equal(contentDispositionFilename('attachment; filename="chapter 1.pdf"'), 'chapter 1.pdf');
   assert.equal(
     contentDispositionFilename('attachment; filename=P1-resources.zip'),
     'P1-resources.zip',
@@ -685,27 +679,28 @@ test('downloadSubmissionPdf surfaces non-200 responses', async () => {
     });
   });
 
-  await assert.rejects(
-    () => client.downloadSubmissionPdf(session, 101, 501),
-    /404 Not Found/,
-  );
+  await assert.rejects(() => client.downloadSubmissionPdf(session, 101, 501), /404 Not Found/);
 });
 
 test('binary downloads reject an oversized declared response before buffering it', async () => {
   const client = new OnTrackApiClient(session.baseUrl);
   let cancelled = false;
-  mockFetch(async () =>
-    new Response(new ReadableStream<Uint8Array>({
-      cancel() {
-        cancelled = true;
-      },
-    }), {
-      status: 200,
-      headers: {
-        'content-length': String(MAX_DOWNLOAD_BYTES + 1),
-        'content-type': 'application/pdf',
-      },
-    }),
+  mockFetch(
+    async () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          cancel() {
+            cancelled = true;
+          },
+        }),
+        {
+          status: 200,
+          headers: {
+            'content-length': String(MAX_DOWNLOAD_BYTES + 1),
+            'content-type': 'application/pdf',
+          },
+        },
+      ),
   );
 
   await assert.rejects(
@@ -724,10 +719,7 @@ test('binary response streams stop at the byte cap without buffering the full bo
     },
   });
 
-  await assert.rejects(
-    () => readBoundedResponseBody(body, 3),
-    /maximum allowed size/,
-  );
+  await assert.rejects(() => readBoundedResponseBody(body, 3), /maximum allowed size/);
 });
 
 test('uploadTaskSubmission sends multipart form with file keys and trigger', async () => {
@@ -781,13 +773,10 @@ test('addTaskComment posts json payload', async () => {
     const body = JSON.parse(String(init?.body));
     assert.equal(body.comment, 'Please review this update.');
 
-    return new Response(
-      JSON.stringify({ id: 44, comment: 'Please review this update.' }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      },
-    );
+    return new Response(JSON.stringify({ id: 44, comment: 'Please review this update.' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
   });
 
   const comment = await client.addTaskComment(session, 101, 501, 'Please review this update.');
@@ -802,10 +791,13 @@ test('getSubmissionDetails reads the production submission details endpoint', as
     assert.equal(init?.method, 'GET');
     const headers = new Headers(init?.headers);
     assert.equal(headers.get('Auth-Token'), 'token-123');
-    return new Response(JSON.stringify({ has_pdf: true, processing_pdf: false, task_status: 'submitted' }), {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-    });
+    return new Response(
+      JSON.stringify({ has_pdf: true, processing_pdf: false, task_status: 'submitted' }),
+      {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      },
+    );
   });
 
   const details = await client.getSubmissionDetails(session, 101, 501);
@@ -816,14 +808,15 @@ test('getSubmissionDetails reads the production submission details endpoint', as
 test('getSubmissionDetails rejects an oversized remote JSON response', async () => {
   const client = new OnTrackApiClient(session.baseUrl);
   const oversized = JSON.stringify({ value: 'x'.repeat(64 * 1024) });
-  mockFetch(async () =>
-    new Response(oversized, {
-      status: 200,
-      headers: {
-        'content-type': 'application/json',
-        'content-length': String(Buffer.byteLength(oversized)),
-      },
-    }),
+  mockFetch(
+    async () =>
+      new Response(oversized, {
+        status: 200,
+        headers: {
+          'content-type': 'application/json',
+          'content-length': String(Buffer.byteLength(oversized)),
+        },
+      }),
   );
 
   await assert.rejects(
@@ -853,25 +846,27 @@ test('list prerequisite Interfaces use their distinct production paths', async (
 test('listUnitTaskPrerequisites bounds declared and streamed JSON responses', async () => {
   const client = new OnTrackApiClient(session.baseUrl);
   const oversized = JSON.stringify({ value: 'x'.repeat(512 * 1024) });
-  mockFetch(async () =>
-    new Response(oversized, {
-      status: 200,
-      headers: {
-        'content-type': 'application/json',
-        'content-length': String(Buffer.byteLength(oversized)),
-      },
-    }),
+  mockFetch(
+    async () =>
+      new Response(oversized, {
+        status: 200,
+        headers: {
+          'content-type': 'application/json',
+          'content-length': String(Buffer.byteLength(oversized)),
+        },
+      }),
   );
   await assert.rejects(
     () => client.listUnitTaskPrerequisites(session, 55),
     (error: unknown) => error instanceof OversizedJsonResponseError,
   );
 
-  mockFetch(async () =>
-    new Response(oversized, {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-    }),
+  mockFetch(
+    async () =>
+      new Response(oversized, {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
   );
   await assert.rejects(
     () => client.listUnitTaskPrerequisites(session, 55),
@@ -882,25 +877,27 @@ test('listUnitTaskPrerequisites bounds declared and streamed JSON responses', as
 test('listTaskPrerequisites bounds declared and streamed JSON responses', async () => {
   const client = new OnTrackApiClient(session.baseUrl);
   const oversized = JSON.stringify({ value: 'x'.repeat(512 * 1024) });
-  mockFetch(async () =>
-    new Response(oversized, {
-      status: 200,
-      headers: {
-        'content-type': 'application/json',
-        'content-length': String(Buffer.byteLength(oversized)),
-      },
-    }),
+  mockFetch(
+    async () =>
+      new Response(oversized, {
+        status: 200,
+        headers: {
+          'content-type': 'application/json',
+          'content-length': String(Buffer.byteLength(oversized)),
+        },
+      }),
   );
   await assert.rejects(
     () => client.listTaskPrerequisites(session, 55, 501),
     (error: unknown) => error instanceof OversizedJsonResponseError,
   );
 
-  mockFetch(async () =>
-    new Response(oversized, {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-    }),
+  mockFetch(
+    async () =>
+      new Response(oversized, {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
   );
   await assert.rejects(
     () => client.listTaskPrerequisites(session, 55, 501),
@@ -910,11 +907,12 @@ test('listTaskPrerequisites bounds declared and streamed JSON responses', async 
 
 test('successful invalid JSON is classified as a typed remote response failure', async () => {
   const client = new OnTrackApiClient(session.baseUrl);
-  mockFetch(async () =>
-    new Response('{"broken":', {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-    }),
+  mockFetch(
+    async () =>
+      new Response('{"broken":', {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
   );
   await assert.rejects(
     () => client.listTaskPrerequisites(session, 55, 501),
@@ -926,7 +924,11 @@ test('planner mutations use verified PUT paths and exact JSON bodies without ret
   const client = new OnTrackApiClient(session.baseUrl);
   const calls: Array<{ url: string; method?: string; body?: string }> = [];
   mockFetch(async (input, init) => {
-    calls.push({ url: String(input), method: init?.method, body: init?.body ? String(init.body) : undefined });
+    calls.push({
+      url: String(input),
+      method: init?.method,
+      body: init?.body ? String(init.body) : undefined,
+    });
     return new Response(JSON.stringify({ error: 'temporarily unavailable' }), {
       status: 503,
       statusText: 'Service Unavailable',
@@ -941,14 +943,21 @@ test('planner mutations use verified PUT paths and exact JSON bodies without ret
   assert.equal(calls.length, 1);
   assert.ok(calls[0].url.endsWith('/projects/101/task_def_id/501/target_dates'));
   assert.equal(calls[0].method, 'PUT');
-  assert.equal(calls[0].body, JSON.stringify({ target_start_date: '2026-08-01', target_due_date: '2026-08-10' }));
+  assert.equal(
+    calls[0].body,
+    JSON.stringify({ target_start_date: '2026-08-01', target_due_date: '2026-08-10' }),
+  );
 });
 
 test('reset and plan mutation Interfaces preserve exact bodies', async () => {
   const client = new OnTrackApiClient(session.baseUrl);
   const calls: Array<{ url: string; method?: string; body?: string }> = [];
   mockFetch(async (input, init) => {
-    calls.push({ url: String(input), method: init?.method, body: init?.body ? String(init.body) : undefined });
+    calls.push({
+      url: String(input),
+      method: init?.method,
+      body: init?.body ? String(init.body) : undefined,
+    });
     return new Response(JSON.stringify({ ok: true }), {
       status: 200,
       headers: { 'content-type': 'application/json' },
@@ -968,10 +977,7 @@ test('reset and plan mutation Interfaces preserve exact bodies', async () => {
 test('signOut uses the observed remember=false query contract', async () => {
   const client = new OnTrackApiClient(session.baseUrl);
   mockFetch(async (input, init) => {
-    assert.equal(
-      String(input),
-      'https://ontrack.infotech.monash.edu/api/auth?remember=false',
-    );
+    assert.equal(String(input), 'https://ontrack.infotech.monash.edu/api/auth?remember=false');
     assert.equal(init?.method, 'DELETE');
     return new Response(JSON.stringify({ ok: true }), {
       status: 200,
@@ -1145,7 +1151,10 @@ test('updateTaskStatus PUTs the trigger and returns the resulting entity status'
   mockFetch(async (input, init) => {
     requestedUrl = String(input);
     assert.equal(init?.method, 'PUT');
-    assert.equal((init?.headers as Record<string, string>)['Auth-Token'], 'token-123');
+    assert.equal(
+      (init?.headers as Record<string, string> | undefined)?.['Auth-Token'],
+      'token-123',
+    );
     requestedBody = JSON.parse(String(init?.body));
     return new Response(JSON.stringify({ status: 'need_help' }), {
       status: 200,

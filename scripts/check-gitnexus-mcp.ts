@@ -107,7 +107,9 @@ try {
   });
   const contents = Array.isArray(resource.contents) ? resource.contents : [];
   const text = contents
-    .map((content: Record<string, unknown>) => (typeof content.text === 'string' ? content.text : ''))
+    .map((content: Record<string, unknown>) =>
+      typeof content.text === 'string' ? content.text : '',
+    )
     .join('\n');
   const repoEntries = text.match(/^\s+- name:/gmu) ?? [];
   const expectedPath = `path: "${process.cwd()}"`;
@@ -136,9 +138,7 @@ try {
   if (!resultText(check).includes('"status": "clean"')) {
     throw new Error('GitNexus MCP structural check did not return clean');
   }
-  process.stdout.write(
-    `Verified ${tools.length} isolated GitNexus MCP tools and live queries.\n`,
-  );
+  process.stdout.write(`Verified ${tools.length} isolated GitNexus MCP tools and live queries.\n`);
 } finally {
   server.stdin.end();
   server.kill();

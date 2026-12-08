@@ -44,13 +44,22 @@ afterEach(() => {
 });
 
 test('normalization, SSO parsing, flags, and dates validate command-boundary inputs', () => {
-  assert.equal(normalizeBaseUrl('https://example.test/custom?x=1#hash'), 'https://example.test/api');
+  assert.equal(
+    normalizeBaseUrl('https://example.test/custom?x=1#hash'),
+    'https://example.test/api',
+  );
   assert.equal(normalizeBaseUrl('https://example.test/api/v2'), 'https://example.test/api');
-  assert.deepEqual(parseSsoRedirectUrl('https://example.test/sign_in?authToken=abc&username=mark'), {
-    authToken: 'abc',
-    username: 'mark',
-  });
-  assert.throws(() => parseSsoRedirectUrl('https://example.test/sign_in?username=mark'), /both authToken and username/);
+  assert.deepEqual(
+    parseSsoRedirectUrl('https://example.test/sign_in?authToken=abc&username=mark'),
+    {
+      authToken: 'abc',
+      username: 'mark',
+    },
+  );
+  assert.throws(
+    () => parseSsoRedirectUrl('https://example.test/sign_in?username=mark'),
+    /both authToken and username/,
+  );
   assert.equal(isFlag('--json'), true);
   assert.equal(isFlag('-j'), false);
   assert.equal(hasFlag(['list', '--json'], '--json'), true);
@@ -58,24 +67,45 @@ test('normalization, SSO parsing, flags, and dates validate command-boundary inp
   assert.throws(() => parseIntegerFlagValue('--json', '--project-id'), /Missing value/);
   assert.throws(() => parseIntegerFlagValue('nope', '--project-id'), /Expected an integer/);
   assert.throws(() => parseIntegerFlagValue('42trailing', '--project-id'), /Expected an integer/);
-  assert.throws(() => parseIntegerFlagValue('9007199254740992', '--project-id'), /Expected an integer/);
+  assert.throws(
+    () => parseIntegerFlagValue('9007199254740992', '--project-id'),
+    /Expected an integer/,
+  );
   assert.equal(formatDate('2026-08-09T23:00:00.000Z'), '2026-08-09');
   assert.equal(formatDate('not-a-date'), 'not-a-date');
   assert.equal(formatDate(), '-');
 });
 
 test('login/headless decisions honour explicit safety overrides and TTY fallback', () => {
-  assert.equal(resolveLoginMode({ hasAuthToken: true, hasUsername: true, hasRedirectUrl: true }), 'manual');
-  assert.equal(resolveLoginMode({ hasAuthToken: true, hasUsername: true, hasRedirectUrl: false }), 'manual');
-  assert.equal(resolveLoginMode({ hasAuthToken: false, hasUsername: false, hasRedirectUrl: true }), 'manual');
-  assert.equal(resolveLoginMode({ hasAuthToken: false, hasUsername: false, hasRedirectUrl: false }), 'auto');
-  assert.equal(resolveLoginMode({ hasAuthToken: true, hasUsername: false, hasRedirectUrl: false }), 'auto');
+  assert.equal(
+    resolveLoginMode({ hasAuthToken: true, hasUsername: true, hasRedirectUrl: true }),
+    'manual',
+  );
+  assert.equal(
+    resolveLoginMode({ hasAuthToken: true, hasUsername: true, hasRedirectUrl: false }),
+    'manual',
+  );
+  assert.equal(
+    resolveLoginMode({ hasAuthToken: false, hasUsername: false, hasRedirectUrl: true }),
+    'manual',
+  );
+  assert.equal(
+    resolveLoginMode({ hasAuthToken: false, hasUsername: false, hasRedirectUrl: false }),
+    'auto',
+  );
+  assert.equal(
+    resolveLoginMode({ hasAuthToken: true, hasUsername: false, hasRedirectUrl: false }),
+    'auto',
+  );
   const ttys = { stdin: { isTTY: true }, stdout: { isTTY: true } } as never;
   assert.equal(isHeadlessServerEnvironment({ ONTRACK_HEADLESS: 'true' }, ttys), true);
   assert.equal(isHeadlessServerEnvironment({ ONTRACK_HEADLESS: 'false', CI: 'yes' }, ttys), false);
   assert.equal(isHeadlessServerEnvironment({ CI: '1' }, ttys), true);
   assert.equal(isHeadlessServerEnvironment({ SSH_CONNECTION: 'x' }, ttys), true);
-  assert.equal(isHeadlessServerEnvironment({}, { stdin: { isTTY: false }, stdout: { isTTY: true } } as never), true);
+  assert.equal(
+    isHeadlessServerEnvironment({}, { stdin: { isTTY: false }, stdout: { isTTY: true } } as never),
+    true,
+  );
 });
 
 test('redaction removes URL, JSON, assignment, and bearer credentials', () => {
@@ -112,35 +142,62 @@ test('task shape adapters preserve only explicit task-definition identity', () =
   assert.equal(getTaskAbbreviation({ abbreviation: ' A ' } as TaskSummary), 'A');
   assert.equal(getTaskName({ name: ' Title ' } as TaskSummary), 'Title');
   assert.equal(getTaskDueDate({ dueDate: '2026-01-01' } as TaskSummary), '2026-01-01');
-  assert.equal(getTaskCompletionDate({ completionDate: '2026-01-02' } as TaskSummary), '2026-01-02');
+  assert.equal(
+    getTaskCompletionDate({ completionDate: '2026-01-02' } as TaskSummary),
+    '2026-01-02',
+  );
 });
 
 test('batch selector reports missing projects, tasks, and ambiguous abbreviations', () => {
-  const projects: ProjectSummary[] = [{
-    id: 1,
-    target_grade: 0,
-    unit: {
-      id: 2,
-      task_definitions: [
-        { id: 101, abbreviation: 'A', target_grade: 0 },
-        { id: 102, abbreviation: 'A', target_grade: 0 },
+  const projects: ProjectSummary[] = [
+    {
+      id: 1,
+      target_grade: 0,
+      unit: {
+        id: 2,
+        task_definitions: [
+          { id: 101, abbreviation: 'A', target_grade: 0 },
+          { id: 102, abbreviation: 'A', target_grade: 0 },
+        ],
+      },
+      tasks: [
+        { id: 11, task_definition_id: 101, abbreviation: 'A' },
+        { id: 12, task_definition_id: 102, abbreviation: 'A' },
       ],
     },
-    tasks: [
-      { id: 11, task_definition_id: 101, abbreviation: 'A' },
-      { id: 12, task_definition_id: 102, abbreviation: 'A' },
-    ],
-  }];
-  assert.throws(() => resolveTaskBatchSelector(projects, { projectId: 99, taskIds: [], abbrs: [], allTasks: true }), /Project 99 not found/);
+  ];
   assert.throws(
-    () => resolveTaskBatchSelector(projects, { projectId: 1, taskIds: [999], abbrs: [], allTasks: false }),
+    () =>
+      resolveTaskBatchSelector(projects, { projectId: 99, taskIds: [], abbrs: [], allTasks: true }),
+    /Project 99 not found/,
+  );
+  assert.throws(
+    () =>
+      resolveTaskBatchSelector(projects, {
+        projectId: 1,
+        taskIds: [999],
+        abbrs: [],
+        allTasks: false,
+      }),
     /(?:Task|Legacy task) id 999/,
   );
-  assert.throws(() => resolveTaskBatchSelector(projects, { projectId: 1, taskIds: [], abbrs: ['a'], allTasks: false }), /ambiguous/);
+  assert.throws(
+    () =>
+      resolveTaskBatchSelector(projects, {
+        projectId: 1,
+        taskIds: [],
+        abbrs: ['a'],
+        allTasks: false,
+      }),
+    /ambiguous/,
+  );
 });
 
 test('status, role, filename, upload and feedback helpers cover fallbacks', async () => {
-  assert.deepEqual(filterTasksByStatus([{ status: 'Complete' }, { status: 'working' }], ' complete '), [{ status: 'Complete' }]);
+  assert.deepEqual(
+    filterTasksByStatus([{ status: 'Complete' }, { status: 'working' }], ' complete '),
+    [{ status: 'Complete' }],
+  );
   assert.equal(filterTasksByStatus([{ status: 'Complete' }]).length, 1);
   assert.equal(isStaffLikeRole(' Tutor '), true);
   assert.equal(isStaffLikeRole('student'), false);
@@ -157,9 +214,15 @@ test('status, role, filename, upload and feedback helpers cover fallbacks', asyn
     { id: '1' as unknown as number, createdAt: '2026-01-01T00:00:00.000Z', comment: 'one' },
   ] as FeedbackItem[];
   assert.equal(getFeedbackText(feedback[0]), 'fallback');
-  assert.deepEqual(sortFeedbackItems(feedback).map((item) => item.id), ['1', '2', undefined]);
+  assert.deepEqual(
+    sortFeedbackItems(feedback).map((item) => item.id),
+    ['1', '2', undefined],
+  );
   assert.equal(getLatestFeedbackTimestamp(feedback), '2026-01-01T00:00:00.000Z');
-  assert.equal(getLatestFeedbackTimestamp([{ created_at: 'not-a-date' } as FeedbackItem]), 'not-a-date');
+  assert.equal(
+    getLatestFeedbackTimestamp([{ created_at: 'not-a-date' } as FeedbackItem]),
+    'not-a-date',
+  );
   const dir = await mkdtemp(join(tmpdir(), 'ontrack-utils-'));
   try {
     const path = await writePdfFile(Buffer.from('pdf'), 'file.pdf', '.', dir);

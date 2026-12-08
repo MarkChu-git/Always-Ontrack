@@ -18,7 +18,9 @@ function streams() {
 }
 
 /** Settle or fail loudly: a prompt that hangs is the bug, not a slow test. */
-async function settled(promise: Promise<string>): Promise<{ ok: true; value: string } | { ok: false; error: Error }> {
+async function settled(
+  promise: Promise<string>,
+): Promise<{ ok: true; value: string } | { ok: false; error: Error }> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const hang = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error('prompt never settled')), 2_000);
@@ -38,20 +40,22 @@ const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
 /** Text with no line break, the way one pasted answer looks. */
 const lineText = fc
   .string({ maxLength: 40 })
-  .map((text) => [...text].map((char) => (char.charCodeAt(0) < 0x20 || char.charCodeAt(0) >= 0x7f ? ' ' : char)).join(''));
+  .map((text) =>
+    [...text]
+      .map((char) => (char.charCodeAt(0) < 0x20 || char.charCodeAt(0) >= 0x7f ? ' ' : char))
+      .join(''),
+  );
 
 /** Split `text` at arbitrary points, the way a pipe delivers it. */
 const chunked = (text: string) =>
-  fc
-    .array(fc.nat({ max: Math.max(0, text.length) }), { maxLength: 4 })
-    .map((cuts) => {
-      const points = [...new Set([0, ...cuts, text.length])].sort((a, b) => a - b);
-      const chunks: string[] = [];
-      for (let index = 1; index < points.length; index += 1) {
-        chunks.push(text.slice(points[index - 1], points[index]));
-      }
-      return chunks.filter((chunk) => chunk.length > 0);
-    });
+  fc.array(fc.nat({ max: Math.max(0, text.length) }), { maxLength: 4 }).map((cuts) => {
+    const points = [...new Set([0, ...cuts, text.length])].sort((a, b) => a - b);
+    const chunks: string[] = [];
+    for (let index = 1; index < points.length; index += 1) {
+      chunks.push(text.slice(points[index - 1], points[index]));
+    }
+    return chunks.filter((chunk) => chunk.length > 0);
+  });
 
 test('BUG-013 a prompt whose input ends always settles: the first line, or an input-closed error', async () => {
   await fc.assert(
@@ -64,10 +68,12 @@ test('BUG-013 a prompt whose input ends always settles: the first line, or an in
           yieldBetweenChunks: fc.boolean(),
         })
         .chain((input) =>
-          chunked(`${input.answer}${input.terminator}${input.terminator ? input.rest : ''}`).map((chunks) => ({
-            ...input,
-            chunks,
-          })),
+          chunked(`${input.answer}${input.terminator}${input.terminator ? input.rest : ''}`).map(
+            (chunks) => ({
+              ...input,
+              chunks,
+            }),
+          ),
         ),
       async ({ answer, terminator, chunks, yieldBetweenChunks }) => {
         const io = streams();
@@ -83,7 +89,10 @@ test('BUG-013 a prompt whose input ends always settles: the first line, or an in
           assert.deepEqual(outcome, { ok: true, value: answer.trim() });
         } else {
           assert.equal(outcome.ok, false);
-          assert.match((outcome as { error: Error }).error.message, /Input closed before "Paste the sign_in URL/);
+          assert.match(
+            (outcome as { error: Error }).error.message,
+            /Input closed before "Paste the sign_in URL/,
+          );
         }
       },
     ),

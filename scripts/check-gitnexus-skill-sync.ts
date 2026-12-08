@@ -10,12 +10,8 @@ const root = process.cwd();
 // agent skills and docs/agents/gitnexus.md must agree with it.
 const PINNED_VERSION = '1.6.9';
 
-const codexSkill = await readFile(
-  resolve(root, '.codex/skills/gitnexus/SKILL.md'),
-);
-const piSkill = await readFile(
-  resolve(root, '.pi/agent/skills/gitnexus/SKILL.md'),
-);
+const codexSkill = await readFile(resolve(root, '.codex/skills/gitnexus/SKILL.md'));
+const piSkill = await readFile(resolve(root, '.pi/agent/skills/gitnexus/SKILL.md'));
 if (!codexSkill.equals(piSkill)) {
   throw new Error('Codex and Pi GitNexus skills are out of sync');
 }

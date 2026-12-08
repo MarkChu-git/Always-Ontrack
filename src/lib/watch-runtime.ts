@@ -4,9 +4,7 @@ export interface PollingStreamOptions {
 }
 
 /** Run an interruptible polling loop and release the SIGINT listener on every exit path. */
-export async function pollUntilInterrupted(
-  options: PollingStreamOptions,
-): Promise<void> {
+export async function pollUntilInterrupted(options: PollingStreamOptions): Promise<void> {
   let stopped = false;
   let interruptWait: (() => void) | undefined;
   const onSigint = (): void => {

@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'bun:test';
-import {
-  evaluateCoverage,
-  parseCoverageThresholds,
-  parseLcov,
-} from '../scripts/check-coverage.ts';
+import { evaluateCoverage, parseCoverageThresholds, parseLcov } from '../scripts/check-coverage.ts';
 
 const lcov = `TN:
 SF:src/lib/example.ts

@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import { afterAll, beforeAll, test } from 'bun:test';
 import { runCli } from './support/cli.js';
 import { startMockOnTrack, type MockOnTrack } from './support/mock-ontrack.js';
-import { cleanupTestHome, makeTestHome, seedTestSession, type TestHome } from './support/temp-home.js';
+import {
+  cleanupTestHome,
+  makeTestHome,
+  seedTestSession,
+  type TestHome,
+} from './support/temp-home.js';
 
 /**
  * Human-readable (table) output of the read commands, driven through the real
@@ -17,8 +22,20 @@ const UNIT = {
   my_role: 'Student',
   active: true,
   task_definitions: [
-    { id: 501, abbreviation: 'P1', name: 'First pass task', target_grade: 0, due_date: '2026-08-14' },
-    { id: 502, abbreviation: 'C1', name: 'First credit task', target_grade: 1, due_date: '2026-09-01' },
+    {
+      id: 501,
+      abbreviation: 'P1',
+      name: 'First pass task',
+      target_grade: 0,
+      due_date: '2026-08-14',
+    },
+    {
+      id: 502,
+      abbreviation: 'C1',
+      name: 'First credit task',
+      target_grade: 1,
+      due_date: '2026-09-01',
+    },
   ],
 };
 const PROJECT = {
@@ -41,7 +58,12 @@ beforeAll(async () => {
     'GET /api/units': [UNIT],
     'GET /api/units/55': UNIT,
     'GET /api/projects/101/task_def_id/501/comments': [
-      { id: 1, comment: 'Looks good', author: { id: 7, name: 'Tutor One' }, created_at: '2026-08-10T00:00:00Z' },
+      {
+        id: 1,
+        comment: 'Looks good',
+        author: { id: 7, name: 'Tutor One' },
+        created_at: '2026-08-10T00:00:00Z',
+      },
     ],
     'GET /api/projects/101/task_def_id/502/comments': [],
     'GET /api/auth/method': { method: 'saml', redirect_to: 'https://idp.example/sso' },
@@ -55,7 +77,8 @@ afterAll(async () => {
   await cleanupTestHome(home);
 });
 
-const run = (args: string[]) => runCli(args, { home: home.home, xdgConfigHome: home.xdgConfigHome });
+const run = (args: string[]) =>
+  runCli(args, { home: home.home, xdgConfigHome: home.xdgConfigHome });
 
 const CASES: ReadonlyArray<readonly [name: string, args: string[], shows: RegExp]> = [
   ['projects', ['projects'], /FIT0001/],

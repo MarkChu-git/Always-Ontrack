@@ -141,7 +141,9 @@ async function startFakeOnTrack(): Promise<FakeOnTrack> {
       if (issuedAt === undefined || Date.now() - issuedAt > 30_000) {
         // doubtfire-api: a destroyed or expired login token is a 419.
         exchanges.push({ by, status: 419 });
-        sendJson(response, 419, { error: 'Could not authenticate with token. Username or Token invalid.' });
+        sendJson(response, 419, {
+          error: 'Could not authenticate with token. Username or Token invalid.',
+        });
         return;
       }
       loginTokens.delete(payload.auth_token!);

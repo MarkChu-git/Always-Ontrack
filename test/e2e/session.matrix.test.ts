@@ -43,7 +43,10 @@ const SESSIONS: ReadonlyArray<readonly [string, (baseUrl: string) => string | nu
   ['a numeric auth token', (baseUrl) => JSON.stringify({ ...good(baseUrl), authToken: 12345 })],
   ['no username', (baseUrl) => JSON.stringify({ ...good(baseUrl), username: undefined })],
   ['no base URL', (baseUrl) => JSON.stringify({ ...good(baseUrl), baseUrl: undefined })],
-  ['an access token that expired, with no refresh cookie', (baseUrl) => JSON.stringify({ ...good(baseUrl), expiresAt: '2020-01-01T00:00:00.000Z' })],
+  [
+    'an access token that expired, with no refresh cookie',
+    (baseUrl) => JSON.stringify({ ...good(baseUrl), expiresAt: '2020-01-01T00:00:00.000Z' }),
+  ],
 ];
 
 describe('unusable saved session', () => {
@@ -63,13 +66,31 @@ describe('unusable saved session', () => {
         });
 
         const requests = world.mock.requests.slice(before);
-        assert.equal((result.stdout + result.stderr).includes('stale-token-0c1d2e'), false, 'the stored token leaked');
-        assert.doesNotMatch(result.stderr, /^\s+at .*\(.*:\d+:\d+\)$/m, 'a stack trace reached the user');
+        assert.equal(
+          (result.stdout + result.stderr).includes('stale-token-0c1d2e'),
+          false,
+          'the stored token leaked',
+        );
+        assert.doesNotMatch(
+          result.stderr,
+          /^\s+at .*\(.*:\d+:\d+\)$/m,
+          'a stack trace reached the user',
+        );
         if (form.kind === 'native' || form.kind === 'envelope') {
-          const envelope = JSON.parse(result.stdout) as { status: string; error?: { code: string }; data?: unknown };
-          assert.match(envelope.error?.code ?? '', /^(AUTH_REQUIRED|HUMAN_VERIFICATION_REQUIRED)$/, result.stdout);
+          const envelope = JSON.parse(result.stdout) as {
+            status: string;
+            error?: { code: string };
+            data?: unknown;
+          };
+          assert.match(
+            envelope.error?.code ?? '',
+            /^(AUTH_REQUIRED|HUMAN_VERIFICATION_REQUIRED)$/,
+            result.stdout,
+          );
           assert.ok(
-            (envelope as { next_actions?: { action: string }[] }).next_actions?.some((next) => next.action === 'auth.ensure'),
+            (envelope as { next_actions?: { action: string }[] }).next_actions?.some(
+              (next) => next.action === 'auth.ensure',
+            ),
             'the envelope does not say how to sign in',
           );
           assert.equal(envelope.status, 'auth_required');
@@ -81,7 +102,11 @@ describe('unusable saved session', () => {
           assert.match(result.stderr, /authentication|login|sign in/i);
         }
         for (const request of requests) {
-          assert.doesNotMatch(request.url, /\/(projects|units)\b/, `${request.url} was requested without a usable session`);
+          assert.doesNotMatch(
+            request.url,
+            /\/(projects|units)\b/,
+            `${request.url} was requested without a usable session`,
+          );
         }
       });
     }

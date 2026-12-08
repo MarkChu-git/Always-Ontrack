@@ -6,10 +6,7 @@ import {
   agentSuccessEnvelope,
   exitCodeForAgentErrorCode,
 } from './agent-protocol.js';
-import type {
-  AgentFailureEnvelope,
-  AgentSuccessEnvelope,
-} from './agent-protocol.js';
+import type { AgentFailureEnvelope, AgentSuccessEnvelope } from './agent-protocol.js';
 
 interface AgentBasePolicy {
   readonly auth: 'none' | 'ensure';
@@ -59,10 +56,7 @@ export interface AgentPolicyRuntime {
   /** Ensure the command has a usable credential without starting interaction. */
   readonly ensureAuth?: (command: AgentCommandDefinition) => Promise<void>;
   /** Execute an explicit confirmation gate for a mutating command. */
-  readonly confirm?: (
-    command: AgentCommandDefinition,
-    input: unknown,
-  ) => Promise<void>;
+  readonly confirm?: (command: AgentCommandDefinition, input: unknown) => Promise<void>;
   /** Check or claim the command's idempotency contract before execution. */
   readonly checkIdempotency?: (
     command: AgentCommandDefinition,
@@ -72,7 +66,10 @@ export interface AgentPolicyRuntime {
   readonly allowInteraction?: (command: AgentCommandDefinition) => Promise<void>;
 }
 
-interface DefineAgentCommandOptions<TInputSchema extends z.ZodType, TOutputSchema extends z.ZodType> {
+interface DefineAgentCommandOptions<
+  TInputSchema extends z.ZodType,
+  TOutputSchema extends z.ZodType,
+> {
   readonly path: string;
   readonly description: string;
   readonly policy: AgentCommandPolicy;
@@ -96,10 +93,7 @@ interface DefineAgentStreamCommandOptions<
   ): AsyncIterable<z.input<TOutputSchema>>;
 }
 
-export function defineAgentCommand<
-  TInputSchema extends z.ZodType,
-  TOutputSchema extends z.ZodType,
->(
+export function defineAgentCommand<TInputSchema extends z.ZodType, TOutputSchema extends z.ZodType>(
   options: DefineAgentCommandOptions<TInputSchema, TOutputSchema>,
 ): AgentCommandDefinition {
   return {
@@ -116,23 +110,18 @@ export function defineAgentCommand<
 export function defineAgentStreamCommand<
   TInputSchema extends z.ZodType,
   TOutputSchema extends z.ZodType,
->(
-  options: DefineAgentStreamCommandOptions<TInputSchema, TOutputSchema>,
-): AgentCommandDefinition {
+>(options: DefineAgentStreamCommandOptions<TInputSchema, TOutputSchema>): AgentCommandDefinition {
   return {
     path: options.path,
     description: options.description,
     policy: { ...options.policy },
     input: options.input,
     output: options.output,
-    stream: (input, context) =>
-      options.stream(input as z.output<TInputSchema>, context),
+    stream: (input, context) => options.stream(input as z.output<TInputSchema>, context),
   };
 }
 
-export type AgentExecutionEnvelope =
-  | AgentSuccessEnvelope<unknown>
-  | AgentFailureEnvelope;
+export type AgentExecutionEnvelope = AgentSuccessEnvelope<unknown> | AgentFailureEnvelope;
 
 export interface AgentCallRequest {
   readonly command: string;
@@ -160,10 +149,7 @@ const AGENT_COMMAND_PATH = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u;
 const MAX_AGENT_COMMAND_PATH_LENGTH = 128;
 
 function isValidCommandPath(command: string): boolean {
-  return (
-    command.length <= MAX_AGENT_COMMAND_PATH_LENGTH &&
-    AGENT_COMMAND_PATH.test(command)
-  );
+  return command.length <= MAX_AGENT_COMMAND_PATH_LENGTH && AGENT_COMMAND_PATH.test(command);
 }
 
 function containsUnsafeInputKey(value: unknown): boolean {
@@ -174,8 +160,7 @@ function containsUnsafeInputKey(value: unknown): boolean {
     return false;
   }
   return Object.entries(value).some(
-    ([key, child]) =>
-      UNSAFE_INPUT_KEYS.has(key) || containsUnsafeInputKey(child),
+    ([key, child]) => UNSAFE_INPUT_KEYS.has(key) || containsUnsafeInputKey(child),
   );
 }
 
@@ -184,12 +169,8 @@ function manifestOf(command: AgentCommandDefinition): AgentCommandManifest {
     path: command.path,
     description: command.description,
     policy: { ...command.policy },
-    input_schema: z.toJSONSchema(command.input) as Readonly<
-      Record<string, unknown>
-    >,
-    output_schema: z.toJSONSchema(command.output) as Readonly<
-      Record<string, unknown>
-    >,
+    input_schema: z.toJSONSchema(command.input) as Readonly<Record<string, unknown>>,
+    output_schema: z.toJSONSchema(command.output) as Readonly<Record<string, unknown>>,
   };
 }
 
@@ -222,9 +203,7 @@ function prepareAgentCall(
 
   const parsedInput = command.input.safeParse(request.input);
   if (!parsedInput.success) {
-    throw invalidArgument(
-      `Agent input does not match the ${command.path} schema.`,
-    );
+    throw invalidArgument(`Agent input does not match the ${command.path} schema.`);
   }
   return {
     command,
@@ -308,17 +287,10 @@ function assertSafePolicy(command: AgentCommandDefinition): void {
       policy.confirmation !== 'required' ||
       policy.idempotency === 'not_applicable'
     ) {
-      throw new Error(
-        `Unsafe write policy for Agent command: ${command.path}`,
-      );
+      throw new Error(`Unsafe write policy for Agent command: ${command.path}`);
     }
-  } else if (
-    policy.confirmation !== 'none' ||
-    policy.idempotency !== 'not_applicable'
-  ) {
-    throw new Error(
-      `Non-write Agent command declares write-only policy: ${command.path}`,
-    );
+  } else if (policy.confirmation !== 'none' || policy.idempotency !== 'not_applicable') {
+    throw new Error(`Non-write Agent command declares write-only policy: ${command.path}`);
   }
 }
 
@@ -354,9 +326,7 @@ export function createAgentExecutionEngine(
         const { command } = prepared;
         envelopeCommand = command.path;
         if (command.policy.streaming) {
-          throw invalidArgument(
-            'The requested Agent command is streaming; use agent stream.',
-          );
+          throw invalidArgument('The requested Agent command is streaming; use agent stream.');
         }
         await enforcePolicy(command, prepared.request, options.policyRuntime);
         const rawOutput = await command.execute!(prepared.request.input);
@@ -374,9 +344,7 @@ export function createAgentExecutionEngine(
           data: parsedOutput.data,
         });
       } catch (error) {
-        const normalized = options.normalizeError
-          ? options.normalizeError(error)
-          : error;
+        const normalized = options.normalizeError ? options.normalizeError(error) : error;
         return agentErrorEnvelope({
           command: envelopeCommand,
           requestId,
@@ -402,10 +370,7 @@ export function createAgentExecutionEngine(
           throw invalidArgument('The requested Agent command is not streaming.');
         }
         await enforcePolicy(command, prepared.request, options.policyRuntime);
-        for await (const rawOutput of command.stream!(
-          prepared.request.input,
-          context,
-        )) {
+        for await (const rawOutput of command.stream!(prepared.request.input, context)) {
           if (context.signal.aborted) {
             return;
           }
@@ -426,9 +391,7 @@ export function createAgentExecutionEngine(
         if (context.signal.aborted) {
           return;
         }
-        const normalized = options.normalizeError
-          ? options.normalizeError(error)
-          : error;
+        const normalized = options.normalizeError ? options.normalizeError(error) : error;
         yield agentErrorEnvelope({
           command: envelopeCommand,
           requestId,
@@ -451,10 +414,6 @@ export function createAgentExecutionEngine(
   };
 }
 
-export function exitCodeForAgentEnvelope(
-  envelope: AgentExecutionEnvelope,
-): number {
-  return 'error' in envelope
-    ? exitCodeForAgentErrorCode(envelope.error.code)
-    : 0;
+export function exitCodeForAgentEnvelope(envelope: AgentExecutionEnvelope): number {
+  return 'error' in envelope ? exitCodeForAgentErrorCode(envelope.error.code) : 0;
 }

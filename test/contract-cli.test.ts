@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { test } from 'bun:test';
 import { runCli as runSharedCli, type CliResult } from './support/cli.ts';
 import { sendJson, startMockServer } from './support/mock-ontrack.ts';
@@ -76,16 +76,10 @@ test('auth-method human output sanitizes labels and redacts redirect query data'
       });
     },
     async (configRoot, baseUrl) => {
-      const result = await runCli(
-        ['auth-method', '--base-url', baseUrl],
-        configRoot,
-      );
+      const result = await runCli(['auth-method', '--base-url', baseUrl], configRoot);
       assert.equal(result.exitCode, 0, result.stderr);
       assert.match(result.stdout, /Method: unknown/);
-      assert.match(
-        result.stdout,
-        /SSO redirect: https:\/\/identity\.example\/sso\/start/,
-      );
+      assert.match(result.stdout, /SSO redirect: https:\/\/identity\.example\/sso\/start/);
       assert.equal(result.stdout.includes('terminal-secret'), false);
       assert.equal(result.stdout.includes('state=opaque'), false);
       assert.equal(result.stdout.includes('\u001b'), false);
@@ -100,10 +94,7 @@ test('auth-method human output fails closed for malformed runtime fields', async
       sendJson(response, { method: {}, redirect_to: 123 });
     },
     async (configRoot, baseUrl) => {
-      const result = await runCli(
-        ['auth-method', '--base-url', baseUrl],
-        configRoot,
-      );
+      const result = await runCli(['auth-method', '--base-url', baseUrl], configRoot);
       assert.equal(result.exitCode, 0, result.stderr);
       assert.match(result.stdout, /Method: unknown/);
       assert.match(result.stdout, /SSO redirect: \(unavailable\)/);
@@ -140,10 +131,7 @@ test('plan show and task prerequisites expose production contract semantics', as
       sendJson(response, payload);
     },
     async (configRoot) => {
-      const plan = await runCli(
-        ['plan', 'show', '--project-id', '101', '--json'],
-        configRoot,
-      );
+      const plan = await runCli(['plan', 'show', '--project-id', '101', '--json'], configRoot);
       assert.equal(plan.exitCode, 0, plan.stderr);
       const plans = JSON.parse(plan.stdout) as Array<Record<string, unknown>>;
       assert.equal(plans.length, 1);
@@ -153,15 +141,7 @@ test('plan show and task prerequisites expose production contract semantics', as
       ]);
 
       const prerequisites = await runCli(
-        [
-          'task',
-          'prerequisites',
-          '--project-id',
-          '101',
-          '--task-id',
-          '501',
-          '--json',
-        ],
+        ['task', 'prerequisites', '--project-id', '101', '--task-id', '501', '--json'],
         configRoot,
       );
       assert.equal(prerequisites.exitCode, 0, prerequisites.stderr);
@@ -175,16 +155,7 @@ test('plan show and task prerequisites expose production contract semantics', as
       ]);
 
       const agentPrerequisites = await runCli(
-        [
-          'task',
-          'prerequisites',
-          '--project-id',
-          '101',
-          '--abbr',
-          'P1',
-          '--output',
-          'agent-json',
-        ],
+        ['task', 'prerequisites', '--project-id', '101', '--abbr', 'P1', '--output', 'agent-json'],
         configRoot,
       );
       assert.equal(agentPrerequisites.exitCode, 0, agentPrerequisites.stderr);
@@ -249,10 +220,7 @@ test('plan writes are dry-run by default and exact PUTs only with --confirm', as
         });
         return;
       }
-      if (
-        request.method === 'PUT' &&
-        request.url === '/api/projects/101/reset_target_dates'
-      ) {
+      if (request.method === 'PUT' && request.url === '/api/projects/101/reset_target_dates') {
         resetCount += 1;
         personalDates = undefined;
         sendJson(response, { ok: true });
@@ -349,18 +317,9 @@ test('plan writes are dry-run by default and exact PUTs only with --confirm', as
       assert.equal(putCount, 2);
       const replayedAgentEnvelope = JSON.parse(replayedAgentWrite.stdout);
       assert.equal(replayedAgentEnvelope.data.idempotency.replayed, true);
-      assert.equal(
-        replayedAgentEnvelope.data.operationId,
-        firstAgentEnvelope.data.operationId,
-      );
+      assert.equal(replayedAgentEnvelope.data.operationId, firstAgentEnvelope.data.operationId);
 
-      const resetArgs = [
-        'plan',
-        'reset',
-        '--project-id',
-        '101',
-        '--json',
-      ];
+      const resetArgs = ['plan', 'reset', '--project-id', '101', '--json'];
       const resetDryRun = await runCli(resetArgs, configRoot);
       assert.equal(resetDryRun.exitCode, 0, resetDryRun.stderr);
       assert.equal(resetCount, 0);
@@ -437,7 +396,7 @@ test('task resources follow the production endpoint and write a safe JSON-descri
       const artifact = download.artifact as Record<string, unknown>;
       assert.equal(artifact.filename, 'FIT0001-P1-TaskResources.zip');
       assert.deepEqual(
-        [...await readFile(join(outputRoot, 'FIT0001-P1-TaskResources.zip'))],
+        [...(await readFile(join(outputRoot, 'FIT0001-P1-TaskResources.zip')))],
         [0x50, 0x4b, 0x03, 0x04],
       );
       assert.equal(result.stdout.includes('fixture-session-marker'), false);
@@ -462,12 +421,9 @@ test('task resources follow the production endpoint and write a safe JSON-descri
       assert.equal(agentResult.exitCode, 0, agentResult.stderr);
       const agentEnvelope = JSON.parse(agentResult.stdout) as Record<string, unknown>;
       assert.equal(agentEnvelope.command, 'task.resources');
-      assert.equal(
-        (agentEnvelope.data as Record<string, unknown>).downloaded_count,
-        1,
-      );
+      assert.equal((agentEnvelope.data as Record<string, unknown>).downloaded_count, 1);
       assert.deepEqual(
-        [...await readFile(join(agentOutputRoot, 'FIT0001-P1-TaskResources.zip'))],
+        [...(await readFile(join(agentOutputRoot, 'FIT0001-P1-TaskResources.zip')))],
         [0x50, 0x4b, 0x03, 0x04],
       );
     },
@@ -493,8 +449,7 @@ test('submission is dry-run by default and a 5xx write outcome stays blocked as 
             ? projectPayload()
             : request.url === '/api/units/55'
               ? unitPayload()
-              : request.url ===
-                  '/api/projects/101/task_def_id/501/submission_details'
+              : request.url === '/api/projects/101/task_def_id/501/submission_details'
                 ? {
                     has_pdf: true,
                     processing_pdf: false,
@@ -510,15 +465,7 @@ test('submission is dry-run by default and a 5xx write outcome stays blocked as 
     },
     async (configRoot) => {
       const status = await runCli(
-        [
-          'submission',
-          'status',
-          '--project-id',
-          '101',
-          '--task-id',
-          '501',
-          '--json',
-        ],
+        ['submission', 'status', '--project-id', '101', '--task-id', '501', '--json'],
         configRoot,
       );
       assert.equal(status.exitCode, 0, status.stderr);
@@ -702,15 +649,14 @@ test('a comment failure never turns a confirmed upload into a retryable upload e
             ? projectPayload()
             : request.url === '/api/units/55'
               ? unitPayload()
-              : request.url ===
-                  '/api/projects/101/task_def_id/501/submission_details'
+              : request.url === '/api/projects/101/task_def_id/501/submission_details'
                 ? {
                     has_pdf: true,
                     processing_pdf: false,
                     submission_date: '2026-03-09T00:00:00Z',
                     task_status: 'ready_for_feedback',
                   }
-              : null;
+                : null;
       if (payload === null) {
         response.writeHead(404).end();
         return;
@@ -776,8 +722,7 @@ test('upload-new-files checks existing submission state before its single confir
             ? projectPayload()
             : request.url === '/api/units/55'
               ? unitPayload()
-              : request.url ===
-                  '/api/projects/101/task_def_id/501/submission_details'
+              : request.url === '/api/projects/101/task_def_id/501/submission_details'
                 ? existingSubmission
                   ? {
                       has_pdf: true,
@@ -837,17 +782,13 @@ test('feedback and cross-task watch terminate on a mid-poll 419 without leaking 
     (() => {
       let commentReads = 0;
       return (request, response) => {
-        if (
-          request.url ===
-          '/api/projects/101/task_def_id/501/comments'
-        ) {
+        if (request.url === '/api/projects/101/task_def_id/501/comments') {
           commentReads += 1;
           if (commentReads % 2 === 0) {
             sendJson(
               response,
               {
-                error:
-                  'expired for student@example.edu Authorization: Basic raw-watch-secret',
+                error: 'expired for student@example.edu Authorization: Basic raw-watch-secret',
               },
               419,
             );
@@ -889,21 +830,11 @@ test('feedback and cross-task watch terminate on a mid-poll 419 without leaking 
         configRoot,
       );
       assert.equal(feedback.exitCode, 1);
-      assert.match(
-        feedback.stderr,
-        /saved credential \(expired\).*auth ensure/is,
-      );
+      assert.match(feedback.stderr, /saved credential \(expired\).*auth ensure/is);
       assert.doesNotMatch(feedback.stderr, /student@example|raw-watch-secret|Basic/i);
 
       const watch = await runCli(
-        [
-          'watch',
-          '--project-id',
-          '101',
-          '--interval',
-          '1',
-          '--json',
-        ],
+        ['watch', '--project-id', '101', '--interval', '1', '--json'],
         configRoot,
       );
       assert.equal(watch.exitCode, 1);

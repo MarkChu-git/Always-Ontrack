@@ -10,7 +10,7 @@ import {
   AGENT_MULTILINE_SAFE_TEXT_PATTERN,
   AGENT_SAFE_TEXT_PATTERN,
   isAgentRfc3339Timestamp,
-} from "./agent-contract.js";
+} from './agent-contract.js';
 
 const taskShowProjectId = z.number().int().positive();
 const taskShowUnitId = z.number().int().positive();
@@ -97,11 +97,7 @@ export const agentTasksListInputSchema = z
   .object({
     project_id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
     unit_id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
-    status: agentTaskListSafeText
-      .trim()
-      .min(1)
-      .max(AGENT_TASKS_LIST_MAX_STATUS_LENGTH)
-      .optional(),
+    status: agentTaskListSafeText.trim().min(1).max(AGENT_TASKS_LIST_MAX_STATUS_LENGTH).optional(),
   })
   .strict();
 
@@ -111,17 +107,10 @@ const agentStudentTaskViewItemSchema = z
     unit_id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
     unit_code: agentTaskListSafeText.min(1).max(80).nullable(),
     task_definition_id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-    task_instance_id: z
-      .number()
-      .int()
-      .positive()
-      .max(Number.MAX_SAFE_INTEGER)
-      .nullable(),
+    task_instance_id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).nullable(),
     abbreviation: agentTaskListSafeText.min(1).max(80),
     name: agentTaskListSafeText.min(1).max(512).nullable(),
-    status: agentTaskListSafeText
-      .min(1)
-      .max(AGENT_TASKS_LIST_MAX_STATUS_LENGTH),
+    status: agentTaskListSafeText.min(1).max(AGENT_TASKS_LIST_MAX_STATUS_LENGTH),
     due_date: agentTaskListSafeText.min(1).max(128).nullable(),
     completion_date: agentTaskListSafeText.min(1).max(128).nullable(),
     instantiated: z.boolean(),
@@ -183,12 +172,7 @@ const agentTaskShowItemSchema = z
     grade: z.union([z.string(), z.number()]).nullable(),
     quality_points: z.number().nullable(),
     instantiated: z.boolean(),
-    visibility: z.enum([
-      'within_target',
-      'beyond_target',
-      'tutorial_mismatch',
-      'unknown',
-    ]),
+    visibility: z.enum(['within_target', 'beyond_target', 'tutorial_mismatch', 'unknown']),
   })
   .strict();
 
@@ -395,12 +379,8 @@ export const agentTaskPrerequisitesOutputSchema = z
   })
   .strict();
 
-export type AgentTaskPrerequisitesInput = z.output<
-  typeof agentTaskPrerequisitesInputSchema
->;
-export type AgentTaskPrerequisitesOutput = z.output<
-  typeof agentTaskPrerequisitesOutputSchema
->;
+export type AgentTaskPrerequisitesInput = z.output<typeof agentTaskPrerequisitesInputSchema>;
+export type AgentTaskPrerequisitesOutput = z.output<typeof agentTaskPrerequisitesOutputSchema>;
 
 /** Typed caller contract for one task's bounded, person-free feedback timeline. */
 export const agentFeedbackListInputSchema = agentSingleTaskInputSchema;
@@ -426,11 +406,7 @@ export const agentFeedbackWatchInputSchema = z.union([
     })
     .strict(),
 ]);
-const agentFeedbackTextSchema = z
-  .string()
-  .min(1)
-  .max(4096)
-  .regex(AGENT_SAFE_TEXT_PATTERN);
+const agentFeedbackTextSchema = z.string().min(1).max(4096).regex(AGENT_SAFE_TEXT_PATTERN);
 const agentFeedbackMultilineTextSchema = z
   .string()
   .min(1)
@@ -440,7 +416,7 @@ export const agentRfc3339TimestampSchema = z
   .string()
   .max(128)
   .regex(AGENT_RFC3339_TIMESTAMP_PATTERN)
-  .refine(isAgentRfc3339Timestamp, "timestamp must be a real RFC 3339 instant");
+  .refine(isAgentRfc3339Timestamp, 'timestamp must be a real RFC 3339 instant');
 export const agentFeedbackItemSchema = z
   .object({
     feedback_id: z.number().int().positive().nullable(),
@@ -471,15 +447,13 @@ export const agentFeedbackListOutputSchema = z
   .strict();
 export type AgentFeedbackListInput = z.output<typeof agentFeedbackListInputSchema>;
 export type AgentFeedbackListOutput = z.output<typeof agentFeedbackListOutputSchema>;
-export type AgentFeedbackWatchInput = z.output<
-  typeof agentFeedbackWatchInputSchema
->;
+export type AgentFeedbackWatchInput = z.output<typeof agentFeedbackWatchInputSchema>;
 
 /** NDJSON frame contract for a bounded, person-free task feedback stream. */
-export const agentFeedbackWatchFrameSchema = z.discriminatedUnion("type", [
+export const agentFeedbackWatchFrameSchema = z.discriminatedUnion('type', [
   z
     .object({
-      type: z.literal("baseline"),
+      type: z.literal('baseline'),
       at: agentRfc3339TimestampSchema,
       project_id: taskShowProjectId,
       task_definition_id: taskShowDefinitionId,
@@ -491,7 +465,7 @@ export const agentFeedbackWatchFrameSchema = z.discriminatedUnion("type", [
     .strict(),
   z
     .object({
-      type: z.literal("feedback"),
+      type: z.literal('feedback'),
       at: agentRfc3339TimestampSchema,
       project_id: taskShowProjectId,
       task_definition_id: taskShowDefinitionId,
@@ -521,30 +495,20 @@ export const agentSubmissionStatusOutputSchema = z
   })
   .strict();
 
-export type AgentSubmissionStatusInput = z.output<
-  typeof agentSubmissionStatusInputSchema
->;
-export type AgentSubmissionStatusOutput = z.output<
-  typeof agentSubmissionStatusOutputSchema
->;
+export type AgentSubmissionStatusInput = z.output<typeof agentSubmissionStatusInputSchema>;
+export type AgentSubmissionStatusOutput = z.output<typeof agentSubmissionStatusOutputSchema>;
 
-const agentPlanProjectId = z
-  .number()
-  .int()
-  .positive()
-  .max(Number.MAX_SAFE_INTEGER);
+const agentPlanProjectId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const agentPlanSafeShortText = z
   .string()
   .min(1)
   .max(80)
   .regex(/^[^\u0000-\u001f\u007f]*$/u);
 function isCalendarDate(value: string): boolean {
-  const [year, month, day] = value.split("-").map(Number);
+  const [year, month, day] = value.split('-').map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
   return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
   );
 }
 
@@ -552,26 +516,24 @@ const agentPlanCalendarDateSchema = z
   .string()
   .length(10)
   .regex(/^\d{4}-\d{2}-\d{2}$/u)
-  .refine(isCalendarDate, "value must be a real calendar date");
+  .refine(isCalendarDate, 'value must be a real calendar date');
 
 /** Canonical Agent Plan Date contract shared by plan.show and streaming watch. */
-export const agentPlanDateSchema = (
-  kind: "start" | "target" | "feedback_deadline",
-) =>
+export const agentPlanDateSchema = (kind: 'start' | 'target' | 'feedback_deadline') =>
   z
     .object({
       kind: z.literal(kind),
       value: agentPlanCalendarDateSchema.nullable(),
-      source: z.enum(["personal", "grade_default", "unit_default", "missing"]),
+      source: z.enum(['personal', 'grade_default', 'unit_default', 'missing']),
       editable: z.boolean(),
-      interpretation: z.literal("unit_local_calendar_date"),
+      interpretation: z.literal('unit_local_calendar_date'),
     })
     .strict()
     .superRefine((value, context) => {
-      if ((value.value === null) !== (value.source === "missing")) {
+      if ((value.value === null) !== (value.source === 'missing')) {
         context.addIssue({
-          code: "custom",
-          message: "missing date values and sources must agree",
+          code: 'custom',
+          message: 'missing date values and sources must agree',
         });
       }
     });
@@ -595,12 +557,7 @@ const agentPlanTaskSchema = z
       .nullable(),
     status: agentPlanSafeShortText,
     instantiated: z.boolean(),
-    visibility: z.enum([
-      'within_target',
-      'beyond_target',
-      'tutorial_mismatch',
-      'unknown',
-    ]),
+    visibility: z.enum(['within_target', 'beyond_target', 'tutorial_mismatch', 'unknown']),
     flexible_dates: z.boolean(),
     start: agentPlanDateSchema('start'),
     target: agentPlanDateSchema('target'),
@@ -642,14 +599,10 @@ export interface NativeAgentCommandHandlers {
   authStatus(): Promise<AgentAuthStatus>;
   projectsList(): Promise<AgentProjectsListOutput>;
   unitShow(input: AgentUnitShowInput): Promise<AgentUnitShowOutput>;
-  tutorialsStatus(
-    input: AgentTutorialsStatusInput,
-  ): Promise<AgentTutorialsStatusOutput>;
+  tutorialsStatus(input: AgentTutorialsStatusInput): Promise<AgentTutorialsStatusOutput>;
   tasksList(input: AgentTasksListInput): Promise<AgentTasksListOutput>;
   taskShow(input: AgentTaskShowInput): Promise<AgentTaskShowOutput>;
-  taskPrerequisites(
-    input: AgentTaskPrerequisitesInput,
-  ): Promise<AgentTaskPrerequisitesOutput>;
+  taskPrerequisites(input: AgentTaskPrerequisitesInput): Promise<AgentTaskPrerequisitesOutput>;
   feedbackList(input: AgentFeedbackListInput): Promise<AgentFeedbackListOutput>;
   feedbackWatch(
     input: AgentFeedbackWatchInput,
@@ -659,9 +612,7 @@ export interface NativeAgentCommandHandlers {
   taskPdf(input: AgentTaskPdfInput): Promise<AgentTaskPdfOutput>;
   submissionPdf(input: AgentSubmissionPdfInput): Promise<AgentSubmissionPdfOutput>;
   planShow(input: AgentPlanShowInput): Promise<AgentPlanShowOutput>;
-  submissionStatus(
-    input: AgentSubmissionStatusInput,
-  ): Promise<AgentSubmissionStatusOutput>;
+  submissionStatus(input: AgentSubmissionStatusInput): Promise<AgentSubmissionStatusOutput>;
 }
 
 const authStatusInputSchema = z.object({}).strict();
@@ -769,7 +720,7 @@ export function createNativeAgentCommands(
     }),
     defineAgentCommand({
       path: 'feedback.list',
-      description: 'Read one task\'s bounded, person-free feedback timeline.',
+      description: "Read one task's bounded, person-free feedback timeline.",
       policy: {
         ...readPolicy,
         risk: 'read' as const,
