@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { readFile, stat, writeFile } from 'node:fs/promises';
-import { join, } from 'node:path';
+import { join } from 'node:path';
 import { test } from 'bun:test';
 import {
   deriveMailboxId,
@@ -173,218 +173,210 @@ async function seedBrowserState(home: TestHome): Promise<void> {
   );
 }
 
-test(
-  'e2e: login with a token stores the session and the week-long refresh cookie',
-  async () => {
-    const home = await makeHome();
-    const { server, baseUrl } = await startMock((request, body) => {
-      if (request.url === '/api/auth/method') {
-        return {
-          status: 200,
-          json: { method: 'saml', redirect_to: 'https://idp.example.test/sso?SAMLRequest=x' },
-        };
-      }
-      if (request.url === '/api/auth' && request.method === 'POST') {
-        const payload = JSON.parse(body) as Record<string, unknown>;
-        assert.equal(payload.username, USERNAME);
-        assert.equal(payload.auth_token, 'one-time-e2e-token');
-        assert.equal(payload.remember, true);
-        return {
-          status: 201,
-          json: signInPayload(ACCESS_TOKEN),
-          setCookie: refreshCookiePair(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)),
-        };
-      }
-      return null;
-    });
-
-    try {
-      const method = await runCli(['auth-method', '--base-url', baseUrl, '--json'], home);
-      assert.equal(method.exitCode, 0, method.stderr);
-      assert.equal(JSON.parse(method.stdout).method, 'saml');
-
-      const login = await runCli(
-        ['login', '--auth-token', 'one-time-e2e-token', '--username', USERNAME, '--base-url', baseUrl],
-        home,
-      );
-      assert.equal(login.exitCode, 0, login.stderr);
-
-      const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
-        authToken: string;
-        baseUrl: string;
-        expiresAt?: string;
+test('e2e: login with a token stores the session and the week-long refresh cookie', async () => {
+  const home = await makeHome();
+  const { server, baseUrl } = await startMock((request, body) => {
+    if (request.url === '/api/auth/method') {
+      return {
+        status: 200,
+        json: { method: 'saml', redirect_to: 'https://idp.example.test/sso?SAMLRequest=x' },
       };
-      assert.equal(session.authToken, ACCESS_TOKEN);
-      assert.equal(session.baseUrl, baseUrl);
-      assert.ok(session.expiresAt && Date.parse(session.expiresAt) > Date.now());
-
-      const stateStats = await stat(home.browserStatePath);
-      assert.equal(stateStats.mode & 0o777, 0o600, 'browser-state must stay operator-only');
-      const state = JSON.parse(await readFile(home.browserStatePath, 'utf8')) as {
-        cookies: Array<{ name: string; value: string; expires: number }>;
+    }
+    if (request.url === '/api/auth' && request.method === 'POST') {
+      const payload = JSON.parse(body) as Record<string, unknown>;
+      assert.equal(payload.username, USERNAME);
+      assert.equal(payload.auth_token, 'one-time-e2e-token');
+      assert.equal(payload.remember, true);
+      return {
+        status: 201,
+        json: signInPayload(ACCESS_TOKEN),
+        setCookie: refreshCookiePair(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)),
       };
-      const refresh = state.cookies.find((cookie) => cookie.name === 'refresh_token');
-      const user = state.cookies.find((cookie) => cookie.name === 'username');
-      assert.equal(refresh?.value, REFRESH_TOKEN);
-      assert.equal(user?.value, USERNAME);
-      assert.ok(refresh, 'refresh cookie stored');
-      const refreshTtlDays = (refresh.expires * 1000 - Date.now()) / 86_400_000;
-      assert.ok(
-        refreshTtlDays > 6 && refreshTtlDays < 8,
-        `refresh cookie should live about a week, got ${refreshTtlDays.toFixed(2)}d`,
-      );
-    } finally {
-      server.close();
-      await cleanupHome(home);
     }
-  },
-  30_000,
-);
+    return null;
+  });
 
-test(
-  'e2e: an expired session silently renews over plain HTTP and then serves data commands',
-  async () => {
-    const home = await makeHome();
-    const { server, baseUrl, hits } = await startMock((request) => {
-      if (request.url === '/api/auth/access-token' && request.method === 'POST') {
-        const cookie = String(request.headers.cookie ?? '');
-        assert.ok(cookie.includes(`refresh_token=${REFRESH_TOKEN}`), cookie);
-        assert.ok(cookie.includes(`username=${USERNAME}`), cookie);
-        return { status: 201, json: signInPayload(RENEWED_TOKEN) };
-      }
-      if (request.url === '/api/projects') {
-        assert.equal(request.headers['auth-token'], RENEWED_TOKEN);
-        assert.equal(request.headers.username, USERNAME);
-        return {
-          status: 200,
-          json: [{ id: 101, target_grade: 0, unit: { id: 55, code: 'FIT0001' } }],
-        };
-      }
-      return null;
-    });
+  try {
+    const method = await runCli(['auth-method', '--base-url', baseUrl, '--json'], home);
+    assert.equal(method.exitCode, 0, method.stderr);
+    assert.equal(JSON.parse(method.stdout).method, 'saml');
 
-    try {
-      await seedSession(home, baseUrl, new Date(Date.now() - 60 * 1000).toISOString());
-      await seedBrowserState(home);
+    const login = await runCli(
+      [
+        'login',
+        '--auth-token',
+        'one-time-e2e-token',
+        '--username',
+        USERNAME,
+        '--base-url',
+        baseUrl,
+      ],
+      home,
+    );
+    assert.equal(login.exitCode, 0, login.stderr);
 
-      const projects = await runCli(['projects', '--json'], home);
-      assert.equal(projects.exitCode, 0, projects.stderr);
-      const parsed = JSON.parse(projects.stdout) as Array<Record<string, unknown>>;
-      assert.equal(parsed.length, 1);
-      assert.equal(parsed[0].id, 101);
+    const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
+      authToken: string;
+      baseUrl: string;
+      expiresAt?: string;
+    };
+    assert.equal(session.authToken, ACCESS_TOKEN);
+    assert.equal(session.baseUrl, baseUrl);
+    assert.ok(session.expiresAt && Date.parse(session.expiresAt) > Date.now());
 
-      assert.equal(hits.accessToken, 1, 'exactly one silent renewal over plain HTTP');
-      assert.equal(hits.projects, 1);
+    const stateStats = await stat(home.browserStatePath);
+    assert.equal(stateStats.mode & 0o777, 0o600, 'browser-state must stay operator-only');
+    const state = JSON.parse(await readFile(home.browserStatePath, 'utf8')) as {
+      cookies: Array<{ name: string; value: string; expires: number }>;
+    };
+    const refresh = state.cookies.find((cookie) => cookie.name === 'refresh_token');
+    const user = state.cookies.find((cookie) => cookie.name === 'username');
+    assert.equal(refresh?.value, REFRESH_TOKEN);
+    assert.equal(user?.value, USERNAME);
+    assert.ok(refresh, 'refresh cookie stored');
+    const refreshTtlDays = (refresh.expires * 1000 - Date.now()) / 86_400_000;
+    assert.ok(
+      refreshTtlDays > 6 && refreshTtlDays < 8,
+      `refresh cookie should live about a week, got ${refreshTtlDays.toFixed(2)}d`,
+    );
+  } finally {
+    server.close();
+    await cleanupHome(home);
+  }
+}, 30_000);
 
-      const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
-        authToken: string;
-        expiresAt?: string;
+test('e2e: an expired session silently renews over plain HTTP and then serves data commands', async () => {
+  const home = await makeHome();
+  const { server, baseUrl, hits } = await startMock((request) => {
+    if (request.url === '/api/auth/access-token' && request.method === 'POST') {
+      const cookie = String(request.headers.cookie ?? '');
+      assert.ok(cookie.includes(`refresh_token=${REFRESH_TOKEN}`), cookie);
+      assert.ok(cookie.includes(`username=${USERNAME}`), cookie);
+      return { status: 201, json: signInPayload(RENEWED_TOKEN) };
+    }
+    if (request.url === '/api/projects') {
+      assert.equal(request.headers['auth-token'], RENEWED_TOKEN);
+      assert.equal(request.headers.username, USERNAME);
+      return {
+        status: 200,
+        json: [{ id: 101, target_grade: 0, unit: { id: 55, code: 'FIT0001' } }],
       };
-      assert.equal(session.authToken, RENEWED_TOKEN);
-      assert.ok(session.expiresAt && Date.parse(session.expiresAt) > Date.now());
-    } finally {
-      server.close();
-      await cleanupHome(home);
     }
-  },
-  30_000,
-);
+    return null;
+  });
 
-test(
-  'e2e: a declined refresh cookie yields a human-verification error and preserves the credential',
-  async () => {
-    const home = await makeHome();
-    const { server, baseUrl } = await startMock((request) => {
-      if (request.url === '/api/auth/access-token' && request.method === 'POST') {
-        // Production declines a bad/absent refresh cookie with 201 + null.
-        return { status: 201, json: null };
-      }
-      if (request.url === '/api/auth/method') {
-        // No redirect_to: the broker stops before any browser-based capture.
-        return { status: 200, json: { method: 'database' } };
-      }
-      return null;
-    });
+  try {
+    await seedSession(home, baseUrl, new Date(Date.now() - 60 * 1000).toISOString());
+    await seedBrowserState(home);
 
-    try {
-      await seedSession(home, baseUrl, new Date(Date.now() - 60 * 1000).toISOString());
-      await seedBrowserState(home);
+    const projects = await runCli(['projects', '--json'], home);
+    assert.equal(projects.exitCode, 0, projects.stderr);
+    const parsed = JSON.parse(projects.stdout) as Array<Record<string, unknown>>;
+    assert.equal(parsed.length, 1);
+    assert.equal(parsed[0].id, 101);
 
-      const projects = await runCli(['projects', '--json'], home);
-      assert.notEqual(projects.exitCode, 0, 'command must fail without valid credentials');
-      assert.match(projects.stderr, /human verification/i);
+    assert.equal(hits.accessToken, 1, 'exactly one silent renewal over plain HTTP');
+    assert.equal(hits.projects, 1);
 
-      // The stored refresh credential must survive a failed silent renewal:
-      // one transient failure must never force a full re-login.
-      assert.equal(await storedRefreshToken(home), REFRESH_TOKEN);
-    } finally {
-      server.close();
-      await cleanupHome(home);
+    const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
+      authToken: string;
+      expiresAt?: string;
+    };
+    assert.equal(session.authToken, RENEWED_TOKEN);
+    assert.ok(session.expiresAt && Date.parse(session.expiresAt) > Date.now());
+  } finally {
+    server.close();
+    await cleanupHome(home);
+  }
+}, 30_000);
+
+test('e2e: a declined refresh cookie yields a human-verification error and preserves the credential', async () => {
+  const home = await makeHome();
+  const { server, baseUrl } = await startMock((request) => {
+    if (request.url === '/api/auth/access-token' && request.method === 'POST') {
+      // Production declines a bad/absent refresh cookie with 201 + null.
+      return { status: 201, json: null };
     }
-  },
-  30_000,
-);
+    if (request.url === '/api/auth/method') {
+      // No redirect_to: the broker stops before any browser-based capture.
+      return { status: 200, json: { method: 'database' } };
+    }
+    return null;
+  });
+
+  try {
+    await seedSession(home, baseUrl, new Date(Date.now() - 60 * 1000).toISOString());
+    await seedBrowserState(home);
+
+    const projects = await runCli(['projects', '--json'], home);
+    assert.notEqual(projects.exitCode, 0, 'command must fail without valid credentials');
+    assert.match(projects.stderr, /human verification/i);
+
+    // The stored refresh credential must survive a failed silent renewal:
+    // one transient failure must never force a full re-login.
+    assert.equal(await storedRefreshToken(home), REFRESH_TOKEN);
+  } finally {
+    server.close();
+    await cleanupHome(home);
+  }
+}, 30_000);
 
 /** A browser executable that does not exist: any launch attempt fails at once. */
 function missingBrowserPath(home: TestHome): string {
   return join(home.home, 'no-browser-installed');
 }
 
-test(
-  'e2e: login renews a stored refresh cookie over plain HTTP, with no browser and no /auth replay',
-  async () => {
-    const home = await makeHome();
-    const { server, baseUrl, hits } = await startMock((request) => {
-      if (request.url === '/api/auth/method') {
-        return {
-          status: 200,
-          json: { method: 'saml', redirect_to: 'https://idp.example.test/sso?SAMLRequest=x' },
-        };
-      }
-      if (request.url === '/api/auth/access-token' && request.method === 'POST') {
-        const cookie = String(request.headers.cookie ?? '');
-        assert.ok(cookie.includes(`refresh_token=${REFRESH_TOKEN}`), cookie);
-        assert.ok(cookie.includes(`username=${USERNAME}`), cookie);
-        return { status: 201, json: signInPayload(RENEWED_TOKEN) };
-      }
-      return null;
-    });
-
-    try {
-      await seedBrowserState(home);
-
-      const login = await runCli(['login', '--base-url', baseUrl, '--no-open'], home, {
-        env: {
-          ONTRACK_HEADLESS: '1',
-          ONTRACK_RELAY_URL: '',
-          ONTRACK_BROWSER_PATH: missingBrowserPath(home),
-        },
-        timeoutMs: 20_000,
-      });
-      assert.equal(login.exitCode, 0, `${login.stdout}\n${login.stderr}`);
-      assert.equal(hits.accessToken, 1, 'exactly one renewal over plain HTTP');
-      // A renewed token is already live: `POST /auth` would answer it with 419.
-      assert.equal(hits.authExchange, 0, 'nothing may be replayed through /auth');
-      assert.doesNotMatch(login.stdout, /probe failed|capture failed/i, 'no browser launch');
-
-      const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
-        authToken: string;
-        source?: string;
-        expiresAt?: string;
+test('e2e: login renews a stored refresh cookie over plain HTTP, with no browser and no /auth replay', async () => {
+  const home = await makeHome();
+  const { server, baseUrl, hits } = await startMock((request) => {
+    if (request.url === '/api/auth/method') {
+      return {
+        status: 200,
+        json: { method: 'saml', redirect_to: 'https://idp.example.test/sso?SAMLRequest=x' },
       };
-      assert.equal(session.authToken, RENEWED_TOKEN);
-      assert.equal(session.source, 'access-token');
-      assert.ok(session.expiresAt && Date.parse(session.expiresAt) > Date.now());
-
-      // The refresh credential stays in place for the next renewal.
-      assert.equal(await storedRefreshToken(home), REFRESH_TOKEN);
-    } finally {
-      server.close();
-      await cleanupHome(home);
     }
-  },
-  30_000,
-);
+    if (request.url === '/api/auth/access-token' && request.method === 'POST') {
+      const cookie = String(request.headers.cookie ?? '');
+      assert.ok(cookie.includes(`refresh_token=${REFRESH_TOKEN}`), cookie);
+      assert.ok(cookie.includes(`username=${USERNAME}`), cookie);
+      return { status: 201, json: signInPayload(RENEWED_TOKEN) };
+    }
+    return null;
+  });
+
+  try {
+    await seedBrowserState(home);
+
+    const login = await runCli(['login', '--base-url', baseUrl, '--no-open'], home, {
+      env: {
+        ONTRACK_HEADLESS: '1',
+        ONTRACK_RELAY_URL: '',
+        ONTRACK_BROWSER_PATH: missingBrowserPath(home),
+      },
+      timeoutMs: 20_000,
+    });
+    assert.equal(login.exitCode, 0, `${login.stdout}\n${login.stderr}`);
+    assert.equal(hits.accessToken, 1, 'exactly one renewal over plain HTTP');
+    // A renewed token is already live: `POST /auth` would answer it with 419.
+    assert.equal(hits.authExchange, 0, 'nothing may be replayed through /auth');
+    assert.doesNotMatch(login.stdout, /probe failed|capture failed/i, 'no browser launch');
+
+    const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
+      authToken: string;
+      source?: string;
+      expiresAt?: string;
+    };
+    assert.equal(session.authToken, RENEWED_TOKEN);
+    assert.equal(session.source, 'access-token');
+    assert.ok(session.expiresAt && Date.parse(session.expiresAt) > Date.now());
+
+    // The refresh credential stays in place for the next renewal.
+    assert.equal(await storedRefreshToken(home), REFRESH_TOKEN);
+  } finally {
+    server.close();
+    await cleanupHome(home);
+  }
+}, 30_000);
 
 /**
  * Minimal in-memory pairing relay: PUT stores, GET reads-and-deletes.
@@ -553,321 +545,289 @@ function startPairableOnTrackMock(
   });
 }
 
-test(
-  'e2e: headless login pairs through the relay and keeps the minted token instead of replaying it through /auth',
-  async () => {
-    const home = await makeHome();
-    // Production shape: the bookmarklet mints the token from
-    // /auth/access-token, so it is already an API credential and `POST /auth`
-    // answers 419 for it. Replaying it there is what used to lose the login.
-    const { server, baseUrl, hits } = await startPairableOnTrackMock({
-      exchange: 'expired',
+test('e2e: headless login pairs through the relay and keeps the minted token instead of replaying it through /auth', async () => {
+  const home = await makeHome();
+  // Production shape: the bookmarklet mints the token from
+  // /auth/access-token, so it is already an API credential and `POST /auth`
+  // answers 419 for it. Replaying it there is what used to lose the login.
+  const { server, baseUrl, hits } = await startPairableOnTrackMock({
+    exchange: 'expired',
+  });
+  const relay = await startMockRelay({ emptyMailbox: 'not-found' });
+
+  try {
+    const login = await runPairingLogin({
+      home,
+      baseUrl,
+      relayUrl: relay.relayUrl,
+      extraEnv: { ONTRACK_RELAY_URL: relay.relayUrl },
     });
-    const relay = await startMockRelay({ emptyMailbox: 'not-found' });
+    assert.equal(login.exitCode, 0, login.stderr);
+    assert.match(login.stdout, /Pairing code: [a-z2-7]{4}-/);
 
-    try {
-      const login = await runPairingLogin({
-        home,
-        baseUrl,
-        relayUrl: relay.relayUrl,
-        extraEnv: { ONTRACK_RELAY_URL: relay.relayUrl },
-      });
-      assert.equal(login.exitCode, 0, login.stderr);
-      assert.match(login.stdout, /Pairing code: [a-z2-7]{4}-/);
+    const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
+      authToken: string;
+      source?: string;
+    };
+    assert.equal(session.authToken, PAIRED_TOKEN);
+    assert.equal(session.source, 'pair-relay');
+    assert.equal(hits.authExchange, 0, '/auth must not be called for a live token');
+    assert.equal(hits.projects, 1, 'the credential must be verified exactly once');
+    // The user must be told the session is short, without being told to try
+    // something that cannot work: a minted token can never earn the cookie.
+    assert.match(login.stdout, /A paired session cannot renew itself silently/);
+  } finally {
+    server.close();
+    relay.server.close();
+    await cleanupHome(home);
+  }
+}, 30_000);
 
-      const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
-        authToken: string;
-        source?: string;
-      };
-      assert.equal(session.authToken, PAIRED_TOKEN);
-      assert.equal(session.source, 'pair-relay');
-      assert.equal(hits.authExchange, 0, '/auth must not be called for a live token');
-      assert.equal(hits.projects, 1, 'the credential must be verified exactly once');
-      // The user must be told the session is short, without being told to try
-      // something that cannot work: a minted token can never earn the cookie.
-      assert.match(login.stdout, /A paired session cannot renew itself silently/);
-    } finally {
-      server.close();
-      relay.server.close();
-      await cleanupHome(home);
-    }
-  },
-  30_000,
-);
+test('e2e: pairing falls back to the /auth exchange when OnTrack rejects the paired token', async () => {
+  const home = await makeHome();
+  // Older OnTrack shape: the bookmarklet caught the one-time token from the
+  // sign_in landing URL, so reads reject it and the exchange is the way in.
+  const { server, baseUrl, hits } = await startPairableOnTrackMock({
+    read: 'expired',
+  });
+  const relay = await startMockRelay();
 
-test(
-  'e2e: pairing falls back to the /auth exchange when OnTrack rejects the paired token',
-  async () => {
-    const home = await makeHome();
-    // Older OnTrack shape: the bookmarklet caught the one-time token from the
-    // sign_in landing URL, so reads reject it and the exchange is the way in.
-    const { server, baseUrl, hits } = await startPairableOnTrackMock({
-      read: 'expired',
+  try {
+    const login = await runPairingLogin({
+      home,
+      baseUrl,
+      relayUrl: relay.relayUrl,
+      extraEnv: { ONTRACK_RELAY_URL: relay.relayUrl },
     });
-    const relay = await startMockRelay();
+    assert.equal(login.exitCode, 0, login.stderr);
 
-    try {
-      const login = await runPairingLogin({
-        home,
-        baseUrl,
-        relayUrl: relay.relayUrl,
-        extraEnv: { ONTRACK_RELAY_URL: relay.relayUrl },
-      });
-      assert.equal(login.exitCode, 0, login.stderr);
+    const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
+      authToken: string;
+      source?: string;
+    };
+    assert.equal(session.authToken, ACCESS_TOKEN);
+    assert.equal(session.source, 'pair-relay');
+    assert.equal(hits.authExchange, 1);
+  } finally {
+    server.close();
+    relay.server.close();
+    await cleanupHome(home);
+  }
+}, 30_000);
 
-      const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
-        authToken: string;
-        source?: string;
-      };
-      assert.equal(session.authToken, ACCESS_TOKEN);
-      assert.equal(session.source, 'pair-relay');
-      assert.equal(hits.authExchange, 1);
-    } finally {
-      server.close();
-      relay.server.close();
-      await cleanupHome(home);
-    }
-  },
-  30_000,
-);
+test('e2e: a rejected paired credential fails with re-pairing guidance, not a raw 419', async () => {
+  const home = await makeHome();
+  const { server, baseUrl } = await startPairableOnTrackMock({
+    read: 'expired',
+    exchange: 'expired',
+  });
+  const relay = await startMockRelay();
 
-test(
-  'e2e: a rejected paired credential fails with re-pairing guidance, not a raw 419',
-  async () => {
-    const home = await makeHome();
-    const { server, baseUrl } = await startPairableOnTrackMock({
-      read: 'expired',
-      exchange: 'expired',
+  try {
+    const login = await runPairingLogin({
+      home,
+      baseUrl,
+      relayUrl: relay.relayUrl,
+      extraEnv: { ONTRACK_RELAY_URL: relay.relayUrl },
     });
-    const relay = await startMockRelay();
+    assert.notEqual(login.exitCode, 0);
+    assert.match(login.stderr, /rejected the paired credential/i);
+    await assert.rejects(() => stat(home.sessionPath));
+  } finally {
+    server.close();
+    relay.server.close();
+    await cleanupHome(home);
+  }
+}, 30_000);
 
-    try {
-      const login = await runPairingLogin({
-        home,
-        baseUrl,
-        relayUrl: relay.relayUrl,
-        extraEnv: { ONTRACK_RELAY_URL: relay.relayUrl },
-      });
-      assert.notEqual(login.exitCode, 0);
-      assert.match(login.stderr, /rejected the paired credential/i);
-      await assert.rejects(() => stat(home.sessionPath));
-    } finally {
-      server.close();
-      relay.server.close();
-      await cleanupHome(home);
-    }
-  },
-  30_000,
-);
+test('e2e: a bookmarklet that reports the access-token contract stores the token expiry', async () => {
+  const home = await makeHome();
+  const { server, baseUrl, hits } = await startPairableOnTrackMock({
+    exchange: 'expired',
+  });
+  const relay = await startMockRelay();
+  const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
-test(
-  'e2e: a bookmarklet that reports the access-token contract stores the token expiry',
-  async () => {
-    const home = await makeHome();
-    const { server, baseUrl, hits } = await startPairableOnTrackMock({
-      exchange: 'expired',
+  try {
+    const login = await runPairingLogin({
+      home,
+      baseUrl,
+      relayUrl: relay.relayUrl,
+      extraEnv: { ONTRACK_RELAY_URL: relay.relayUrl },
+      payload: {
+        authToken: PAIRED_TOKEN,
+        username: USERNAME,
+        expiresAt,
+        contract: 'access-token',
+      },
     });
-    const relay = await startMockRelay();
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    assert.equal(login.exitCode, 0, login.stderr);
 
-    try {
-      const login = await runPairingLogin({
-        home,
-        baseUrl,
-        relayUrl: relay.relayUrl,
-        extraEnv: { ONTRACK_RELAY_URL: relay.relayUrl },
-        payload: {
-          authToken: PAIRED_TOKEN,
-          username: USERNAME,
-          expiresAt,
-          contract: 'access-token',
-        },
-      });
-      assert.equal(login.exitCode, 0, login.stderr);
+    const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
+      authToken: string;
+      expiresAt?: string;
+    };
+    assert.equal(session.authToken, PAIRED_TOKEN);
+    assert.equal(session.expiresAt, expiresAt);
+    assert.equal(hits.authExchange, 0);
+    assert.equal(hits.projects, 1, 'a declared contract is still verified once');
+  } finally {
+    server.close();
+    relay.server.close();
+    await cleanupHome(home);
+  }
+}, 30_000);
 
-      const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
-        authToken: string;
-        expiresAt?: string;
-      };
-      assert.equal(session.authToken, PAIRED_TOKEN);
-      assert.equal(session.expiresAt, expiresAt);
-      assert.equal(hits.authExchange, 0);
-      assert.equal(hits.projects, 1, 'a declared contract is still verified once');
-    } finally {
-      server.close();
-      relay.server.close();
-      await cleanupHome(home);
-    }
-  },
-  30_000,
-);
+test('e2e: a bookmarklet that reports the legacy contract exchanges without a probe', async () => {
+  const home = await makeHome();
+  const { server, baseUrl, hits } = await startPairableOnTrackMock();
+  const relay = await startMockRelay();
 
-test(
-  'e2e: a bookmarklet that reports the legacy contract exchanges without a probe',
-  async () => {
-    const home = await makeHome();
-    const { server, baseUrl, hits } = await startPairableOnTrackMock();
-    const relay = await startMockRelay();
-
-    try {
-      const login = await runPairingLogin({
-        home,
-        baseUrl,
-        relayUrl: relay.relayUrl,
-        extraEnv: { ONTRACK_RELAY_URL: relay.relayUrl },
-        payload: {
-          authToken: PAIRED_TOKEN,
-          username: USERNAME,
-          contract: 'legacy-auth',
-        },
-      });
-      assert.equal(login.exitCode, 0, login.stderr);
-
-      const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
-        authToken: string;
-      };
-      assert.equal(session.authToken, ACCESS_TOKEN);
-      assert.equal(hits.authExchange, 1);
-      assert.equal(hits.projects, 0, 'an explicit contract needs no verification read');
-    } finally {
-      server.close();
-      relay.server.close();
-      await cleanupHome(home);
-    }
-  },
-  30_000,
-);
-
-test(
-  'e2e: a pasted landing URL is exchanged, so that paired session can renew silently',
-  async () => {
-    const home = await makeHome();
-    // The pairing page's paste box reports the legacy contract, which is the one
-    // paired path that goes through `POST /auth` and so can earn the cookie.
-    const { server, baseUrl, hits } = await startPairableOnTrackMock({
-      exchangeableToken: LANDING_TOKEN,
+  try {
+    const login = await runPairingLogin({
+      home,
+      baseUrl,
+      relayUrl: relay.relayUrl,
+      extraEnv: { ONTRACK_RELAY_URL: relay.relayUrl },
+      payload: {
+        authToken: PAIRED_TOKEN,
+        username: USERNAME,
+        contract: 'legacy-auth',
+      },
     });
-    const relay = await startMockRelay();
+    assert.equal(login.exitCode, 0, login.stderr);
 
-    try {
-      const login = await runPairingLogin({
-        home,
-        baseUrl,
-        relayUrl: relay.relayUrl,
-        extraEnv: { ONTRACK_RELAY_URL: relay.relayUrl },
-        payload: {
-          authToken: LANDING_TOKEN,
-          username: USERNAME,
-          contract: 'legacy-auth',
-        },
-      });
-      assert.equal(login.exitCode, 0, login.stderr);
+    const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
+      authToken: string;
+    };
+    assert.equal(session.authToken, ACCESS_TOKEN);
+    assert.equal(hits.authExchange, 1);
+    assert.equal(hits.projects, 0, 'an explicit contract needs no verification read');
+  } finally {
+    server.close();
+    relay.server.close();
+    await cleanupHome(home);
+  }
+}, 30_000);
 
-      const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
-        authToken: string;
-      };
-      assert.equal(session.authToken, ACCESS_TOKEN);
-      assert.equal(hits.authExchange, 1);
-      assert.equal(hits.projects, 0, 'a declared login token needs no verification read');
-      assert.match(
-        await readFile(home.browserStatePath, 'utf8'),
-        /refresh_token/,
-        'the exchange must leave the refresh cookie behind for silent renewal',
-      );
-      assert.doesNotMatch(login.stdout, /cannot renew itself silently/);
-    } finally {
-      server.close();
-      relay.server.close();
-      await cleanupHome(home);
-    }
-  },
-  30_000,
-);
+test('e2e: a pasted landing URL is exchanged, so that paired session can renew silently', async () => {
+  const home = await makeHome();
+  // The pairing page's paste box reports the legacy contract, which is the one
+  // paired path that goes through `POST /auth` and so can earn the cookie.
+  const { server, baseUrl, hits } = await startPairableOnTrackMock({
+    exchangeableToken: LANDING_TOKEN,
+  });
+  const relay = await startMockRelay();
 
-test(
-  'e2e: pairing works with --relay-url instead of the env var',
-  async () => {
-    const home = await makeHome();
-    const { server, baseUrl } = await startPairableOnTrackMock();
-    const relay = await startMockRelay();
-
-    try {
-      const login = await runPairingLogin({
-        home,
-        baseUrl,
-        relayUrl: relay.relayUrl,
-        extraArgs: ['--relay-url', relay.relayUrl],
-      });
-      assert.equal(login.exitCode, 0, login.stderr);
-      const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
-        source?: string;
-      };
-      assert.equal(session.source, 'pair-relay');
-    } finally {
-      server.close();
-      relay.server.close();
-      await cleanupHome(home);
-    }
-  },
-  30_000,
-);
-
-test(
-  'e2e: a declined stored refresh cookie falls through to sign-in without a browser probe',
-  async () => {
-    const home = await makeHome();
-    const { server, baseUrl, hits } = await startMock((request) => {
-      if (request.url === '/api/auth/method') {
-        return {
-          status: 200,
-          json: { method: 'saml', redirect_to: 'https://idp.example.test/sso?SAMLRequest=x' },
-        };
-      }
-      if (request.url === '/api/auth/access-token' && request.method === 'POST') {
-        // Production declines a bad/absent refresh cookie with 201 + null.
-        return { status: 201, json: null };
-      }
-      if (request.url === '/api/projects' && request.method === 'GET') {
-        assert.equal(request.headers['auth-token'], PAIRED_TOKEN);
-        return { status: 200, json: [] };
-      }
-      return null;
+  try {
+    const login = await runPairingLogin({
+      home,
+      baseUrl,
+      relayUrl: relay.relayUrl,
+      extraEnv: { ONTRACK_RELAY_URL: relay.relayUrl },
+      payload: {
+        authToken: LANDING_TOKEN,
+        username: USERNAME,
+        contract: 'legacy-auth',
+      },
     });
-    const relay = await startMockRelay();
+    assert.equal(login.exitCode, 0, login.stderr);
 
-    try {
-      await seedBrowserState(home);
+    const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
+      authToken: string;
+    };
+    assert.equal(session.authToken, ACCESS_TOKEN);
+    assert.equal(hits.authExchange, 1);
+    assert.equal(hits.projects, 0, 'a declared login token needs no verification read');
+    assert.match(
+      await readFile(home.browserStatePath, 'utf8'),
+      /refresh_token/,
+      'the exchange must leave the refresh cookie behind for silent renewal',
+    );
+    assert.doesNotMatch(login.stdout, /cannot renew itself silently/);
+  } finally {
+    server.close();
+    relay.server.close();
+    await cleanupHome(home);
+  }
+}, 30_000);
 
-      const login = await runPairingLogin({
-        home,
-        baseUrl,
-        relayUrl: relay.relayUrl,
-        extraEnv: {
-          ONTRACK_RELAY_URL: relay.relayUrl,
-          ONTRACK_BROWSER_PATH: missingBrowserPath(home),
-        },
-        timeoutMs: 20_000,
-      });
-      assert.equal(login.exitCode, 0, `${login.stdout}\n${login.stderr}`);
-      assert.equal(hits.accessToken, 1, 'the stored cookie is offered once over HTTP');
-      // A state that only holds a refresh cookie gives a page nothing to hand
-      // back, so a declined cookie must not cost a browser launch.
-      assert.doesNotMatch(login.stdout, /probe failed/i);
+test('e2e: pairing works with --relay-url instead of the env var', async () => {
+  const home = await makeHome();
+  const { server, baseUrl } = await startPairableOnTrackMock();
+  const relay = await startMockRelay();
 
-      const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
-        authToken: string;
+  try {
+    const login = await runPairingLogin({
+      home,
+      baseUrl,
+      relayUrl: relay.relayUrl,
+      extraArgs: ['--relay-url', relay.relayUrl],
+    });
+    assert.equal(login.exitCode, 0, login.stderr);
+    const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
+      source?: string;
+    };
+    assert.equal(session.source, 'pair-relay');
+  } finally {
+    server.close();
+    relay.server.close();
+    await cleanupHome(home);
+  }
+}, 30_000);
+
+test('e2e: a declined stored refresh cookie falls through to sign-in without a browser probe', async () => {
+  const home = await makeHome();
+  const { server, baseUrl, hits } = await startMock((request) => {
+    if (request.url === '/api/auth/method') {
+      return {
+        status: 200,
+        json: { method: 'saml', redirect_to: 'https://idp.example.test/sso?SAMLRequest=x' },
       };
-      assert.equal(session.authToken, PAIRED_TOKEN);
-      // One declined renewal is not proof the credential is dead.
-      assert.equal(await storedRefreshToken(home), REFRESH_TOKEN);
-    } finally {
-      server.close();
-      relay.server.close();
-      await cleanupHome(home);
     }
-  },
-  30_000,
-);
+    if (request.url === '/api/auth/access-token' && request.method === 'POST') {
+      // Production declines a bad/absent refresh cookie with 201 + null.
+      return { status: 201, json: null };
+    }
+    if (request.url === '/api/projects' && request.method === 'GET') {
+      assert.equal(request.headers['auth-token'], PAIRED_TOKEN);
+      return { status: 200, json: [] };
+    }
+    return null;
+  });
+  const relay = await startMockRelay();
+
+  try {
+    await seedBrowserState(home);
+
+    const login = await runPairingLogin({
+      home,
+      baseUrl,
+      relayUrl: relay.relayUrl,
+      extraEnv: {
+        ONTRACK_RELAY_URL: relay.relayUrl,
+        ONTRACK_BROWSER_PATH: missingBrowserPath(home),
+      },
+      timeoutMs: 20_000,
+    });
+    assert.equal(login.exitCode, 0, `${login.stdout}\n${login.stderr}`);
+    assert.equal(hits.accessToken, 1, 'the stored cookie is offered once over HTTP');
+    // A state that only holds a refresh cookie gives a page nothing to hand
+    // back, so a declined cookie must not cost a browser launch.
+    assert.doesNotMatch(login.stdout, /probe failed/i);
+
+    const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
+      authToken: string;
+    };
+    assert.equal(session.authToken, PAIRED_TOKEN);
+    // One declined renewal is not proof the credential is dead.
+    assert.equal(await storedRefreshToken(home), REFRESH_TOKEN);
+  } finally {
+    server.close();
+    relay.server.close();
+    await cleanupHome(home);
+  }
+}, 30_000);
 
 test('e2e: --pair conflicts and an empty relay with --pair fail fast', async () => {
   const home = await makeHome();
@@ -927,70 +887,62 @@ function runManualPasteLogin(options: {
   });
 }
 
-test(
-  'e2e: a non-interactive login that cannot obtain credentials fails instead of exiting 0',
-  async () => {
-    const home = await makeHome();
-    const { server, baseUrl } = await startMock((request) => {
-      if (request.url === '/api/auth/method') {
-        return {
-          status: 200,
-          json: { method: 'saml', redirect_to: 'https://idp.example.test/sso?SAMLRequest=x' },
-        };
-      }
-      return null;
-    });
-
-    try {
-      const login = await runManualPasteLogin({ home, baseUrl });
-      assert.notEqual(login.exitCode, 0, 'a login that saved nothing must not report success');
-      assert.match(login.stderr, /sign_in URL/);
-      assert.match(login.stderr, /\bclosed\b/i);
-      await assert.rejects(() => stat(home.sessionPath));
-    } finally {
-      server.close();
-      await cleanupHome(home);
-    }
-  },
-  30_000,
-);
-
-test(
-  'e2e: a sign_in URL piped into the manual fallback still completes login',
-  async () => {
-    const home = await makeHome();
-    const { server, baseUrl, hits } = await startMock((request, body) => {
-      if (request.url === '/api/auth/method') {
-        return {
-          status: 200,
-          json: { method: 'saml', redirect_to: 'https://idp.example.test/sso?SAMLRequest=x' },
-        };
-      }
-      if (request.url === '/api/auth' && request.method === 'POST') {
-        const payload = JSON.parse(body) as Record<string, unknown>;
-        assert.equal(payload.auth_token, LANDING_TOKEN);
-        assert.equal(payload.username, USERNAME);
-        return { status: 201, json: signInPayload(ACCESS_TOKEN) };
-      }
-      return null;
-    });
-
-    try {
-      const login = await runManualPasteLogin({
-        home,
-        baseUrl,
-        stdin: `https://ontrack.example.test/sign_in?authToken=${LANDING_TOKEN}&username=${USERNAME}\n`,
-      });
-      assert.equal(login.exitCode, 0, login.stderr);
-      assert.equal(hits.authExchange, 1);
-      const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
-        authToken: string;
+test('e2e: a non-interactive login that cannot obtain credentials fails instead of exiting 0', async () => {
+  const home = await makeHome();
+  const { server, baseUrl } = await startMock((request) => {
+    if (request.url === '/api/auth/method') {
+      return {
+        status: 200,
+        json: { method: 'saml', redirect_to: 'https://idp.example.test/sso?SAMLRequest=x' },
       };
-      assert.equal(session.authToken, ACCESS_TOKEN);
-    } finally {
-      server.close();
-      await cleanupHome(home);
     }
-  },
-  30_000,
-);
+    return null;
+  });
+
+  try {
+    const login = await runManualPasteLogin({ home, baseUrl });
+    assert.notEqual(login.exitCode, 0, 'a login that saved nothing must not report success');
+    assert.match(login.stderr, /sign_in URL/);
+    assert.match(login.stderr, /\bclosed\b/i);
+    await assert.rejects(() => stat(home.sessionPath));
+  } finally {
+    server.close();
+    await cleanupHome(home);
+  }
+}, 30_000);
+
+test('e2e: a sign_in URL piped into the manual fallback still completes login', async () => {
+  const home = await makeHome();
+  const { server, baseUrl, hits } = await startMock((request, body) => {
+    if (request.url === '/api/auth/method') {
+      return {
+        status: 200,
+        json: { method: 'saml', redirect_to: 'https://idp.example.test/sso?SAMLRequest=x' },
+      };
+    }
+    if (request.url === '/api/auth' && request.method === 'POST') {
+      const payload = JSON.parse(body) as Record<string, unknown>;
+      assert.equal(payload.auth_token, LANDING_TOKEN);
+      assert.equal(payload.username, USERNAME);
+      return { status: 201, json: signInPayload(ACCESS_TOKEN) };
+    }
+    return null;
+  });
+
+  try {
+    const login = await runManualPasteLogin({
+      home,
+      baseUrl,
+      stdin: `https://ontrack.example.test/sign_in?authToken=${LANDING_TOKEN}&username=${USERNAME}\n`,
+    });
+    assert.equal(login.exitCode, 0, login.stderr);
+    assert.equal(hits.authExchange, 1);
+    const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
+      authToken: string;
+    };
+    assert.equal(session.authToken, ACCESS_TOKEN);
+  } finally {
+    server.close();
+    await cleanupHome(home);
+  }
+}, 30_000);

@@ -39,11 +39,20 @@ test('guided external artifact access requires an exact ALLOW approval', () => {
     [],
   );
   assert.deepEqual(
-    buildExternalArtifactAuthorizationArgs(['/outside/report.pdf'], 'ALLOW', '--allow-external-file'),
+    buildExternalArtifactAuthorizationArgs(
+      ['/outside/report.pdf'],
+      'ALLOW',
+      '--allow-external-file',
+    ),
     ['--allow-external-file'],
   );
   assert.throws(
-    () => buildExternalArtifactAuthorizationArgs(['/outside/report.pdf'], 'allow', '--allow-external-file'),
+    () =>
+      buildExternalArtifactAuthorizationArgs(
+        ['/outside/report.pdf'],
+        'allow',
+        '--allow-external-file',
+      ),
     /not authorized/,
   );
 });

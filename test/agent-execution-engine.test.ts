@@ -28,19 +28,22 @@ const readPolicy = {
 
 test('engine validates input before execution and exposes schema-derived metadata', async () => {
   let executions = 0;
-  const engine = createAgentExecutionEngine([
-    defineAgentCommand({
-      path: 'fixture.echo',
-      description: 'Echo a validated fixture value.',
-      policy: readPolicy,
-      input: z.object({ value: z.string().min(1) }).strict(),
-      output: z.object({ echoed: z.string() }).strict(),
-      execute: async (input) => {
-        executions += 1;
-        return { echoed: input.value };
-      },
-    }),
-  ], { requestId: () => 'req_fixture' });
+  const engine = createAgentExecutionEngine(
+    [
+      defineAgentCommand({
+        path: 'fixture.echo',
+        description: 'Echo a validated fixture value.',
+        policy: readPolicy,
+        input: z.object({ value: z.string().min(1) }).strict(),
+        output: z.object({ echoed: z.string() }).strict(),
+        execute: async (input) => {
+          executions += 1;
+          return { echoed: input.value };
+        },
+      }),
+    ],
+    { requestId: () => 'req_fixture' },
+  );
 
   const invalid = await engine.call({
     command: 'fixture.echo',
@@ -165,10 +168,9 @@ test('engine ends a stream silently when its cancellation signal is aborted', as
     }),
   ]);
   const controller = new AbortController();
-  const iterator = engine.stream(
-    { command: 'fixture.stream', input: {} },
-    { signal: controller.signal },
-  )[Symbol.asyncIterator]();
+  const iterator = engine
+    .stream({ command: 'fixture.stream', input: {} }, { signal: controller.signal })
+    [Symbol.asyncIterator]();
 
   const pending = iterator.next();
   await startedStream;
@@ -289,10 +291,7 @@ test('engine rejects unsafe write policy combinations at registration', () => {
     execute: async () => ({ ok: true }),
   });
 
-  assert.throws(
-    () => createAgentExecutionEngine([unsafe]),
-    /Unsafe write policy/,
-  );
+  assert.throws(() => createAgentExecutionEngine([unsafe]), /Unsafe write policy/);
 });
 
 test('policy gates receive the same Zod-normalized input as execution', async () => {
@@ -327,8 +326,7 @@ test('policy gates receive the same Zod-normalized input as execution', async ()
       policyRuntime: {
         ensureAuth: async () => {},
         confirm: async (_command, input) => observed.push(input),
-        checkIdempotency: async (_command, request) =>
-          observed.push(request.input),
+        checkIdempotency: async (_command, request) => observed.push(request.input),
       },
     },
   );
@@ -505,13 +503,34 @@ test('native definitions keep safety metadata aligned with the compatibility pro
     }),
   });
 
-  assert.equal(commands.some((command) => command.path === 'plan.show'), true);
-  assert.equal(commands.some((command) => command.path === 'projects.list'), true);
-  assert.equal(commands.some((command) => command.path === 'unit.show'), true);
-  assert.equal(commands.some((command) => command.path === 'tutorials.status'), true);
-  assert.equal(commands.some((command) => command.path === 'pdf.task'), true);
-  assert.equal(commands.some((command) => command.path === 'pdf.submission'), true);
-  assert.equal(commands.some((command) => command.path === 'submission.status'), true);
+  assert.equal(
+    commands.some((command) => command.path === 'plan.show'),
+    true,
+  );
+  assert.equal(
+    commands.some((command) => command.path === 'projects.list'),
+    true,
+  );
+  assert.equal(
+    commands.some((command) => command.path === 'unit.show'),
+    true,
+  );
+  assert.equal(
+    commands.some((command) => command.path === 'tutorials.status'),
+    true,
+  );
+  assert.equal(
+    commands.some((command) => command.path === 'pdf.task'),
+    true,
+  );
+  assert.equal(
+    commands.some((command) => command.path === 'pdf.submission'),
+    true,
+  );
+  assert.equal(
+    commands.some((command) => command.path === 'submission.status'),
+    true,
+  );
 
   for (const command of commands) {
     const legacy = getCommandSpec(command.path);
@@ -521,10 +540,7 @@ test('native definitions keep safety metadata aligned with the compatibility pro
     assert.equal(command.policy.confirmation, legacy.confirmation);
     assert.equal(command.policy.idempotency, legacy.idempotency);
     assert.equal(command.policy.streaming, legacy.streaming);
-    if (
-      command.path === 'task.prerequisites' ||
-      command.path === 'submission.status'
-    ) {
+    if (command.path === 'task.prerequisites' || command.path === 'submission.status') {
       const nativeSchema = z.toJSONSchema(command.input) as {
         anyOf: Array<{ properties: Record<string, Record<string, unknown>> }>;
       };

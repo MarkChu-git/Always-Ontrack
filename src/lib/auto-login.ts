@@ -13,10 +13,10 @@ import {
   renameSync,
   rmSync,
   writeFileSync,
-} from "node:fs";
-import { randomUUID } from "node:crypto";
-import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
-import { homedir } from "node:os";
+} from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import { homedir } from 'node:os';
 import type {
   Browser,
   BrowserContext,
@@ -24,8 +24,8 @@ import type {
   Frame,
   Locator,
   Page,
-} from "playwright-core";
-import type { CredentialContract, RefreshCookieMaterial } from "./types.js";
+} from 'playwright-core';
+import type { CredentialContract, RefreshCookieMaterial } from './types.js';
 
 /**
  * Browser automation flow for Monash SSO / Okta handoff.
@@ -40,7 +40,7 @@ export interface LoginCredentials {
   authToken: string;
   username: string;
   expiresAt?: string;
-  source: "url" | "auth_request" | "auth_response" | "local_storage" | "cookie";
+  source: 'url' | 'auth_request' | 'auth_response' | 'local_storage' | 'cookie';
   contract?: CredentialContract;
   /** Refresh-cookie pair observed in the browser context, when it appeared. */
   refreshCookie?: RefreshCookieMaterial;
@@ -54,9 +54,7 @@ export interface SsoLoginOptions {
   password: string;
   timeoutMs?: number;
   headless?: boolean;
-  chooseMfaMethod?: (
-    options: MfaMethodOption[],
-  ) => Promise<number | null | undefined>;
+  chooseMfaMethod?: (options: MfaMethodOption[]) => Promise<number | null | undefined>;
   requestMfaCode?: (methodLabel: string) => Promise<string | null | undefined>;
   onMfaNumberChallenge?: (numbers: string[]) => void;
   browserAdapter?: BrowserLaunchAdapter;
@@ -73,22 +71,22 @@ export interface MfaMethodOption {
 
 /** High-level guided login lifecycle steps used by terminal callbacks. */
 export type SsoStep =
-  | "username"
-  | "password"
-  | "mfa_select"
-  | "mfa_code"
-  | "mfa_wait"
-  | "completed"
-  | "fallback";
+  | 'username'
+  | 'password'
+  | 'mfa_select'
+  | 'mfa_code'
+  | 'mfa_wait'
+  | 'completed'
+  | 'fallback';
 
 /** Categorized fallback reasons surfaced to callers and users. */
 export type SsoFallbackReason =
-  | "captcha"
-  | "unsupported_mfa"
-  | "selector_missing"
-  | "timeout"
-  | "browser_unavailable"
-  | "automation_error";
+  | 'captcha'
+  | 'unsupported_mfa'
+  | 'selector_missing'
+  | 'timeout'
+  | 'browser_unavailable'
+  | 'automation_error';
 
 /** Typed fallback error carrying reason + stage for better UX messaging. */
 export class SsoFallbackError extends Error {
@@ -98,7 +96,7 @@ export class SsoFallbackError extends Error {
     message: string,
   ) {
     super(message);
-    this.name = "SsoFallbackError";
+    this.name = 'SsoFallbackError';
   }
 }
 
@@ -141,15 +139,15 @@ class SsoCaptureDeadline {
 
   private timeoutError(): SsoFallbackError {
     return new SsoFallbackError(
-      "timeout",
-      "fallback",
-      "Timed out while waiting for the browser authentication flow.",
+      'timeout',
+      'fallback',
+      'Timed out while waiting for the browser authentication flow.',
     );
   }
 }
 
 async function closeBrowserAtMost(
-  browser: Pick<Browser, "close">,
+  browser: Pick<Browser, 'close'>,
   timeoutMs = 2_000,
 ): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -167,7 +165,7 @@ async function closeBrowserAtMost(
 
 /** Browser launch strategy selected at runtime. */
 export interface BrowserLaunchPlan {
-  source: "env" | "system" | "bundled" | "lightpanda";
+  source: 'env' | 'system' | 'bundled' | 'lightpanda';
   executablePath?: string;
 }
 
@@ -176,7 +174,7 @@ export interface BrowserLaunchAdapter {
   launch(options: {
     headless: boolean;
     executablePath?: string;
-  }): Promise<Pick<Browser, "newContext" | "close">>;
+  }): Promise<Pick<Browser, 'newContext' | 'close'>>;
   /** Present when the double also stands in for the persistent SSO profile. */
   launchPersistentContext?(
     userDataDir: string,
@@ -184,11 +182,11 @@ export interface BrowserLaunchAdapter {
   ): Promise<BrowserContext>;
 }
 
-const DEFAULT_ONTRACK_ORIGIN = "https://ontrack.infotech.monash.edu";
+const DEFAULT_ONTRACK_ORIGIN = 'https://ontrack.infotech.monash.edu';
 
 /** Type guard for non-empty string-like values. */
 function hasValue(value: unknown): value is string {
-  return typeof value === "string" && value.trim().length > 0;
+  return typeof value === 'string' && value.trim().length > 0;
 }
 
 /** True only when a URL belongs to the exact OnTrack origin being authenticated. */
@@ -201,17 +199,14 @@ function isTargetOnTrackUrl(urlValue: string, targetOrigin: string): boolean {
 }
 
 /** True only for an auth endpoint on the exact OnTrack origin. */
-function isTargetOnTrackAuthUrl(
-  urlValue: string,
-  targetOrigin: string,
-): boolean {
+function isTargetOnTrackAuthUrl(urlValue: string, targetOrigin: string): boolean {
   if (!isTargetOnTrackUrl(urlValue, targetOrigin)) {
     return false;
   }
 
   return (
-    new URL(urlValue).pathname === "/api/auth" ||
-    new URL(urlValue).pathname.startsWith("/api/auth/")
+    new URL(urlValue).pathname === '/api/auth' ||
+    new URL(urlValue).pathname.startsWith('/api/auth/')
   );
 }
 
@@ -225,15 +220,15 @@ export function extractCredentialsFromUrl(
     if (url.origin !== new URL(targetOrigin).origin) {
       return null;
     }
-    const authToken = url.searchParams.get("authToken");
-    const username = url.searchParams.get("username");
+    const authToken = url.searchParams.get('authToken');
+    const username = url.searchParams.get('username');
     if (!hasValue(authToken) || !hasValue(username)) {
       return null;
     }
     return {
       authToken,
       username,
-      source: "url",
+      source: 'url',
     };
   } catch {
     return null;
@@ -241,10 +236,8 @@ export function extractCredentialsFromUrl(
 }
 
 /** Parse `/api/auth` request/response payload variants into common credential shape. */
-export function extractCredentialsFromAuthPayload(
-  payload: unknown,
-): LoginCredentials | null {
-  if (!payload || typeof payload !== "object") {
+export function extractCredentialsFromAuthPayload(payload: unknown): LoginCredentials | null {
+  if (!payload || typeof payload !== 'object') {
     return null;
   }
 
@@ -257,7 +250,7 @@ export function extractCredentialsFromAuthPayload(
   const username = hasValue(record.username) ? record.username : null;
   const user = record.user;
   const nestedUsername =
-    user && typeof user === "object"
+    user && typeof user === 'object'
       ? extractUsernameFromUserRecord(user as Record<string, unknown>)
       : null;
   const expiresAt = hasValue(record.auth_token_expiry)
@@ -274,7 +267,7 @@ export function extractCredentialsFromAuthPayload(
     authToken,
     username: username ?? nestedUsername!,
     ...(expiresAt ? { expiresAt } : {}),
-    source: "auth_request",
+    source: 'auth_request',
   };
 }
 
@@ -291,17 +284,13 @@ export function extractCredentialsFromCookieJar(
   }
 
   const belongsToTargetHost = (cookie: { domain?: string }): boolean => {
-    const cookieDomain = cookie.domain?.trim().toLowerCase().replace(/^\./, "");
-    return Boolean(
-      cookieDomain && cookieDomain === targetHostname.toLowerCase(),
-    );
+    const cookieDomain = cookie.domain?.trim().toLowerCase().replace(/^\./, '');
+    return Boolean(cookieDomain && cookieDomain === targetHostname.toLowerCase());
   };
 
   const find = (names: string[]): string | undefined => {
     for (const name of names) {
-      const hit = cookies.find(
-        (cookie) => cookie.name === name && belongsToTargetHost(cookie),
-      );
+      const hit = cookies.find((cookie) => cookie.name === name && belongsToTargetHost(cookie));
       if (hit?.value) {
         return hit.value;
       }
@@ -309,8 +298,8 @@ export function extractCredentialsFromCookieJar(
     return undefined;
   };
 
-  const authToken = find(["authToken", "auth_token", "Auth-Token"]);
-  const username = find(["username", "Username"]);
+  const authToken = find(['authToken', 'auth_token', 'Auth-Token']);
+  const username = find(['username', 'Username']);
   if (!authToken || !username) {
     return null;
   }
@@ -318,7 +307,7 @@ export function extractCredentialsFromCookieJar(
   return {
     authToken,
     username,
-    source: "cookie",
+    source: 'cookie',
   };
 }
 
@@ -332,10 +321,8 @@ function extractCredentialsFromRequestHeaders(
   }
 
   const authToken =
-    normalized.get("auth-token") ||
-    normalized.get("auth_token") ||
-    normalized.get("authtoken");
-  const username = normalized.get("username");
+    normalized.get('auth-token') || normalized.get('auth_token') || normalized.get('authtoken');
+  const username = normalized.get('username');
   if (!authToken || !username) {
     return null;
   }
@@ -343,7 +330,7 @@ function extractCredentialsFromRequestHeaders(
   return {
     authToken,
     username,
-    source: "auth_request",
+    source: 'auth_request',
   };
 }
 
@@ -351,50 +338,42 @@ function extractCredentialsFromRequestHeaders(
 function candidateBrowserPaths(): string[] {
   const paths: string[] = [];
 
-  if (process.platform === "darwin") {
+  if (process.platform === 'darwin') {
     paths.push(
-      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-      "/Applications/Chromium.app/Contents/MacOS/Chromium",
-      "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-      "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      '/Applications/Chromium.app/Contents/MacOS/Chromium',
+      '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+      '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
     );
-  } else if (process.platform === "win32") {
+  } else if (process.platform === 'win32') {
     const local = process.env.LOCALAPPDATA;
     const programFiles = process.env.PROGRAMFILES;
-    const programFilesX86 = process.env["PROGRAMFILES(X86)"];
+    const programFilesX86 = process.env['PROGRAMFILES(X86)'];
     const windowsCandidates = [
-      local
-        ? join(local, "Google", "Chrome", "Application", "chrome.exe")
-        : undefined,
+      local ? join(local, 'Google', 'Chrome', 'Application', 'chrome.exe') : undefined,
       programFiles
-        ? join(programFiles, "Google", "Chrome", "Application", "chrome.exe")
+        ? join(programFiles, 'Google', 'Chrome', 'Application', 'chrome.exe')
         : undefined,
       programFilesX86
-        ? join(programFilesX86, "Google", "Chrome", "Application", "chrome.exe")
+        ? join(programFilesX86, 'Google', 'Chrome', 'Application', 'chrome.exe')
         : undefined,
       programFiles
-        ? join(programFiles, "Microsoft", "Edge", "Application", "msedge.exe")
+        ? join(programFiles, 'Microsoft', 'Edge', 'Application', 'msedge.exe')
         : undefined,
       programFilesX86
-        ? join(
-            programFilesX86,
-            "Microsoft",
-            "Edge",
-            "Application",
-            "msedge.exe",
-          )
+        ? join(programFilesX86, 'Microsoft', 'Edge', 'Application', 'msedge.exe')
         : undefined,
     ].filter((item): item is string => Boolean(item));
     paths.push(...windowsCandidates);
   } else {
     paths.push(
-      "/usr/bin/google-chrome-stable",
-      "/usr/bin/google-chrome",
-      "/usr/bin/chromium",
-      "/usr/bin/chromium-browser",
-      "/snap/bin/chromium",
-      "/opt/google/chrome/chrome",
-      "/opt/microsoft/msedge/msedge",
+      '/usr/bin/google-chrome-stable',
+      '/usr/bin/google-chrome',
+      '/usr/bin/chromium',
+      '/usr/bin/chromium-browser',
+      '/snap/bin/chromium',
+      '/opt/google/chrome/chrome',
+      '/opt/microsoft/msedge/msedge',
     );
   }
 
@@ -409,9 +388,9 @@ function resolveLightpandaExecutable(
   const explicit = env.ONTRACK_LIGHTPANDA_PATH?.trim();
   if (!explicit || !isAbsolute(explicit)) {
     throw new SsoFallbackError(
-      "browser_unavailable",
-      "fallback",
-      "Experimental Lightpanda requires ONTRACK_LIGHTPANDA_PATH to be an explicit absolute path.",
+      'browser_unavailable',
+      'fallback',
+      'Experimental Lightpanda requires ONTRACK_LIGHTPANDA_PATH to be an explicit absolute path.',
     );
   }
 
@@ -419,8 +398,8 @@ function resolveLightpandaExecutable(
   // codeql[js/path-injection]
   if (!fileExists(explicit)) {
     throw new SsoFallbackError(
-      "browser_unavailable",
-      "fallback",
+      'browser_unavailable',
+      'fallback',
       `ONTRACK_LIGHTPANDA_PATH points to a missing executable: ${explicit}`,
     );
   }
@@ -432,16 +411,16 @@ export function resolveBrowserLaunchPlan(
   env: NodeJS.ProcessEnv = process.env,
   fileExists: (path: string) => boolean = existsSync,
 ): BrowserLaunchPlan {
-  if (env.ONTRACK_BROWSER?.trim().toLowerCase() === "lightpanda") {
-    if (env.ONTRACK_EXPERIMENTAL_LIGHTPANDA?.trim() !== "1") {
+  if (env.ONTRACK_BROWSER?.trim().toLowerCase() === 'lightpanda') {
+    if (env.ONTRACK_EXPERIMENTAL_LIGHTPANDA?.trim() !== '1') {
       throw new SsoFallbackError(
-        "browser_unavailable",
-        "fallback",
-        "Experimental Lightpanda requires the additional ONTRACK_EXPERIMENTAL_LIGHTPANDA=1 opt-in.",
+        'browser_unavailable',
+        'fallback',
+        'Experimental Lightpanda requires the additional ONTRACK_EXPERIMENTAL_LIGHTPANDA=1 opt-in.',
       );
     }
     return {
-      source: "lightpanda",
+      source: 'lightpanda',
       executablePath: resolveLightpandaExecutable(env, fileExists),
     };
   }
@@ -452,13 +431,13 @@ export function resolveBrowserLaunchPlan(
     // codeql[js/path-injection]
     if (!fileExists(explicitBrowser)) {
       throw new SsoFallbackError(
-        "browser_unavailable",
-        "fallback",
+        'browser_unavailable',
+        'fallback',
         `ONTRACK_BROWSER_PATH points to a missing executable: ${explicitBrowser}`,
       );
     }
     return {
-      source: "env",
+      source: 'env',
       executablePath: explicitBrowser,
     };
   }
@@ -468,22 +447,22 @@ export function resolveBrowserLaunchPlan(
     // codeql[js/path-injection]
     if (fileExists(path)) {
       return {
-        source: "system",
+        source: 'system',
         executablePath: path,
       };
     }
   }
 
   return {
-    source: "bundled",
+    source: 'bundled',
   };
 }
 
 /** Human-readable remediation when no launchable browser is found. */
 function browserInstallHint(): string {
   return (
-    "No browser executable found. Install Chrome/Chromium/Edge, install a reviewed Playwright Chromium runtime manually, " +
-    "or set ONTRACK_BROWSER_PATH."
+    'No browser executable found. Install Chrome/Chromium/Edge, install a reviewed Playwright Chromium runtime manually, ' +
+    'or set ONTRACK_BROWSER_PATH.'
   );
 }
 
@@ -496,9 +475,7 @@ function isMissingDisplayServerError(message: string): boolean {
 
 /** Detect launch failures caused by missing shared system libraries. */
 function isMissingSharedLibraryError(message: string): boolean {
-  return /error while loading shared libraries|cannot open shared object file/i.test(
-    message,
-  );
+  return /error while loading shared libraries|cannot open shared object file/i.test(message);
 }
 
 /** Map unknown automation failures to high-level fallback reasons for CLI messaging. */
@@ -508,33 +485,31 @@ export function classifySsoFallback(error: unknown): SsoFallbackReason {
   }
 
   const message =
-    error instanceof Error
-      ? error.message.toLowerCase()
-      : String(error).toLowerCase();
-  if (message.includes("captcha")) {
-    return "captcha";
+    error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+  if (message.includes('captcha')) {
+    return 'captcha';
   }
   if (
-    message.includes("unsupported mfa") ||
-    message.includes("webauthn") ||
-    message.includes("email")
+    message.includes('unsupported mfa') ||
+    message.includes('webauthn') ||
+    message.includes('email')
   ) {
-    return "unsupported_mfa";
+    return 'unsupported_mfa';
   }
   if (
-    message.includes("selector") ||
-    message.includes("username field") ||
-    message.includes("password field")
+    message.includes('selector') ||
+    message.includes('username field') ||
+    message.includes('password field')
   ) {
-    return "selector_missing";
+    return 'selector_missing';
   }
-  if (message.includes("timeout")) {
-    return "timeout";
+  if (message.includes('timeout')) {
+    return 'timeout';
   }
-  if (message.includes("browser")) {
-    return "browser_unavailable";
+  if (message.includes('browser')) {
+    return 'browser_unavailable';
   }
-  return "automation_error";
+  return 'automation_error';
 }
 
 /** Safe JSON parsing helper for intercepted request/response payloads. */
@@ -551,17 +526,12 @@ function extractCredentialsFromUnknownObject(
   value: unknown,
   depth: number = 0,
 ): { authToken?: string; username?: string } {
-  if (!value || typeof value !== "object" || depth > 6) {
+  if (!value || typeof value !== 'object' || depth > 6) {
     return {};
   }
 
-  const tokenKeys = new Set([
-    "authenticationtoken",
-    "auth_token",
-    "authtoken",
-    "auth-token",
-  ]);
-  const usernameKeys = new Set(["username", "user_name", "login"]);
+  const tokenKeys = new Set(['authenticationtoken', 'auth_token', 'authtoken', 'auth-token']);
+  const usernameKeys = new Set(['username', 'user_name', 'login']);
   let authToken: string | undefined;
   let username: string | undefined;
 
@@ -580,7 +550,7 @@ function extractCredentialsFromUnknownObject(
       return;
     }
 
-    if (typeof node !== "object") {
+    if (typeof node !== 'object') {
       return;
     }
 
@@ -612,7 +582,7 @@ function extractCredentialsFromUnknownObject(
 
 /** Snapshot of one browser storage key/value pair used during session reuse probing. */
 interface BrowserStorageEntry {
-  scope: "local" | "session";
+  scope: 'local' | 'session';
   key: string;
   value: string;
 }
@@ -625,7 +595,7 @@ function normalizeStorageStringValue(raw: string): string | null {
 
   const trimmed = raw.trim();
   const parsed = tryParseJson(trimmed);
-  if (typeof parsed === "string" && hasValue(parsed)) {
+  if (typeof parsed === 'string' && hasValue(parsed)) {
     return parsed.trim();
   }
 
@@ -633,9 +603,7 @@ function normalizeStorageStringValue(raw: string): string | null {
 }
 
 /** Parse username-ish fields from user objects that OnTrack stores in browser storage. */
-function extractUsernameFromUserRecord(
-  record: Record<string, unknown>,
-): string | null {
+function extractUsernameFromUserRecord(record: Record<string, unknown>): string | null {
   const candidates = [
     record.username,
     record.user_name,
@@ -678,7 +646,7 @@ export function extractCredentialsFromStorageEntries(
 
   // 1) Exact-key extraction for known OnTrack keys (most reliable + fastest).
   for (const entry of normalizedEntries) {
-    if (entry.normalizedKey === "doubtfire_credentials_token") {
+    if (entry.normalizedKey === 'doubtfire_credentials_token') {
       authToken = normalizeStorageStringValue(entry.value);
       if (authToken) {
         break;
@@ -687,15 +655,13 @@ export function extractCredentialsFromStorageEntries(
   }
 
   for (const entry of normalizedEntries) {
-    if (entry.normalizedKey !== "doubtfire_user") {
+    if (entry.normalizedKey !== 'doubtfire_user') {
       continue;
     }
 
     const parsed = tryParseJson(entry.value);
-    if (parsed && typeof parsed === "object") {
-      username = extractUsernameFromUserRecord(
-        parsed as Record<string, unknown>,
-      );
+    if (parsed && typeof parsed === 'object') {
+      username = extractUsernameFromUserRecord(parsed as Record<string, unknown>);
       if (!username) {
         const extracted = extractCredentialsFromUnknownObject(parsed);
         username = extracted.username ?? null;
@@ -713,17 +679,12 @@ export function extractCredentialsFromStorageEntries(
   for (const entry of normalizedEntries) {
     if (
       !authToken &&
-      ["auth_token", "authtoken", "auth-token", "authenticationtoken"].includes(
-        entry.normalizedKey,
-      )
+      ['auth_token', 'authtoken', 'auth-token', 'authenticationtoken'].includes(entry.normalizedKey)
     ) {
       authToken = normalizeStorageStringValue(entry.value);
     }
 
-    if (
-      !username &&
-      ["username", "user_name", "login", "email"].includes(entry.normalizedKey)
-    ) {
+    if (!username && ['username', 'user_name', 'login', 'email'].includes(entry.normalizedKey)) {
       username = normalizeStorageStringValue(entry.value);
     }
   }
@@ -732,7 +693,7 @@ export function extractCredentialsFromStorageEntries(
   if (!authToken || !username) {
     for (const entry of normalizedEntries) {
       const parsed = tryParseJson(entry.value);
-      if (!parsed || typeof parsed !== "object") {
+      if (!parsed || typeof parsed !== 'object') {
         continue;
       }
 
@@ -757,7 +718,7 @@ export function extractCredentialsFromStorageEntries(
   return {
     authToken,
     username,
-    source: "local_storage",
+    source: 'local_storage',
   };
 }
 
@@ -768,9 +729,9 @@ async function extractCredentialsFromLocalStorage(page: {
   try {
     const data = await page.evaluate(() => {
       try {
-        const collect = (storage: Storage, scope: "local" | "session") => {
+        const collect = (storage: Storage, scope: 'local' | 'session') => {
           const out: Array<{
-            scope: "local" | "session";
+            scope: 'local' | 'session';
             key: string;
             value: string;
           }> = [];
@@ -787,10 +748,7 @@ async function extractCredentialsFromLocalStorage(page: {
           return out;
         };
 
-        return [
-          ...collect(localStorage, "local"),
-          ...collect(sessionStorage, "session"),
-        ];
+        return [...collect(localStorage, 'local'), ...collect(sessionStorage, 'session')];
       } catch {
         return null;
       }
@@ -833,7 +791,7 @@ export interface SystemBrowserProfileLocation {
 }
 
 type PersistentContextLaunchOptions = Parameters<
-  typeof import("playwright-core").chromium.launchPersistentContext
+  typeof import('playwright-core').chromium.launchPersistentContext
 >[1];
 
 interface SystemBrowserProfileAdapter {
@@ -858,25 +816,21 @@ export function resolveBrowserSessionStatePath(
   }
 
   if (env.XDG_CONFIG_HOME) {
-    return join(env.XDG_CONFIG_HOME, "ontrack-cli", "browser-state.json");
+    return join(env.XDG_CONFIG_HOME, 'ontrack-cli', 'browser-state.json');
   }
 
-  if (platform === "win32" && env.APPDATA) {
-    return join(env.APPDATA, "ontrack-cli", "browser-state.json");
+  if (platform === 'win32' && env.APPDATA) {
+    return join(env.APPDATA, 'ontrack-cli', 'browser-state.json');
   }
 
-  return join(home, ".config", "ontrack-cli", "browser-state.json");
+  return join(home, '.config', 'ontrack-cli', 'browser-state.json');
 }
 
 let browserSessionStatePathForTests: string | undefined;
 
 /** @internal Isolate browser-state filesystem tests without production env paths. */
-export function setBrowserSessionStatePathForTests(
-  storagePath: string | undefined,
-): void {
-  browserSessionStatePathForTests = storagePath
-    ? resolve(storagePath)
-    : undefined;
+export function setBrowserSessionStatePathForTests(storagePath: string | undefined): void {
+  browserSessionStatePathForTests = storagePath ? resolve(storagePath) : undefined;
 }
 
 /**
@@ -889,17 +843,15 @@ function resolveManagedBrowserSessionStatePath(): string {
     return browserSessionStatePathForTests;
   }
   const home = homedir();
-  return process.platform === "win32"
-    ? join(home, "AppData", "Roaming", "ontrack-cli", "browser-state.json")
-    : join(home, ".config", "ontrack-cli", "browser-state.json");
+  return process.platform === 'win32'
+    ? join(home, 'AppData', 'Roaming', 'ontrack-cli', 'browser-state.json')
+    : join(home, '.config', 'ontrack-cli', 'browser-state.json');
 }
 
 let ssoBrowserProfileDirForTests: string | undefined;
 
 /** @internal Isolate SSO-profile tests from the operator's real profile. */
-export function setSsoBrowserProfileDirForTests(
-  profileDir: string | undefined,
-): void {
+export function setSsoBrowserProfileDirForTests(profileDir: string | undefined): void {
   ssoBrowserProfileDirForTests = profileDir ? resolve(profileDir) : undefined;
 }
 
@@ -915,16 +867,14 @@ function resolveManagedSsoBrowserProfileDir(): string {
     return ssoBrowserProfileDirForTests;
   }
   const home = homedir();
-  return process.platform === "win32"
-    ? join(home, "AppData", "Roaming", "ontrack-cli", "sso-browser-profile")
-    : join(home, ".config", "ontrack-cli", "sso-browser-profile");
+  return process.platform === 'win32'
+    ? join(home, 'AppData', 'Roaming', 'ontrack-cli', 'sso-browser-profile')
+    : join(home, '.config', 'ontrack-cli', 'sso-browser-profile');
 }
 
 /** `ONTRACK_SSO_PROFILE=ephemeral` signs in with a throwaway browser every time. */
-function isSsoBrowserProfileEnabled(
-  env: NodeJS.ProcessEnv = process.env,
-): boolean {
-  return env.ONTRACK_SSO_PROFILE?.trim().toLowerCase() !== "ephemeral";
+function isSsoBrowserProfileEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.ONTRACK_SSO_PROFILE?.trim().toLowerCase() !== 'ephemeral';
 }
 
 /**
@@ -953,12 +903,11 @@ function preparePrivateSsoBrowserProfileDir(): string | null {
     if (
       !metadata.isDirectory() ||
       metadata.isSymbolicLink() ||
-      (typeof process.getuid === "function" &&
-        metadata.uid !== process.getuid())
+      (typeof process.getuid === 'function' && metadata.uid !== process.getuid())
     ) {
       return null;
     }
-    if (process.platform !== "win32") {
+    if (process.platform !== 'win32') {
       // codeql[js/path-injection]
       chmodSync(profileDir, 0o700);
     }
@@ -994,9 +943,7 @@ function clearSsoBrowserProfile(): void {
  * The filename is fixed and the directory is canonicalized inside the local
  * operator's home before any atomic state operation receives it.
  */
-function resolveTrustedExistingBrowserSessionStateLocation(
-  targetOrigin: string,
-): {
+function resolveTrustedExistingBrowserSessionStateLocation(targetOrigin: string): {
   stateDirectory: string;
   storagePath: string;
   directoryDevice: number;
@@ -1004,44 +951,34 @@ function resolveTrustedExistingBrowserSessionStateLocation(
 } | null {
   const trustedRoot = realpathSync(homedir());
   const configuredPath = resolve(resolveManagedBrowserSessionStatePath());
-  if (basename(configuredPath) !== "browser-state.json") {
-    throw new Error(
-      "Refusing to reuse a browser-state file with an unexpected name.",
-    );
+  if (basename(configuredPath) !== 'browser-state.json') {
+    throw new Error('Refusing to reuse a browser-state file with an unexpected name.');
   }
 
   let stateDirectory: string;
   try {
     stateDirectory = realpathSync(dirname(configuredPath));
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       return null;
     }
     throw error;
   }
 
   const trustedPrefix = `${trustedRoot}${sep}`;
-  if (
-    stateDirectory !== trustedRoot &&
-    !stateDirectory.startsWith(trustedPrefix)
-  ) {
-    throw new Error(
-      "Refusing to reuse browser state outside the local operator home.",
-    );
+  if (stateDirectory !== trustedRoot && !stateDirectory.startsWith(trustedPrefix)) {
+    throw new Error('Refusing to reuse browser state outside the local operator home.');
   }
   const directoryMetadata = lstatSync(stateDirectory);
   if (
     !directoryMetadata.isDirectory() ||
     directoryMetadata.isSymbolicLink() ||
-    (process.platform !== "win32" && (directoryMetadata.mode & 0o077) !== 0) ||
-    (typeof process.getuid === "function" &&
-      directoryMetadata.uid !== process.getuid())
+    (process.platform !== 'win32' && (directoryMetadata.mode & 0o077) !== 0) ||
+    (typeof process.getuid === 'function' && directoryMetadata.uid !== process.getuid())
   ) {
-    throw new Error(
-      "Refusing to reuse browser state from a non-private directory.",
-    );
+    throw new Error('Refusing to reuse browser state from a non-private directory.');
   }
-  const storagePath = join(stateDirectory, "browser-state.json");
+  const storagePath = join(stateDirectory, 'browser-state.json');
   const location: TrustedBrowserSessionStateLocation = {
     stateDirectory,
     storagePath,
@@ -1052,7 +989,7 @@ function resolveTrustedExistingBrowserSessionStateLocation(
   try {
     storageMetadata = lstatSync(storagePath);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       if (!recoverOrphanedBrowserSessionState(location, targetOrigin)) {
         return null;
       }
@@ -1065,9 +1002,7 @@ function resolveTrustedExistingBrowserSessionStateLocation(
     }
   }
   if (!storageMetadata.isFile() || storageMetadata.isSymbolicLink()) {
-    throw new Error(
-      "Refusing to reuse a non-regular browser-state file.",
-    );
+    throw new Error('Refusing to reuse a non-regular browser-state file.');
   }
   return location;
 }
@@ -1092,12 +1027,10 @@ function assertTrustedBrowserSessionStateDirectory(
     metadata.isSymbolicLink() ||
     metadata.dev !== location.directoryDevice ||
     metadata.ino !== location.directoryInode ||
-    (process.platform !== "win32" && (metadata.mode & 0o077) !== 0) ||
-    (typeof process.getuid === "function" && metadata.uid !== process.getuid())
+    (process.platform !== 'win32' && (metadata.mode & 0o077) !== 0) ||
+    (typeof process.getuid === 'function' && metadata.uid !== process.getuid())
   ) {
-    throw new Error(
-      "Browser-state directory identity or private permissions changed.",
-    );
+    throw new Error('Browser-state directory identity or private permissions changed.');
   }
 }
 
@@ -1117,15 +1050,15 @@ function recoverOrphanedBrowserSessionState(
       const path = join(location.stateDirectory, name);
       try {
         const metadata = lstatSync(path);
-        return metadata.isFile() &&
-          !metadata.isSymbolicLink() &&
-          metadata.mtimeMs <= orphanCutoff
-          ? [{
-              path,
-              modifiedAt: metadata.mtimeMs,
-              dev: metadata.dev,
-              ino: metadata.ino,
-            }]
+        return metadata.isFile() && !metadata.isSymbolicLink() && metadata.mtimeMs <= orphanCutoff
+          ? [
+              {
+                path,
+                modifiedAt: metadata.mtimeMs,
+                dev: metadata.dev,
+                ino: metadata.ino,
+              },
+            ]
           : [];
       } catch {
         return [];
@@ -1139,10 +1072,7 @@ function recoverOrphanedBrowserSessionState(
     let state: BrowserStorageState | undefined;
     try {
       const pathMetadata = lstatSync(candidate.path);
-      descriptor = openSync(
-        candidate.path,
-        constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
-      );
+      descriptor = openSync(candidate.path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
       const descriptorMetadata = fstatSync(descriptor);
       if (
         pathMetadata.isFile() &&
@@ -1151,7 +1081,7 @@ function recoverOrphanedBrowserSessionState(
         pathMetadata.dev === descriptorMetadata.dev &&
         pathMetadata.ino === descriptorMetadata.ino
       ) {
-        const parsed = JSON.parse(readFileSync(descriptor, "utf8")) as unknown;
+        const parsed = JSON.parse(readFileSync(descriptor, 'utf8')) as unknown;
         if (isBrowserStorageState(parsed)) {
           const filtered = filterBrowserSessionState(parsed, targetOrigin);
           if (hasReusableBrowserSessionState(filtered)) {
@@ -1169,11 +1099,7 @@ function recoverOrphanedBrowserSessionState(
     if (state) {
       writeBrowserSessionStateIfAbsent(location, state);
     }
-    removeBrowserSessionStateEntryIfSame(
-      location,
-      candidate.path,
-      candidate,
-    );
+    removeBrowserSessionStateEntryIfSame(location, candidate.path, candidate);
     if (state) {
       return true;
     }
@@ -1196,11 +1122,7 @@ function removeBrowserSessionStateEntryIfSame(
   } catch {
     return false;
   }
-  if (
-    current.isSymbolicLink() ||
-    current.dev !== expected.dev ||
-    current.ino !== expected.ino
-  ) {
+  if (current.isSymbolicLink() || current.dev !== expected.dev || current.ino !== expected.ino) {
     return false;
   }
   rmSync(path);
@@ -1217,14 +1139,11 @@ function writeBrowserSessionStateIfAbsent(
   try {
     descriptor = openSync(
       location.storagePath,
-      constants.O_WRONLY |
-        constants.O_CREAT |
-        constants.O_EXCL |
-        (constants.O_NOFOLLOW ?? 0),
+      constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0),
       0o600,
     );
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
       // A concurrent process already published a newer generation.
       return;
     }
@@ -1237,7 +1156,7 @@ function writeBrowserSessionStateIfAbsent(
   const descriptorMetadata = fstatSync(descriptor);
   let writeFailure: unknown;
   try {
-    writeFileSync(descriptor, serialized, "utf8");
+    writeFileSync(descriptor, serialized, 'utf8');
   } catch (error) {
     writeFailure = error;
   }
@@ -1254,12 +1173,8 @@ function writeBrowserSessionStateIfAbsent(
     );
     throw new Error(
       `Unable to write private browser state${
-        removed ? "" : " and safely remove the partial file"
-      }: ${
-        writeFailure instanceof Error
-          ? writeFailure.message
-          : String(writeFailure)
-      }`,
+        removed ? '' : ' and safely remove the partial file'
+      }: ${writeFailure instanceof Error ? writeFailure.message : String(writeFailure)}`,
     );
   }
 }
@@ -1276,24 +1191,24 @@ export function clearBrowserSessionState(storagePath?: string): void {
   // codeql[js/path-injection]
   const metadata = lstatSync(path);
   if (!metadata.isFile() || metadata.isSymbolicLink()) {
-    throw new Error("Refusing to remove a non-regular browser-state path.");
+    throw new Error('Refusing to remove a non-regular browser-state path.');
   }
 
   let state: unknown;
   try {
     // The parsed shape is allowlisted below before the same path may be removed.
     // codeql[js/path-injection]
-    state = JSON.parse(readFileSync(path, "utf8"));
+    state = JSON.parse(readFileSync(path, 'utf8'));
   } catch {
-    throw new Error("Refusing to remove an invalid browser-state file.");
+    throw new Error('Refusing to remove an invalid browser-state file.');
   }
   if (
     !state ||
-    typeof state !== "object" ||
+    typeof state !== 'object' ||
     !Array.isArray((state as { cookies?: unknown }).cookies) ||
     !Array.isArray((state as { origins?: unknown }).origins)
   ) {
-    throw new Error("Refusing to remove an invalid browser-state file.");
+    throw new Error('Refusing to remove an invalid browser-state file.');
   }
   // The same lstat-checked and shape-validated file is removed; directories and symlinks fail.
   // codeql[js/path-injection]
@@ -1320,10 +1235,7 @@ function clearLegacyBrowserSessionState(): void {
   const legacyPath = resolve(resolveBrowserSessionStatePath());
   const trustedRoot = realpathSync(homedir());
   const trustedPrefix = `${trustedRoot}${sep}`;
-  if (
-    legacyPath === managedPath ||
-    basename(legacyPath) !== "browser-state.json"
-  ) {
+  if (legacyPath === managedPath || basename(legacyPath) !== 'browser-state.json') {
     return;
   }
   let legacyDirectory: string;
@@ -1332,16 +1244,10 @@ function clearLegacyBrowserSessionState(): void {
   } catch {
     return;
   }
-  if (
-    legacyDirectory !== trustedRoot &&
-    !legacyDirectory.startsWith(trustedPrefix)
-  ) {
+  if (legacyDirectory !== trustedRoot && !legacyDirectory.startsWith(trustedPrefix)) {
     return;
   }
-  const canonicalLegacyPath = join(
-    legacyDirectory,
-    "browser-state.json",
-  );
+  const canonicalLegacyPath = join(legacyDirectory, 'browser-state.json');
   try {
     clearBrowserSessionState(canonicalLegacyPath);
   } catch {
@@ -1358,85 +1264,67 @@ export function resolveSystemBrowserUserDataDirs(
   platform: NodeJS.Platform = process.platform,
   home: string = homedir(),
 ): SystemBrowserProfileLocation[] {
-  const profileDir =
-    (env.ONTRACK_BROWSER_PROFILE_DIR || "Default").trim() || "Default";
+  const profileDir = (env.ONTRACK_BROWSER_PROFILE_DIR || 'Default').trim() || 'Default';
   const explicit = env.ONTRACK_BROWSER_USER_DATA_DIR?.trim();
   if (explicit) {
     return [
       {
-        label: "env:ONTRACK_BROWSER_USER_DATA_DIR",
+        label: 'env:ONTRACK_BROWSER_USER_DATA_DIR',
         userDataDir: explicit,
         profileDir,
       },
     ];
   }
 
-  if (platform === "darwin") {
+  if (platform === 'darwin') {
     return [
       {
-        label: "Google Chrome",
-        userDataDir: join(
-          home,
-          "Library",
-          "Application Support",
-          "Google",
-          "Chrome",
-        ),
+        label: 'Google Chrome',
+        userDataDir: join(home, 'Library', 'Application Support', 'Google', 'Chrome'),
         profileDir,
       },
       {
-        label: "Microsoft Edge",
-        userDataDir: join(
-          home,
-          "Library",
-          "Application Support",
-          "Microsoft Edge",
-        ),
+        label: 'Microsoft Edge',
+        userDataDir: join(home, 'Library', 'Application Support', 'Microsoft Edge'),
         profileDir,
       },
       {
-        label: "Chromium",
-        userDataDir: join(home, "Library", "Application Support", "Chromium"),
+        label: 'Chromium',
+        userDataDir: join(home, 'Library', 'Application Support', 'Chromium'),
         profileDir,
       },
       {
-        label: "Brave",
-        userDataDir: join(
-          home,
-          "Library",
-          "Application Support",
-          "BraveSoftware",
-          "Brave-Browser",
-        ),
+        label: 'Brave',
+        userDataDir: join(home, 'Library', 'Application Support', 'BraveSoftware', 'Brave-Browser'),
         profileDir,
       },
     ];
   }
 
-  if (platform === "win32") {
-    const local = env.LOCALAPPDATA?.trim() || "";
+  if (platform === 'win32') {
+    const local = env.LOCALAPPDATA?.trim() || '';
     if (!local) {
       return [];
     }
     return [
       {
-        label: "Google Chrome",
-        userDataDir: join(local, "Google", "Chrome", "User Data"),
+        label: 'Google Chrome',
+        userDataDir: join(local, 'Google', 'Chrome', 'User Data'),
         profileDir,
       },
       {
-        label: "Microsoft Edge",
-        userDataDir: join(local, "Microsoft", "Edge", "User Data"),
+        label: 'Microsoft Edge',
+        userDataDir: join(local, 'Microsoft', 'Edge', 'User Data'),
         profileDir,
       },
       {
-        label: "Chromium",
-        userDataDir: join(local, "Chromium", "User Data"),
+        label: 'Chromium',
+        userDataDir: join(local, 'Chromium', 'User Data'),
         profileDir,
       },
       {
-        label: "Brave",
-        userDataDir: join(local, "BraveSoftware", "Brave-Browser", "User Data"),
+        label: 'Brave',
+        userDataDir: join(local, 'BraveSoftware', 'Brave-Browser', 'User Data'),
         profileDir,
       },
     ];
@@ -1444,33 +1332,31 @@ export function resolveSystemBrowserUserDataDirs(
 
   return [
     {
-      label: "Google Chrome",
-      userDataDir: join(home, ".config", "google-chrome"),
+      label: 'Google Chrome',
+      userDataDir: join(home, '.config', 'google-chrome'),
       profileDir,
     },
     {
-      label: "Microsoft Edge",
-      userDataDir: join(home, ".config", "microsoft-edge"),
+      label: 'Microsoft Edge',
+      userDataDir: join(home, '.config', 'microsoft-edge'),
       profileDir,
     },
     {
-      label: "Chromium",
-      userDataDir: join(home, ".config", "chromium"),
+      label: 'Chromium',
+      userDataDir: join(home, '.config', 'chromium'),
       profileDir,
     },
     {
-      label: "Brave",
-      userDataDir: join(home, ".config", "BraveSoftware", "Brave-Browser"),
+      label: 'Brave',
+      userDataDir: join(home, '.config', 'BraveSoftware', 'Brave-Browser'),
       profileDir,
     },
   ];
 }
 
 /** System browser-profile reuse is intentionally off unless the user opts in. */
-export function isSystemBrowserProfileReuseEnabled(
-  env: NodeJS.ProcessEnv = process.env,
-): boolean {
-  return env.ONTRACK_ENABLE_SYSTEM_BROWSER_PROFILE === "1";
+export function isSystemBrowserProfileReuseEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.ONTRACK_ENABLE_SYSTEM_BROWSER_PROFILE === '1';
 }
 
 /** Heuristic profile directory matcher for Chromium-family user-data roots. */
@@ -1528,14 +1414,12 @@ export function expandSystemBrowserProfileCandidates(
       continue;
     }
 
-    const discoveredNames = listDirNames(base.userDataDir).filter(
-      isLikelyChromiumProfileDir,
-    );
+    const discoveredNames = listDirNames(base.userDataDir).filter(isLikelyChromiumProfileDir);
     const orderedNames = discoveredNames.sort((left, right) => {
-      if (left === "Default") {
+      if (left === 'Default') {
         return -1;
       }
-      if (right === "Default") {
+      if (right === 'Default') {
         return 1;
       }
       return left.localeCompare(right);
@@ -1560,50 +1444,34 @@ export function expandSystemBrowserProfileCandidates(
   return expanded;
 }
 
-type BrowserStorageState = Exclude<
-  NonNullable<BrowserContextOptions["storageState"]>,
-  string
->;
+type BrowserStorageState = Exclude<NonNullable<BrowserContextOptions['storageState']>, string>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-function isBrowserStorageCookie(
-  value: unknown,
-): value is BrowserStorageState["cookies"][number] {
+function isBrowserStorageCookie(value: unknown): value is BrowserStorageState['cookies'][number] {
   if (!isRecord(value)) {
     return false;
   }
   return (
     hasValue(value.name) &&
-    typeof value.value === "string" &&
+    typeof value.value === 'string' &&
     hasValue(value.domain) &&
     hasValue(value.path) &&
-    typeof value.expires === "number" &&
-    typeof value.httpOnly === "boolean" &&
-    typeof value.secure === "boolean" &&
-    (value.sameSite === "Strict" ||
-      value.sameSite === "Lax" ||
-      value.sameSite === "None")
+    typeof value.expires === 'number' &&
+    typeof value.httpOnly === 'boolean' &&
+    typeof value.secure === 'boolean' &&
+    (value.sameSite === 'Strict' || value.sameSite === 'Lax' || value.sameSite === 'None')
   );
 }
 
-function isBrowserStorageOrigin(
-  value: unknown,
-): value is BrowserStorageState["origins"][number] {
-  if (
-    !isRecord(value) ||
-    !hasValue(value.origin) ||
-    !Array.isArray(value.localStorage)
-  ) {
+function isBrowserStorageOrigin(value: unknown): value is BrowserStorageState['origins'][number] {
+  if (!isRecord(value) || !hasValue(value.origin) || !Array.isArray(value.localStorage)) {
     return false;
   }
   return value.localStorage.every(
-    (entry) =>
-      isRecord(entry) &&
-      hasValue(entry.name) &&
-      typeof entry.value === "string",
+    (entry) => isRecord(entry) && hasValue(entry.name) && typeof entry.value === 'string',
   );
 }
 
@@ -1627,28 +1495,21 @@ function filterBrowserSessionState(
   const nowSeconds = Date.now() / 1000;
   const cookies = state.cookies.filter(
     (cookie) =>
-      cookie.domain.trim().toLowerCase().replace(/^\./, "") === targetHostname &&
+      cookie.domain.trim().toLowerCase().replace(/^\./, '') === targetHostname &&
       (cookie.expires === -1 || cookie.expires > nowSeconds),
   );
-  const origins = state.origins.filter(
-    (origin) => origin.origin === target.origin,
-  );
+  const origins = state.origins.filter((origin) => origin.origin === target.origin);
 
   return { cookies, origins };
 }
 
 function hasReusableBrowserSessionState(state: BrowserStorageState): boolean {
-  const hasLocalStorage = state.origins.some(
-    (origin) => origin.localStorage.length > 0,
-  );
+  const hasLocalStorage = state.origins.some((origin) => origin.localStorage.length > 0);
 
   return state.cookies.length > 0 || hasLocalStorage;
 }
 
-function writePrivateBrowserSessionState(
-  storagePath: string,
-  state: BrowserStorageState,
-): void {
+function writePrivateBrowserSessionState(storagePath: string, state: BrowserStorageState): void {
   // Storage paths are trusted local operator configuration.
   // codeql[js/path-injection]
   mkdirSync(dirname(storagePath), { recursive: true, mode: 0o700 });
@@ -1657,7 +1518,7 @@ function writePrivateBrowserSessionState(
   // State is exact-origin filtered and paths are never derived from Agent or remote input.
   // codeql[js/path-injection]
   writeFileSync(storagePath, JSON.stringify(state), {
-    encoding: "utf8",
+    encoding: 'utf8',
     mode: 0o600,
   });
   // codeql[js/path-injection]
@@ -1676,8 +1537,7 @@ export async function saveBrowserSessionState(
   },
   options: SaveBrowserSessionStateOptions = {},
 ): Promise<void> {
-  const storagePath =
-    options.storagePath ?? resolveManagedBrowserSessionStatePath();
+  const storagePath = options.storagePath ?? resolveManagedBrowserSessionStatePath();
   const targetOrigin = options.targetOrigin ?? DEFAULT_ONTRACK_ORIGIN;
   const state = await context.storageState();
   const filtered = filterBrowserSessionState(
@@ -1701,8 +1561,7 @@ export function buildContextOptionsWithStoredSession(
       storageState: BrowserStorageState;
     }
   | undefined {
-  const storagePath =
-    options.storagePath ?? resolveManagedBrowserSessionStatePath();
+  const storagePath = options.storagePath ?? resolveManagedBrowserSessionStatePath();
   const targetOrigin = options.targetOrigin ?? DEFAULT_ONTRACK_ORIGIN;
   // This is a trusted local operator store path.
   // codeql[js/path-injection]
@@ -1713,7 +1572,7 @@ export function buildContextOptionsWithStoredSession(
   try {
     // The file is parsed and structurally validated before it reaches Playwright.
     // codeql[js/path-injection]
-    const parsed = JSON.parse(readFileSync(storagePath, "utf8")) as unknown;
+    const parsed = JSON.parse(readFileSync(storagePath, 'utf8')) as unknown;
     if (!isBrowserStorageState(parsed)) {
       return undefined;
     }
@@ -1741,7 +1600,7 @@ export function buildContextOptionsWithStoredSession(
 function isTokenExchangeUrl(url: URL, targetOrigin: string): boolean {
   return (
     url.origin === targetOrigin &&
-    url.pathname.replace(/\/+$/, "").replace(/\.json$/, "") === "/api/auth"
+    url.pathname.replace(/\/+$/, '').replace(/\.json$/, '') === '/api/auth'
   );
 }
 
@@ -1757,7 +1616,7 @@ export function isLoginTokenExchange(
   postData: string | null,
   targetOrigin: string,
 ): boolean {
-  if (method.toUpperCase() !== "POST" || !postData) {
+  if (method.toUpperCase() !== 'POST' || !postData) {
     return false;
   }
   let parsed: URL;
@@ -1774,14 +1633,12 @@ export function isLoginTokenExchange(
 }
 
 /** Read and structurally validate the managed browser-state file, or null. */
-function readManagedBrowserSessionState(
-  targetOrigin: string,
-): BrowserStorageState | null {
+function readManagedBrowserSessionState(targetOrigin: string): BrowserStorageState | null {
   const storagePath = resolveManagedBrowserSessionStatePath();
   try {
     // The file is parsed and structurally validated before any value leaves it.
     // codeql[js/path-injection]
-    const parsed = JSON.parse(readFileSync(storagePath, "utf8")) as unknown;
+    const parsed = JSON.parse(readFileSync(storagePath, 'utf8')) as unknown;
     if (!isBrowserStorageState(parsed)) {
       return null;
     }
@@ -1808,17 +1665,17 @@ export function extractRefreshCookieMaterial(
 ): RefreshCookieMaterial | null {
   const targetHostname = new URL(targetOrigin).hostname.toLowerCase();
   const appliesToTarget = (domain: string | undefined): boolean => {
-    const normalized = domain?.trim().toLowerCase().replace(/^\./, "");
+    const normalized = domain?.trim().toLowerCase().replace(/^\./, '');
     if (!normalized) {
       return true; // Host-only cookie set by the target host itself.
     }
     return normalized === targetHostname || targetHostname.endsWith(`.${normalized}`);
   };
   const refresh = cookies.find(
-    (cookie) => cookie.name === "refresh_token" && appliesToTarget(cookie.domain),
+    (cookie) => cookie.name === 'refresh_token' && appliesToTarget(cookie.domain),
   );
   const user = cookies.find(
-    (cookie) => cookie.name === "username" && appliesToTarget(cookie.domain),
+    (cookie) => cookie.name === 'username' && appliesToTarget(cookie.domain),
   );
   if (!refresh || !user) {
     return null;
@@ -1836,24 +1693,23 @@ export function extractRefreshCookieMaterial(
  * Read the persisted OnTrack refresh-cookie pair from the trusted local
  * browser-state store. Returns null when absent, expired, or unreadable.
  */
-export function readStoredRefreshCookie(  options: { targetOrigin?: string } = {},
+export function readStoredRefreshCookie(
+  options: { targetOrigin?: string } = {},
 ): RefreshCookieMaterial | null {
   const targetOrigin = options.targetOrigin ?? DEFAULT_ONTRACK_ORIGIN;
   const state = readManagedBrowserSessionState(targetOrigin);
   if (!state) {
     return null;
   }
-  const refresh = state.cookies.find((cookie) => cookie.name === "refresh_token");
-  const user = state.cookies.find((cookie) => cookie.name === "username");
+  const refresh = state.cookies.find((cookie) => cookie.name === 'refresh_token');
+  const user = state.cookies.find((cookie) => cookie.name === 'username');
   if (!refresh || !user) {
     return null;
   }
   return {
     username: user.value,
     refreshToken: refresh.value,
-    ...(refresh.expires > 0
-      ? { expiresAt: new Date(refresh.expires * 1000).toISOString() }
-      : {}),
+    ...(refresh.expires > 0 ? { expiresAt: new Date(refresh.expires * 1000).toISOString() } : {}),
   };
 }
 
@@ -1867,30 +1723,28 @@ export function persistRefreshCookie(
 ): void {
   const targetOrigin = options.targetOrigin ?? DEFAULT_ONTRACK_ORIGIN;
   const hostname = new URL(targetOrigin).hostname;
-  const expiresSeconds = cookie.expiresAt
-    ? Math.floor(Date.parse(cookie.expiresAt) / 1000)
-    : -1;
+  const expiresSeconds = cookie.expiresAt ? Math.floor(Date.parse(cookie.expiresAt) / 1000) : -1;
   const issued: BrowserStorageState = {
     cookies: [
       {
-        name: "refresh_token",
+        name: 'refresh_token',
         value: cookie.refreshToken,
         domain: hostname,
-        path: "/api/auth",
+        path: '/api/auth',
         expires: expiresSeconds,
         httpOnly: true,
         secure: true,
-        sameSite: "Lax",
+        sameSite: 'Lax',
       },
       {
-        name: "username",
+        name: 'username',
         value: cookie.username,
         domain: hostname,
-        path: "/api/auth",
+        path: '/api/auth',
         expires: expiresSeconds,
         httpOnly: true,
         secure: true,
-        sameSite: "Lax",
+        sameSite: 'Lax',
       },
     ],
     origins: [],
@@ -1906,7 +1760,7 @@ export function persistRefreshCookie(
   const merged: BrowserStorageState = {
     cookies: [
       ...base.cookies.filter(
-        (stored) => stored.name !== "refresh_token" && stored.name !== "username",
+        (stored) => stored.name !== 'refresh_token' && stored.name !== 'username',
       ),
       ...fresh.cookies,
     ],
@@ -1917,10 +1771,10 @@ export function persistRefreshCookie(
 
 // Username selector list spans Okta + Microsoft + generic IdP form variants.
 const USERNAME_SELECTORS = [
-  "input#okta-signin-username",
-  "input#username",
-  "input#userNameInput",
-  "input#i0116",
+  'input#okta-signin-username',
+  'input#username',
+  'input#userNameInput',
+  'input#i0116',
   'input[name="identifier"]',
   'input[name="loginfmt"]',
   'input[name="username"]',
@@ -1931,10 +1785,10 @@ const USERNAME_SELECTORS = [
 
 // Password selector list spans Okta + Microsoft + generic password input variants.
 const PASSWORD_SELECTORS = [
-  "input#okta-signin-password",
-  "input#password",
-  "input#passwordInput",
-  "input#i0118",
+  'input#okta-signin-password',
+  'input#password',
+  'input#passwordInput',
+  'input#i0118',
   'input[name="password"]',
   'input[name="passwd"]',
   'input[autocomplete="current-password"]',
@@ -1943,8 +1797,8 @@ const PASSWORD_SELECTORS = [
 
 // Submit controls used after filling credentials.
 const PRIMARY_SUBMIT_SELECTORS = [
-  "input#okta-signin-submit",
-  "#idSIButton9",
+  'input#okta-signin-submit',
+  '#idSIButton9',
   'button[type="submit"]',
   'input[type="submit"]',
   'button[name="action"]',
@@ -1958,34 +1812,14 @@ const SSO_ENTRY_SELECTORS = [
   'a[href*="saml"]',
   'button[id*="sso"]',
   'button[class*="sso"]',
-  "button[data-sso]",
+  'button[data-sso]',
 ];
 
 // Label-based fallback for SSO entry when selectors are unstable.
-const SSO_ENTRY_LABELS = [
-  "monash",
-  "single sign",
-  "sso",
-  "continue",
-  "sign in",
-  "log in",
-  "next",
-];
+const SSO_ENTRY_LABELS = ['monash', 'single sign', 'sso', 'continue', 'sign in', 'log in', 'next'];
 
-const USERNAME_CONTINUE_LABELS = [
-  "next",
-  "continue",
-  "sign in",
-  "log in",
-  "verify",
-];
-const PASSWORD_SUBMIT_LABELS = [
-  "sign in",
-  "log in",
-  "verify",
-  "continue",
-  "next",
-];
+const USERNAME_CONTINUE_LABELS = ['next', 'continue', 'sign in', 'log in', 'verify'];
+const PASSWORD_SUBMIT_LABELS = ['sign in', 'log in', 'verify', 'continue', 'next'];
 const MFA_SELECT_BUTTON_LABEL = /select/i;
 const MFA_OPTION_LABEL_CLEANUP = /\bselect\b/gi;
 const KNOWN_MFA_METHODS: Array<{
@@ -1995,20 +1829,20 @@ const KNOWN_MFA_METHODS: Array<{
 }> = [
   {
     pattern: /get a push notification/i,
-    label: "Get a push notification (Okta Verify)",
+    label: 'Get a push notification (Okta Verify)',
     recommended: true,
   },
   {
     pattern: /enter a code/i,
-    label: "Enter a code (Okta Verify)",
+    label: 'Enter a code (Okta Verify)',
   },
   {
     pattern: /google authenticator/i,
-    label: "Google Authenticator",
+    label: 'Google Authenticator',
   },
 ];
 
-const BLOCKED_LINK_HOSTS = new Set(["okta.com", "www.okta.com"]);
+const BLOCKED_LINK_HOSTS = new Set(['okta.com', 'www.okta.com']);
 
 /** Convert unknown thrown values into printable message text. */
 function asErrorMessage(error: unknown): string {
@@ -2028,10 +1862,10 @@ function summarizePageLocations(pages: Page[]): string {
   }
 
   if (locations.length === 0) {
-    return "(no stable page URL)";
+    return '(no stable page URL)';
   }
 
-  return [...new Set(locations)].join(", ");
+  return [...new Set(locations)].join(', ');
 }
 
 type InteractionScope = Page | Frame;
@@ -2077,15 +1911,13 @@ const MFA_CHALLENGE_NUMBER_SELECTORS = [
   '[id*="number-challenge"]',
   '[class*="challenge-number"]',
   '[id*="challenge-number"]',
-].join(", ");
+].join(', ');
 
 // Text signal used to decide whether nearby numbers are MFA challenge values.
 const MFA_CHALLENGE_TEXT_SIGNAL =
   /number challenge|following number|enter the number|tap the number|okta verify|approve sign in|push notification/i;
 const MFA_CHALLENGE_NUMBER_TOKEN = /\b\d{1,3}\b/g;
-const TRUSTED_CREDENTIAL_ORIGINS = new Set([
-  "https://monashuni.okta.com",
-]);
+const TRUSTED_CREDENTIAL_ORIGINS = new Set(['https://monashuni.okta.com']);
 
 // MFA code input selectors for Google Authenticator / Okta Verify "enter code" flows.
 const MFA_CODE_INPUT_SELECTORS = [
@@ -2099,14 +1931,7 @@ const MFA_CODE_INPUT_SELECTORS = [
   'input[inputmode="numeric"]',
 ];
 
-const MFA_CODE_SUBMIT_LABELS = [
-  "verify",
-  "submit",
-  "continue",
-  "next",
-  "sign in",
-  "log in",
-];
+const MFA_CODE_SUBMIT_LABELS = ['verify', 'submit', 'continue', 'next', 'sign in', 'log in'];
 
 /** Identify MFA methods that require user-entered one-time code instead of push/number approval. */
 function isCodeBasedMfaLabel(label: string): boolean {
@@ -2129,10 +1954,7 @@ function collectScopes(page: Page): ScopeRef[] {
 function collectCredentialScopes(page: Page): ScopeRef[] {
   try {
     const location = new URL(page.url());
-    if (
-      location.protocol === "https:" &&
-      TRUSTED_CREDENTIAL_ORIGINS.has(location.origin)
-    ) {
+    if (location.protocol === 'https:' && TRUSTED_CREDENTIAL_ORIGINS.has(location.origin)) {
       return [{ page, scope: page }];
     }
   } catch {
@@ -2142,10 +1964,7 @@ function collectCredentialScopes(page: Page): ScopeRef[] {
 }
 
 /** True when selector exists and is visibly interactable in a given scope. */
-async function canUseSelector(
-  scope: InteractionScope,
-  selector: string,
-): Promise<boolean> {
+async function canUseSelector(scope: InteractionScope, selector: string): Promise<boolean> {
   const locator = scope.locator(selector).first();
   try {
     const count = await locator.count();
@@ -2177,14 +1996,11 @@ async function fillFirstVisible(
 }
 
 /** Click button/link controls by likely action labels (next/continue/sign in). */
-async function clickLikelyActionControl(
-  scopes: ScopeRef[],
-  labels: string[],
-): Promise<boolean> {
+async function clickLikelyActionControl(scopes: ScopeRef[], labels: string[]): Promise<boolean> {
   for (const label of labels) {
-    const matcher = new RegExp(label, "i");
+    const matcher = new RegExp(label, 'i');
     for (const scopeRef of scopes) {
-      for (const role of ["button", "link"] as const) {
+      for (const role of ['button', 'link'] as const) {
         const controls = scopeRef.scope.getByRole(role, { name: matcher });
         const count = await controls.count();
         for (let index = 0; index < count; index += 1) {
@@ -2194,8 +2010,8 @@ async function clickLikelyActionControl(
               continue;
             }
 
-            if (role === "link") {
-              const href = await control.getAttribute("href");
+            if (role === 'link') {
+              const href = await control.getAttribute('href');
               const currentUrl = scopeRef.page.url();
               if (!isSafeActionLink(currentUrl, href)) {
                 continue;
@@ -2233,15 +2049,15 @@ function isSafeActionLink(currentUrl: string, href: string | null): boolean {
       return true;
     }
 
-    if (host.endsWith(".okta.com")) {
+    if (host.endsWith('.okta.com')) {
       return true;
     }
 
-    if (host.endsWith(".microsoftonline.com")) {
+    if (host.endsWith('.microsoftonline.com')) {
       return true;
     }
 
-    if (host.includes("monash")) {
+    if (host.includes('monash')) {
       return true;
     }
 
@@ -2252,10 +2068,7 @@ function isSafeActionLink(currentUrl: string, href: string | null): boolean {
 }
 
 /** Click first visible selector match across all scopes. */
-async function clickFirstVisible(
-  scopes: ScopeRef[],
-  selectors: string[],
-): Promise<boolean> {
+async function clickFirstVisible(scopes: ScopeRef[], selectors: string[]): Promise<boolean> {
   for (const selector of selectors) {
     for (const scopeRef of scopes) {
       if (!(await canUseSelector(scopeRef.scope, selector))) {
@@ -2263,9 +2076,9 @@ async function clickFirstVisible(
       }
 
       const control = scopeRef.scope.locator(selector).first();
-      if (selector.startsWith("a[")) {
+      if (selector.startsWith('a[')) {
         try {
-          const href = await control.getAttribute("href");
+          const href = await control.getAttribute('href');
           if (!isSafeActionLink(scopeRef.page.url(), href)) {
             continue;
           }
@@ -2282,10 +2095,7 @@ async function clickFirstVisible(
 }
 
 /** Detect text signals (captcha, mfa prompts, etc.) across page/frame scopes. */
-async function hasTextSignal(
-  scopes: ScopeRef[],
-  pattern: RegExp,
-): Promise<boolean> {
+async function hasTextSignal(scopes: ScopeRef[], pattern: RegExp): Promise<boolean> {
   for (const scopeRef of scopes) {
     try {
       const node = scopeRef.scope.getByText(pattern).first();
@@ -2302,14 +2112,8 @@ async function hasTextSignal(
 /** Detect captcha interstitials that require immediate fallback to manual flow. */
 async function detectSsoCaptcha(scopes: ScopeRef[]): Promise<boolean> {
   return (
-    (await hasTextSignal(
-      scopes,
-      /captcha|prove you are human|i am human|recaptcha/i,
-    )) ||
-    (await canUseSelectorInScopes(
-      scopes,
-      'iframe[src*="recaptcha"], div.g-recaptcha',
-    ))
+    (await hasTextSignal(scopes, /captcha|prove you are human|i am human|recaptcha/i)) ||
+    (await canUseSelectorInScopes(scopes, 'iframe[src*="recaptcha"], div.g-recaptcha'))
   );
 }
 
@@ -2326,16 +2130,13 @@ async function detectUnsupportedMfa(scopes: ScopeRef[]): Promise<boolean> {
         '[data-se*="security_key"]',
         '[data-se*="sms"]',
         '[data-se*="email"]',
-      ].join(", "),
+      ].join(', '),
     )
   ) {
     return true;
   }
   if (
-    await hasTextSignal(
-      scopes,
-      /use a security key|verify with sms|verification code via sms/i,
-    )
+    await hasTextSignal(scopes, /use a security key|verify with sms|verification code via sms/i)
   ) {
     return true;
   }
@@ -2345,10 +2146,7 @@ async function detectUnsupportedMfa(scopes: ScopeRef[]): Promise<boolean> {
 /** Detect Okta Verify push/number challenge surfaces. */
 async function detectOktaVerifyChallenge(scopes: ScopeRef[]): Promise<boolean> {
   return (
-    (await hasTextSignal(
-      scopes,
-      /okta verify|check your okta verify app|number challenge/i,
-    )) ||
+    (await hasTextSignal(scopes, /okta verify|check your okta verify app|number challenge/i)) ||
     (await canUseSelectorInScopes(
       scopes,
       '[data-se*="okta_verify"], [data-se*="factor-push"], [data-se*="factor-number"]',
@@ -2390,9 +2188,9 @@ export function extractMfaNumberChallengeFromText(text: string): string[] {
     return [];
   }
 
-  const normalized = text.replace(/\r/g, "\n");
+  const normalized = text.replace(/\r/g, '\n');
   const lines = normalized
-    .split("\n")
+    .split('\n')
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
   const found: string[] = [];
@@ -2418,8 +2216,8 @@ export function extractMfaNumberChallengeFromText(text: string): string[] {
       continue;
     }
 
-    const previous = lines[index - 1] ?? "";
-    const next = lines[index + 1] ?? "";
+    const previous = lines[index - 1] ?? '';
+    const next = lines[index + 1] ?? '';
     if (hasMfaChallengeSignal(previous) || hasMfaChallengeSignal(next)) {
       found.push(line);
     }
@@ -2433,14 +2231,12 @@ export function extractMfaNumberChallengeFromText(text: string): string[] {
 }
 
 /** Aggregate challenge numbers from body text plus likely challenge DOM nodes. */
-async function extractMfaNumberChallenge(
-  scopes: ScopeRef[],
-): Promise<string[]> {
+async function extractMfaNumberChallenge(scopes: ScopeRef[]): Promise<string[]> {
   const textCandidates: string[] = [];
 
   for (const scopeRef of scopes) {
     try {
-      const body = scopeRef.scope.locator("body").first();
+      const body = scopeRef.scope.locator('body').first();
       if ((await body.count()) > 0) {
         const bodyText = await body.innerText({ timeout: 150 });
         if (bodyText.trim()) {
@@ -2452,9 +2248,7 @@ async function extractMfaNumberChallenge(
     }
 
     try {
-      const challengeNodes = scopeRef.scope.locator(
-        MFA_CHALLENGE_NUMBER_SELECTORS,
-      );
+      const challengeNodes = scopeRef.scope.locator(MFA_CHALLENGE_NUMBER_SELECTORS);
       const count = Math.min(await challengeNodes.count(), 12);
       for (let index = 0; index < count; index += 1) {
         const node = challengeNodes.nth(index);
@@ -2484,10 +2278,7 @@ async function extractMfaNumberChallenge(
 }
 
 /** Scope-aware selector existence check. */
-async function canUseSelectorInScopes(
-  scopes: ScopeRef[],
-  selector: string,
-): Promise<boolean> {
+async function canUseSelectorInScopes(scopes: ScopeRef[], selector: string): Promise<boolean> {
   for (const scopeRef of scopes) {
     if (await canUseSelector(scopeRef.scope, selector)) {
       return true;
@@ -2497,10 +2288,7 @@ async function canUseSelectorInScopes(
 }
 
 /** True when any selector in a set can be used in any active scope. */
-async function hasAnySelectorInScopes(
-  scopes: ScopeRef[],
-  selectors: string[],
-): Promise<boolean> {
+async function hasAnySelectorInScopes(scopes: ScopeRef[], selectors: string[]): Promise<boolean> {
   for (const selector of selectors) {
     if (await canUseSelectorInScopes(scopes, selector)) {
       return true;
@@ -2511,35 +2299,32 @@ async function hasAnySelectorInScopes(
 
 /** Normalize noisy MFA labels into stable user-facing option text. */
 function normalizeMfaLabel(raw: string): string {
-  const compact = raw.replace(/\s+/g, " ").trim();
+  const compact = raw.replace(/\s+/g, ' ').trim();
   if (!compact) {
-    return "";
+    return '';
   }
 
   const pushMatch = compact.match(/get a push notification/i);
   if (pushMatch) {
-    return "Get a push notification (Okta Verify)";
+    return 'Get a push notification (Okta Verify)';
   }
 
   const codeMatch = compact.match(/enter a code/i);
   if (codeMatch) {
-    return "Enter a code (Okta Verify)";
+    return 'Enter a code (Okta Verify)';
   }
 
   const gaMatch = compact.match(/google authenticator/i);
   if (gaMatch) {
-    return "Google Authenticator";
+    return 'Google Authenticator';
   }
 
-  return compact
-    .replace(MFA_OPTION_LABEL_CLEANUP, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  return compact.replace(MFA_OPTION_LABEL_CLEANUP, '').replace(/\s+/g, ' ').trim();
 }
 
 /** Escape user-facing strings for dynamic RegExp construction. */
 function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /** Extract best-effort MFA option label from control and nearby container text. */
@@ -2558,14 +2343,14 @@ async function extractMfaOptionLabel(control: Locator): Promise<string> {
             return match[0];
           }
         }
-        return "";
+        return '';
       };
 
       let node: HTMLElement | null = element as HTMLElement;
-      let best = "";
+      let best = '';
       let depth = 0;
       while (node && depth < 8) {
-        const text = (node.innerText || "").replace(/\s+/g, " ").trim();
+        const text = (node.innerText || '').replace(/\s+/g, ' ').trim();
         const patterned = pickByPattern(text);
         if (patterned) {
           return patterned;
@@ -2580,7 +2365,7 @@ async function extractMfaOptionLabel(control: Locator): Promise<string> {
     });
     return normalizeMfaLabel(label);
   } catch {
-    return "";
+    return '';
   }
 }
 
@@ -2588,7 +2373,7 @@ async function extractMfaOptionLabel(control: Locator): Promise<string> {
 async function collectSelectControls(scopeRef: ScopeRef): Promise<Locator[]> {
   const controls: Locator[] = [];
 
-  const roleButtons = scopeRef.scope.getByRole("button", {
+  const roleButtons = scopeRef.scope.getByRole('button', {
     name: MFA_SELECT_BUTTON_LABEL,
   });
   const roleButtonCount = await roleButtons.count();
@@ -2596,7 +2381,7 @@ async function collectSelectControls(scopeRef: ScopeRef): Promise<Locator[]> {
     controls.push(roleButtons.nth(index));
   }
 
-  const roleLinks = scopeRef.scope.getByRole("link", {
+  const roleLinks = scopeRef.scope.getByRole('link', {
     name: MFA_SELECT_BUTTON_LABEL,
   });
   const roleLinkCount = await roleLinks.count();
@@ -2604,17 +2389,13 @@ async function collectSelectControls(scopeRef: ScopeRef): Promise<Locator[]> {
     controls.push(roleLinks.nth(index));
   }
 
-  const inputControls = scopeRef.scope.locator(
-    'input[type="submit"], input[type="button"]',
-  );
+  const inputControls = scopeRef.scope.locator('input[type="submit"], input[type="button"]');
   const inputCount = await inputControls.count();
   for (let index = 0; index < inputCount; index += 1) {
     const control = inputControls.nth(index);
     try {
       const value =
-        (await control.inputValue().catch(() => "")) ||
-        (await control.getAttribute("value")) ||
-        "";
+        (await control.inputValue().catch(() => '')) || (await control.getAttribute('value')) || '';
       if (!MFA_SELECT_BUTTON_LABEL.test(value)) {
         continue;
       }
@@ -2628,15 +2409,11 @@ async function collectSelectControls(scopeRef: ScopeRef): Promise<Locator[]> {
 }
 
 /** Find first enabled/visible action control in an MFA option container row. */
-async function findVisibleActionControl(
-  container: Locator,
-): Promise<Locator | null> {
+async function findVisibleActionControl(container: Locator): Promise<Locator | null> {
   const candidates = [
-    container.getByRole("button"),
-    container.getByRole("link"),
-    container.locator(
-      'button, a[role="button"], input[type="submit"], input[type="button"]',
-    ),
+    container.getByRole('button'),
+    container.getByRole('link'),
+    container.locator('button, a[role="button"], input[type="submit"], input[type="button"]'),
   ];
 
   for (const group of candidates) {
@@ -2647,7 +2424,7 @@ async function findVisibleActionControl(
         if (!(await control.isVisible({ timeout: 100 }))) {
           continue;
         }
-        if ((await control.getAttribute("disabled")) !== null) {
+        if ((await control.getAttribute('disabled')) !== null) {
           continue;
         }
         return control;
@@ -2672,9 +2449,7 @@ function countKnownMfaMethodMentions(text: string): number {
 }
 
 /** Discover MFA options by scanning known method labels and adjacent controls. */
-async function collectKnownMfaMethodOptions(
-  scopes: ScopeRef[],
-): Promise<DetectedMfaOption[]> {
+async function collectKnownMfaMethodOptions(scopes: ScopeRef[]): Promise<DetectedMfaOption[]> {
   const options: DetectedMfaOption[] = [];
 
   for (const scopeRef of scopes) {
@@ -2692,14 +2467,12 @@ async function collectKnownMfaMethodOptions(
         }
 
         const row = matchedNode.locator(
-          "xpath=ancestor-or-self::*[self::div or self::li or self::tr or self::section or self::form][1]",
+          'xpath=ancestor-or-self::*[self::div or self::li or self::tr or self::section or self::form][1]',
         );
 
-        let rowText = "";
+        let rowText = '';
         try {
-          rowText = (await row.innerText({ timeout: 100 }))
-            .replace(/\s+/g, " ")
-            .trim();
+          rowText = (await row.innerText({ timeout: 100 })).replace(/\s+/g, ' ').trim();
         } catch {
           // use matched node if row text is unavailable
         }
@@ -2727,9 +2500,7 @@ async function collectKnownMfaMethodOptions(
 }
 
 /** Discover selectable MFA options via generic "Select" controls + known-label fallback. */
-async function collectMfaSelectionOptions(
-  scopes: ScopeRef[],
-): Promise<DetectedMfaOption[]> {
+async function collectMfaSelectionOptions(scopes: ScopeRef[]): Promise<DetectedMfaOption[]> {
   const options: DetectedMfaOption[] = [];
   for (const scopeRef of scopes) {
     const controls = await collectSelectControls(scopeRef);
@@ -2769,9 +2540,7 @@ async function collectMfaSelectionOptions(
 }
 
 /** Click a detected MFA option with layered fallback click strategies. */
-async function clickDetectedMfaOption(
-  option: DetectedMfaOption,
-): Promise<boolean> {
+async function clickDetectedMfaOption(option: DetectedMfaOption): Promise<boolean> {
   try {
     if (await option.control.isVisible({ timeout: 300 })) {
       await option.control.click({ timeout: 1500, force: true });
@@ -2790,15 +2559,15 @@ async function clickDetectedMfaOption(
     // fallback below
   }
 
-  const coreLabel = option.label.replace(/\s*\(.*?\)\s*$/, "").trim();
-  const labelPattern = new RegExp(escapeRegex(coreLabel), "i");
+  const coreLabel = option.label.replace(/\s*\(.*?\)\s*$/, '').trim();
+  const labelPattern = new RegExp(escapeRegex(coreLabel), 'i');
   const row = option.scopeRef.scope
-    .locator("div, li, tr, section, form")
+    .locator('div, li, tr, section, form')
     .filter({ hasText: labelPattern })
     .first();
 
   try {
-    const rowButtons = row.getByRole("button", {
+    const rowButtons = row.getByRole('button', {
       name: MFA_SELECT_BUTTON_LABEL,
     });
     if ((await rowButtons.count()) > 0) {
@@ -2826,9 +2595,7 @@ async function clickDetectedMfaOption(
 async function maybeHandleMfaMethodSelection(
   scopes: ScopeRef[],
   state: GuidedSsoRuntimeState,
-  chooseMfaMethod:
-    | ((options: MfaMethodOption[]) => Promise<number | null | undefined>)
-    | undefined,
+  chooseMfaMethod: ((options: MfaMethodOption[]) => Promise<number | null | undefined>) | undefined,
   onStep?: (step: SsoStep) => void,
 ): Promise<boolean> {
   if (state.mfaSelectionDone) {
@@ -2840,18 +2607,15 @@ async function maybeHandleMfaMethodSelection(
     return false;
   }
 
-  onStep?.("mfa_select");
+  onStep?.('mfa_select');
 
-  const presentedOptions: MfaMethodOption[] = detectedOptions.map(
-    (option, index) => ({
-      id: index + 1,
-      label: option.label,
-      recommended: option.recommended,
-    }),
-  );
+  const presentedOptions: MfaMethodOption[] = detectedOptions.map((option, index) => ({
+    id: index + 1,
+    label: option.label,
+    recommended: option.recommended,
+  }));
 
-  const defaultOption =
-    presentedOptions.find((item) => item.recommended) ?? presentedOptions[0];
+  const defaultOption = presentedOptions.find((item) => item.recommended) ?? presentedOptions[0];
   if (!defaultOption) {
     return false;
   }
@@ -2861,10 +2625,7 @@ async function maybeHandleMfaMethodSelection(
     state.mfaSelectionPrompted = true;
     try {
       const chosen = await chooseMfaMethod(presentedOptions);
-      if (
-        typeof chosen === "number" &&
-        presentedOptions.some((item) => item.id === chosen)
-      ) {
+      if (typeof chosen === 'number' && presentedOptions.some((item) => item.id === chosen)) {
         selectedId = chosen;
       }
     } catch {
@@ -2891,50 +2652,43 @@ async function maybeHandleMfaMethodSelection(
 async function maybeHandleMfaCodeEntry(
   scopes: ScopeRef[],
   state: GuidedSsoRuntimeState,
-  requestMfaCode:
-    | ((methodLabel: string) => Promise<string | null | undefined>)
-    | undefined,
+  requestMfaCode: ((methodLabel: string) => Promise<string | null | undefined>) | undefined,
   onStep?: (step: SsoStep) => void,
 ): Promise<boolean> {
   if (!state.expectsMfaCode || state.mfaCodeSubmitted) {
     return false;
   }
 
-  const hasCodeField = await hasAnySelectorInScopes(
-    scopes,
-    MFA_CODE_INPUT_SELECTORS,
-  );
+  const hasCodeField = await hasAnySelectorInScopes(scopes, MFA_CODE_INPUT_SELECTORS);
   if (!hasCodeField) {
     return false;
   }
 
-  onStep?.("mfa_code");
+  onStep?.('mfa_code');
 
   if (!requestMfaCode) {
     throw new SsoFallbackError(
-      "unsupported_mfa",
-      "fallback",
-      `Selected MFA method "${state.selectedMfaMethodLabel || "code"}" requires code entry, but no code prompt callback was provided.`,
+      'unsupported_mfa',
+      'fallback',
+      `Selected MFA method "${state.selectedMfaMethodLabel || 'code'}" requires code entry, but no code prompt callback was provided.`,
     );
   }
 
   if (!state.mfaCodePrompted) {
     state.mfaCodePrompted = true;
-    const input = await requestMfaCode(
-      state.selectedMfaMethodLabel || "Verification code",
-    );
-    const code = input?.trim() ?? "";
+    const input = await requestMfaCode(state.selectedMfaMethodLabel || 'Verification code');
+    const code = input?.trim() ?? '';
     if (!code) {
       throw new SsoFallbackError(
-        "unsupported_mfa",
-        "fallback",
-        `No code entered for MFA method "${state.selectedMfaMethodLabel || "code"}".`,
+        'unsupported_mfa',
+        'fallback',
+        `No code entered for MFA method "${state.selectedMfaMethodLabel || 'code'}".`,
       );
     }
     state.pendingMfaCode = code;
   }
 
-  const codeToSubmit = state.pendingMfaCode?.trim() ?? "";
+  const codeToSubmit = state.pendingMfaCode?.trim() ?? '';
   if (!codeToSubmit) {
     return false;
   }
@@ -2949,17 +2703,14 @@ async function maybeHandleMfaCodeEntry(
 }
 
 /** Fill OTP code in either segmented 1-digit inputs or a single MFA code field. */
-async function fillMfaCodeInputs(
-  scopes: ScopeRef[],
-  code: string,
-): Promise<boolean> {
-  const compactCode = code.replace(/\s+/g, "");
+async function fillMfaCodeInputs(scopes: ScopeRef[], code: string): Promise<boolean> {
+  const compactCode = code.replace(/\s+/g, '');
   const segmentedSelector = [
     'input[inputmode="numeric"][maxlength="1"]',
     'input[type="tel"][maxlength="1"]',
     'input[name*="code"][maxlength="1"]',
     'input[id*="code"][maxlength="1"]',
-  ].join(", ");
+  ].join(', ');
 
   for (const scopeRef of scopes) {
     const segmented = scopeRef.scope.locator(segmentedSelector);
@@ -2986,14 +2737,8 @@ async function fillMfaCodeInputs(
 }
 
 /** Submit current auth step via selector, label-driven click, or Enter fallback. */
-async function submitAfterFieldFill(
-  scopes: ScopeRef[],
-  labels: string[],
-): Promise<boolean> {
-  const submittedBySelector = await clickFirstVisible(
-    scopes,
-    PRIMARY_SUBMIT_SELECTORS,
-  );
+async function submitAfterFieldFill(scopes: ScopeRef[], labels: string[]): Promise<boolean> {
+  const submittedBySelector = await clickFirstVisible(scopes, PRIMARY_SUBMIT_SELECTORS);
   if (submittedBySelector) {
     return true;
   }
@@ -3010,7 +2755,7 @@ async function submitAfterFieldFill(
         continue;
       }
       try {
-        await scopeRef.scope.locator(selector).first().press("Enter");
+        await scopeRef.scope.locator(selector).first().press('Enter');
         return true;
       } catch {
         // continue
@@ -3032,12 +2777,8 @@ async function advanceGuidedSsoOnPage(
   username: string,
   password: string,
   state: GuidedSsoRuntimeState,
-  chooseMfaMethod:
-    | ((options: MfaMethodOption[]) => Promise<number | null | undefined>)
-    | undefined,
-  requestMfaCode:
-    | ((methodLabel: string) => Promise<string | null | undefined>)
-    | undefined,
+  chooseMfaMethod: ((options: MfaMethodOption[]) => Promise<number | null | undefined>) | undefined,
+  requestMfaCode: ((methodLabel: string) => Promise<string | null | undefined>) | undefined,
   onMfaNumberChallenge: ((numbers: string[]) => void) | undefined,
   onStep?: (step: SsoStep) => void,
 ): Promise<void> {
@@ -3051,7 +2792,7 @@ async function advanceGuidedSsoOnPage(
     if (clickedEntry) {
       state.ssoEntryClicked = true;
       try {
-        await page.waitForLoadState("domcontentloaded", { timeout: 4000 });
+        await page.waitForLoadState('domcontentloaded', { timeout: 4000 });
       } catch {
         // continue with current state
       }
@@ -3060,21 +2801,14 @@ async function advanceGuidedSsoOnPage(
   }
 
   if (!state.usernameSubmitted) {
-    const hasUsernameField = await hasAnySelectorInScopes(
-      credentialScopes,
-      USERNAME_SELECTORS,
-    );
+    const hasUsernameField = await hasAnySelectorInScopes(credentialScopes, USERNAME_SELECTORS);
     if (hasUsernameField) {
       state.sawUsernameField = true;
     }
 
-    const usernameFilled = await fillFirstVisible(
-      credentialScopes,
-      USERNAME_SELECTORS,
-      username,
-    );
+    const usernameFilled = await fillFirstVisible(credentialScopes, USERNAME_SELECTORS, username);
     if (usernameFilled) {
-      onStep?.("username");
+      onStep?.('username');
       state.usernameSubmitted = await submitAfterFieldFill(
         credentialScopes,
         USERNAME_CONTINUE_LABELS,
@@ -3086,21 +2820,14 @@ async function advanceGuidedSsoOnPage(
   }
 
   if (!state.passwordSubmitted) {
-    const hasPasswordField = await hasAnySelectorInScopes(
-      credentialScopes,
-      PASSWORD_SELECTORS,
-    );
+    const hasPasswordField = await hasAnySelectorInScopes(credentialScopes, PASSWORD_SELECTORS);
     if (hasPasswordField) {
       state.sawPasswordField = true;
     }
 
-    const passwordFilled = await fillFirstVisible(
-      credentialScopes,
-      PASSWORD_SELECTORS,
-      password,
-    );
+    const passwordFilled = await fillFirstVisible(credentialScopes, PASSWORD_SELECTORS, password);
     if (passwordFilled) {
-      onStep?.("password");
+      onStep?.('password');
       state.passwordSubmitted = await submitAfterFieldFill(
         credentialScopes,
         PASSWORD_SUBMIT_LABELS,
@@ -3120,7 +2847,7 @@ async function advanceGuidedSsoOnPage(
     );
     if (handledSelection) {
       try {
-        await page.waitForLoadState("domcontentloaded", { timeout: 2000 });
+        await page.waitForLoadState('domcontentloaded', { timeout: 2000 });
       } catch {
         // keep polling
       }
@@ -3137,7 +2864,7 @@ async function advanceGuidedSsoOnPage(
     );
     if (submittedMfaCode) {
       try {
-        await page.waitForLoadState("domcontentloaded", { timeout: 2000 });
+        await page.waitForLoadState('domcontentloaded', { timeout: 2000 });
       } catch {
         // keep polling
       }
@@ -3154,7 +2881,7 @@ async function advanceGuidedSsoOnPage(
     if (state.sawOktaVerifyChallenge) {
       const numbers = await extractMfaNumberChallenge(scopes);
       if (numbers.length > 0) {
-        const key = numbers.join("|");
+        const key = numbers.join('|');
         if (key !== state.lastMfaChallengeNumbersKey) {
           state.lastMfaChallengeNumbersKey = key;
           onMfaNumberChallenge?.(numbers);
@@ -3163,7 +2890,7 @@ async function advanceGuidedSsoOnPage(
 
       if (!state.mfaWaitNotified) {
         state.mfaWaitNotified = true;
-        onStep?.("mfa_wait");
+        onStep?.('mfa_wait');
         return;
       }
     }
@@ -3171,7 +2898,7 @@ async function advanceGuidedSsoOnPage(
 
   if (state.usernameSubmitted || state.passwordSubmitted) {
     try {
-      await page.waitForLoadState("domcontentloaded", { timeout: 2000 });
+      await page.waitForLoadState('domcontentloaded', { timeout: 2000 });
     } catch {
       // keep polling
     }
@@ -3195,15 +2922,15 @@ async function launchBrowserForCapture(options: {
   browserPlan?: BrowserLaunchPlan;
   startupTimeoutMs: number;
 }): Promise<{
-  browser: Pick<Browser, "newContext" | "close">;
+  browser: Pick<Browser, 'newContext' | 'close'>;
   plan: BrowserLaunchPlan;
 }> {
   const plan = options.browserPlan ?? resolveBrowserLaunchPlan();
-  if (plan.source === "lightpanda") {
+  if (plan.source === 'lightpanda') {
     throw new SsoFallbackError(
-      "browser_unavailable",
-      "fallback",
-      "Experimental Lightpanda uses unauthenticated local CDP and is restricted to credential-free compatibility spikes. Unset ONTRACK_BROWSER for real authentication.",
+      'browser_unavailable',
+      'fallback',
+      'Experimental Lightpanda uses unauthenticated local CDP and is restricted to credential-free compatibility spikes. Unset ONTRACK_BROWSER for real authentication.',
     );
   }
   const launchArgs = browserLaunchArgs(plan, options.headless);
@@ -3216,13 +2943,13 @@ async function launchBrowserForCapture(options: {
       };
     }
 
-    let playwrightModule: typeof import("playwright-core");
+    let playwrightModule: typeof import('playwright-core');
     try {
-      playwrightModule = await import("playwright-core");
+      playwrightModule = await import('playwright-core');
     } catch {
       throw new SsoFallbackError(
-        "browser_unavailable",
-        "fallback",
+        'browser_unavailable',
+        'fallback',
         'Auto login requires dependency "playwright-core". Install the CLI with dependencies and retry.',
       );
     }
@@ -3236,31 +2963,31 @@ async function launchBrowserForCapture(options: {
 
     if (isMissingDisplayServerError(detail)) {
       throw new SsoFallbackError(
-        "browser_unavailable",
-        "fallback",
-        "No display server found ($DISPLAY). Use default headless mode, or run with xvfb-run if you need --show-browser.",
+        'browser_unavailable',
+        'fallback',
+        'No display server found ($DISPLAY). Use default headless mode, or run with xvfb-run if you need --show-browser.',
       );
     }
 
     if (isMissingSharedLibraryError(detail)) {
       throw new SsoFallbackError(
-        "browser_unavailable",
-        "fallback",
-        "Browser dependencies are missing. Install the required OS libraries through your system package manager, then retry.",
+        'browser_unavailable',
+        'fallback',
+        'Browser dependencies are missing. Install the required OS libraries through your system package manager, then retry.',
       );
     }
 
-    if (plan.source === "bundled") {
+    if (plan.source === 'bundled') {
       throw new SsoFallbackError(
-        "browser_unavailable",
-        "fallback",
+        'browser_unavailable',
+        'fallback',
         `${browserInstallHint()} (${detail})`,
       );
     }
 
     throw new SsoFallbackError(
-      "browser_unavailable",
-      "fallback",
+      'browser_unavailable',
+      'fallback',
       `Unable to launch browser at "${plan.executablePath}": ${detail}`,
     );
   }
@@ -3301,13 +3028,13 @@ async function openPersistentSsoCapture(
     // The throwaway launch reports the same problem with its remediation.
     return null;
   }
-  if (plan.source === "lightpanda") {
+  if (plan.source === 'lightpanda') {
     return null;
   }
   const profileDir = preparePrivateSsoBrowserProfileDir();
   if (!profileDir) {
     options.onNotice?.(
-      "The SSO browser profile directory is unusable (it must be a private directory inside your home), so this sign-in uses a throwaway browser that Okta will not recognize.",
+      'The SSO browser profile directory is unusable (it must be a private directory inside your home), so this sign-in uses a throwaway browser that Okta will not recognize.',
     );
     return null;
   }
@@ -3315,7 +3042,7 @@ async function openPersistentSsoCapture(
     ...browserLaunchArgs(plan, options.headless ?? false),
     // Playwright blocks registration only, which suffices because this is
     // the only code that opens the profile and it always passes this.
-    serviceWorkers: "block",
+    serviceWorkers: 'block',
     // Playwright abandons the launch itself at the deadline, so a browser
     // that starts too late never keeps the profile locked.
     timeout: Math.max(1, deadline.remainingMs()),
@@ -3325,11 +3052,8 @@ async function openPersistentSsoCapture(
       if (adapter?.launchPersistentContext) {
         return adapter.launchPersistentContext(profileDir, launchOptions);
       }
-      const playwrightModule = await import("playwright-core");
-      return playwrightModule.chromium.launchPersistentContext(
-        profileDir,
-        launchOptions,
-      );
+      const playwrightModule = await import('playwright-core');
+      return playwrightModule.chromium.launchPersistentContext(profileDir, launchOptions);
     });
     return {
       context,
@@ -3339,11 +3063,11 @@ async function openPersistentSsoCapture(
       close: () => closeBrowserAtMost(context, 10_000),
     };
   } catch (error) {
-    if (error instanceof SsoFallbackError && error.reason === "timeout") {
+    if (error instanceof SsoFallbackError && error.reason === 'timeout') {
       throw error;
     }
     options.onNotice?.(
-      "The SSO browser profile could not be opened (another login may be using it), so this sign-in uses a throwaway browser that Okta will not recognize. If this keeps happening, `ontrack logout` resets the profile.",
+      'The SSO browser profile could not be opened (another login may be using it), so this sign-in uses a throwaway browser that Okta will not recognize. If this keeps happening, `ontrack logout` resets the profile.',
     );
     return null;
   }
@@ -3359,21 +3083,14 @@ async function guardLoginTokenExchange(
   context: BrowserContext,
   targetOrigin: string,
 ): Promise<void> {
-  if (typeof context.route !== "function") {
+  if (typeof context.route !== 'function') {
     return;
   }
   await context.route(
     (url) => isTokenExchangeUrl(url, targetOrigin),
     async (route) => {
       const request = route.request();
-      if (
-        isLoginTokenExchange(
-          request.method(),
-          request.url(),
-          request.postData(),
-          targetOrigin,
-        )
-      ) {
+      if (isLoginTokenExchange(request.method(), request.url(), request.postData(), targetOrigin)) {
         await route.abort();
         return;
       }
@@ -3405,7 +3122,7 @@ async function openThrowawaySsoCapture(
     const context = await deadline.run(() =>
       browser.newContext({
         ...buildContextOptionsWithStoredSession({ targetOrigin }),
-        serviceWorkers: "block",
+        serviceWorkers: 'block',
       }),
     );
     return {
@@ -3431,12 +3148,8 @@ async function captureSsoCredentialsInternal(
     username: string;
     password: string;
     onStep?: (step: SsoStep) => void;
-    chooseMfaMethod?: (
-      options: MfaMethodOption[],
-    ) => Promise<number | null | undefined>;
-    requestMfaCode?: (
-      methodLabel: string,
-    ) => Promise<string | null | undefined>;
+    chooseMfaMethod?: (options: MfaMethodOption[]) => Promise<number | null | undefined>;
+    requestMfaCode?: (methodLabel: string) => Promise<string | null | undefined>;
     onMfaNumberChallenge?: (numbers: string[]) => void;
     /** False signs in without the SSO profile and its Okta session. */
     useSsoProfile?: boolean;
@@ -3455,106 +3168,100 @@ async function captureSsoCredentialsInternal(
   try {
     await guardLoginTokenExchange(context, targetOrigin);
     // A persistent profile opens with a blank tab already; reuse it.
-    const page =
-      context.pages()[0] ?? (await deadline.run(() => context.newPage()));
+    const page = context.pages()[0] ?? (await deadline.run(() => context.newPage()));
     const seenPages = new Set<Page>();
     let captured: LoginCredentials | null = null;
 
-  const setCaptured = (value: LoginCredentials | null): void => {
-    // Capture first valid credential source and ignore later duplicates.
-    if (!captured && value) {
-      captured = value;
-    }
-  };
+    const setCaptured = (value: LoginCredentials | null): void => {
+      // Capture first valid credential source and ignore later duplicates.
+      if (!captured && value) {
+        captured = value;
+      }
+    };
 
-  const registerPage = (currentPage: Page): void => {
-    if (seenPages.has(currentPage)) {
-      return;
-    }
-    seenPages.add(currentPage);
+    const registerPage = (currentPage: Page): void => {
+      if (seenPages.has(currentPage)) {
+        return;
+      }
+      seenPages.add(currentPage);
 
-    // Immediate URL check covers flows where auth token appears in address bar.
-    setCaptured(extractCredentialsFromUrl(currentPage.url(), targetOrigin));
-
-    currentPage.on("framenavigated", () => {
-      // Re-check URL after every navigation in case redirect carries token.
+      // Immediate URL check covers flows where auth token appears in address bar.
       setCaptured(extractCredentialsFromUrl(currentPage.url(), targetOrigin));
-    });
 
-    currentPage.on("request", (...args: unknown[]) => {
-      const request = args[0] as {
-        method: () => string;
-        url: () => string;
-        postData: () => string | null;
-      };
+      currentPage.on('framenavigated', () => {
+        // Re-check URL after every navigation in case redirect carries token.
+        setCaptured(extractCredentialsFromUrl(currentPage.url(), targetOrigin));
+      });
 
-      if (request.method() !== "POST") {
-        return;
-      }
-      if (!isTargetOnTrackAuthUrl(request.url(), targetOrigin)) {
-        return;
-      }
-
-      const payload = request.postData();
-      if (!payload) {
-        return;
-      }
-      const parsed = tryParseJson(payload);
-      const maybe = extractCredentialsFromAuthPayload(parsed);
-      setCaptured(maybe);
-    });
-
-    currentPage.on("response", (...args: unknown[]) => {
-      void (async () => {
-        if (captured) {
-          return;
-        }
-
-        const response = args[0] as {
+      currentPage.on('request', (...args: unknown[]) => {
+        const request = args[0] as {
+          method: () => string;
           url: () => string;
-          status: () => number;
-          json: () => Promise<unknown>;
+          postData: () => string | null;
         };
-        if (
-          !isTargetOnTrackAuthUrl(response.url(), targetOrigin) ||
-          response.status() >= 400
-        ) {
+
+        if (request.method() !== 'POST') {
+          return;
+        }
+        if (!isTargetOnTrackAuthUrl(request.url(), targetOrigin)) {
           return;
         }
 
-        try {
-          const body = await response.json();
-          const parsed = extractCredentialsFromAuthPayload(body);
-          if (parsed) {
-            // doubtfire-api states an expiry with every live token it issues,
-            // from the page's own POST /auth exchange as much as from
-            // /auth/access-token, and POST /auth answers 419 if one of those
-            // is offered back. A token without one is either still pending
-            // (the one-time token from POST /auth/lti) or a pre-11 server's
-            // live token, and the exchange, which those servers accept it
-            // through, is the only way either becomes a session.
-            const isLiveToken =
-              Boolean(parsed.expiresAt) ||
-              new URL(response.url()).pathname.endsWith("/api/auth/access-token");
-            setCaptured({
-              ...parsed,
-              source: "auth_response",
-              contract: isLiveToken ? "access-token" : "legacy-auth",
-            });
-          }
-        } catch {
-          // ignore non-json responses
+        const payload = request.postData();
+        if (!payload) {
+          return;
         }
-      })();
-    });
-  };
+        const parsed = tryParseJson(payload);
+        const maybe = extractCredentialsFromAuthPayload(parsed);
+        setCaptured(maybe);
+      });
+
+      currentPage.on('response', (...args: unknown[]) => {
+        void (async () => {
+          if (captured) {
+            return;
+          }
+
+          const response = args[0] as {
+            url: () => string;
+            status: () => number;
+            json: () => Promise<unknown>;
+          };
+          if (!isTargetOnTrackAuthUrl(response.url(), targetOrigin) || response.status() >= 400) {
+            return;
+          }
+
+          try {
+            const body = await response.json();
+            const parsed = extractCredentialsFromAuthPayload(body);
+            if (parsed) {
+              // doubtfire-api states an expiry with every live token it issues,
+              // from the page's own POST /auth exchange as much as from
+              // /auth/access-token, and POST /auth answers 419 if one of those
+              // is offered back. A token without one is either still pending
+              // (the one-time token from POST /auth/lti) or a pre-11 server's
+              // live token, and the exchange, which those servers accept it
+              // through, is the only way either becomes a session.
+              const isLiveToken =
+                Boolean(parsed.expiresAt) ||
+                new URL(response.url()).pathname.endsWith('/api/auth/access-token');
+              setCaptured({
+                ...parsed,
+                source: 'auth_response',
+                contract: isLiveToken ? 'access-token' : 'legacy-auth',
+              });
+            }
+          } catch {
+            // ignore non-json responses
+          }
+        })();
+      });
+    };
 
     registerPage(page);
-    context.on("page", (newPage: Page) => registerPage(newPage));
+    context.on('page', (newPage: Page) => registerPage(newPage));
 
-    await deadline.run(() =>
-      page.goto(options.ssoUrl, { waitUntil: "domcontentloaded" }),
-    );
+    await deadline.run(() => page.goto(options.ssoUrl, { waitUntil: 'domcontentloaded' }));
     let sawOktaVerifyChallenge = false;
     const guidedState: GuidedSsoRuntimeState | null = guidedLogin
       ? {
@@ -3602,17 +3309,17 @@ async function captureSsoCredentialsInternal(
 
         if (await deadline.run(() => detectSsoCaptcha(scopes))) {
           throw new SsoFallbackError(
-            "captcha",
-            "fallback",
-            "SSO page requested CAPTCHA verification, which is not supported in automated mode.",
+            'captcha',
+            'fallback',
+            'SSO page requested CAPTCHA verification, which is not supported in automated mode.',
           );
         }
 
         if (await deadline.run(() => detectUnsupportedMfa(scopes))) {
           throw new SsoFallbackError(
-            "unsupported_mfa",
-            "fallback",
-            "Detected an unsupported MFA challenge. Supported methods are Okta Verify push/number and code-entry methods (Okta Verify code / Google Authenticator).",
+            'unsupported_mfa',
+            'fallback',
+            'Detected an unsupported MFA challenge. Supported methods are Okta Verify push/number and code-entry methods (Okta Verify code / Google Authenticator).',
           );
         }
 
@@ -3632,11 +3339,7 @@ async function captureSsoCredentialsInternal(
           const pageOrigin = new URL(openPage.url()).origin;
           if (pageOrigin === targetOrigin) {
             // Some flows only expose credentials in localStorage after landing on origin.
-            setCaptured(
-              await deadline.run(() =>
-                extractCredentialsFromLocalStorage(openPage),
-              ),
-            );
+            setCaptured(await deadline.run(() => extractCredentialsFromLocalStorage(openPage)));
           }
         } catch {
           // ignore invalid/intermediate URLs
@@ -3670,21 +3373,21 @@ async function captureSsoCredentialsInternal(
           !sawOktaVerifyChallenge
         ) {
           throw new SsoFallbackError(
-            "selector_missing",
-            "username",
+            'selector_missing',
+            'username',
             `Unable to locate Monash SSO username/password fields after redirects. Seen pages: ${pageSnapshot}. Run with --show-browser and retry.`,
           );
         }
         throw new SsoFallbackError(
-          "timeout",
-          "fallback",
+          'timeout',
+          'fallback',
           sawOktaVerifyChallenge
-            ? "Timed out waiting for Okta Verify approval. Please approve in the app and retry."
+            ? 'Timed out waiting for Okta Verify approval. Please approve in the app and retry.'
             : `Timed out waiting for SSO completion after submitting credentials. Seen pages: ${pageSnapshot}`,
         );
       }
       throw new Error(
-        "Timed out waiting for SSO credentials. You can retry with --auto or use manual redirect URL paste.",
+        'Timed out waiting for SSO credentials. You can retry with --auto or use manual redirect URL paste.',
       );
     }
     // A one-time login token (URL/request capture) is exchanged by the CLI,
@@ -3693,7 +3396,7 @@ async function captureSsoCredentialsInternal(
     // the session is persisted, so only a credential the page itself holds
     // takes the jar's.
     const capturedFinal = captured as LoginCredentials;
-    if (capturedFinal.source !== "url" && capturedFinal.source !== "auth_request") {
+    if (capturedFinal.source !== 'url' && capturedFinal.source !== 'auth_request') {
       try {
         const capturedRefreshCookie = extractRefreshCookieMaterial(
           await deadline.run(() => context.cookies()),
@@ -3742,21 +3445,17 @@ export async function captureCredentialsFromStoredBrowserSession(
   }
 
   const profileReuseEnabled =
-    options.systemBrowserProfileReuseEnabled?.() ??
-    isSystemBrowserProfileReuseEnabled();
+    options.systemBrowserProfileReuseEnabled?.() ?? isSystemBrowserProfileReuseEnabled();
   if (!profileReuseEnabled) {
     return null;
   }
 
-  return captureCredentialsFromSystemBrowserProfile(
-    options,
-    Math.max(0, deadline - Date.now()),
-  );
+  return captureCredentialsFromSystemBrowserProfile(options, Math.max(0, deadline - Date.now()));
 }
 
 /** Common probe routine shared by persisted-state and live-profile session reuse paths. */
 async function probeCredentialsInOpenContext(
-  context: Pick<BrowserContext, "cookies">,
+  context: Pick<BrowserContext, 'cookies'>,
   page: Page,
   options: AutoLoginOptions,
   timeoutMs: number,
@@ -3766,7 +3465,7 @@ async function probeCredentialsInOpenContext(
   const deadlineAt = Date.now() + timeoutMs;
   let capturedFromRequestHeaders: LoginCredentials | null = null;
 
-  page.on("request", (...args: unknown[]) => {
+  page.on('request', (...args: unknown[]) => {
     if (capturedFromRequestHeaders) {
       return;
     }
@@ -3791,7 +3490,7 @@ async function probeCredentialsInOpenContext(
     return (
       found && {
         ...found,
-        contract: found.source === "url" ? "legacy-auth" : "access-token",
+        contract: found.source === 'url' ? 'legacy-auth' : 'access-token',
       }
     );
   };
@@ -3826,22 +3525,19 @@ async function probeCredentialsInOpenContext(
 
   const candidates = [`${targetOrigin}/home`, options.ssoUrl];
   for (const candidate of candidates) {
-    const remaining = Math.min(
-      deadlineAt - Date.now(),
-      operationDeadline.remainingMs(),
-    );
+    const remaining = Math.min(deadlineAt - Date.now(), operationDeadline.remainingMs());
     if (remaining <= 0) {
       break;
     }
     try {
       await operationDeadline.run(() =>
         page.goto(candidate, {
-          waitUntil: "domcontentloaded",
+          waitUntil: 'domcontentloaded',
           timeout: Math.min(remaining, 8_000),
         }),
       );
     } catch (error) {
-      if (error instanceof SsoFallbackError && error.reason === "timeout") {
+      if (error instanceof SsoFallbackError && error.reason === 'timeout') {
         throw error;
       }
       // Continue probing state even if navigation failed; cookies/storage may still be readable.
@@ -3861,10 +3557,7 @@ async function probeCredentialsInOpenContext(
     if (maybe) {
       return maybe;
     }
-    const remaining = Math.min(
-      deadlineAt - Date.now(),
-      operationDeadline.remainingMs(),
-    );
+    const remaining = Math.min(deadlineAt - Date.now(), operationDeadline.remainingMs());
     if (remaining > 0) {
       await new Promise((resolve) => setTimeout(resolve, Math.min(400, remaining)));
     }
@@ -3884,13 +3577,8 @@ interface ClaimedBrowserSessionState {
  * Restore a validated in-memory generation without overwriting a concurrently
  * published state. Exclusive creation never follows an existing symlink.
  */
-function restoreClaimedBrowserSessionState(
-  claim: ClaimedBrowserSessionState,
-): void {
-  writeBrowserSessionStateIfAbsent(
-    claim.location,
-    claim.contextOptions.storageState,
-  );
+function restoreClaimedBrowserSessionState(claim: ClaimedBrowserSessionState): void {
+  writeBrowserSessionStateIfAbsent(claim.location, claim.contextOptions.storageState);
 }
 
 /**
@@ -3898,18 +3586,12 @@ function restoreClaimedBrowserSessionState(
  * reading it through a no-follow descriptor. The random directory entry is
  * removed before browser launch, leaving only an in-memory validated state.
  */
-function claimBrowserSessionState(
-  targetOrigin: string,
-): ClaimedBrowserSessionState | null {
-  const location =
-    resolveTrustedExistingBrowserSessionStateLocation(targetOrigin);
+function claimBrowserSessionState(targetOrigin: string): ClaimedBrowserSessionState | null {
+  const location = resolveTrustedExistingBrowserSessionStateLocation(targetOrigin);
   if (!location) {
     return null;
   }
-  const claimedPath = join(
-    location.stateDirectory,
-    `browser-state.json.probe-${randomUUID()}`,
-  );
+  const claimedPath = join(location.stateDirectory, `browser-state.json.probe-${randomUUID()}`);
   assertTrustedBrowserSessionStateDirectory(location);
   try {
     renameSync(location.storagePath, claimedPath);
@@ -3923,27 +3605,24 @@ function claimBrowserSessionState(
     assertTrustedBrowserSessionStateDirectory(location);
     const pathMetadata = lstatSync(claimedPath);
     if (!pathMetadata.isFile() || pathMetadata.isSymbolicLink()) {
-      throw new Error("Claimed browser state is not a regular file.");
+      throw new Error('Claimed browser state is not a regular file.');
     }
-    descriptor = openSync(
-      claimedPath,
-      constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
-    );
+    descriptor = openSync(claimedPath, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
     const descriptorMetadata = fstatSync(descriptor);
     if (
       !descriptorMetadata.isFile() ||
       descriptorMetadata.dev !== pathMetadata.dev ||
       descriptorMetadata.ino !== pathMetadata.ino
     ) {
-      throw new Error("Claimed browser state is not a regular file.");
+      throw new Error('Claimed browser state is not a regular file.');
     }
-    const parsed = JSON.parse(readFileSync(descriptor, "utf8")) as unknown;
+    const parsed = JSON.parse(readFileSync(descriptor, 'utf8')) as unknown;
     if (!isBrowserStorageState(parsed)) {
-      throw new Error("Claimed browser state is invalid.");
+      throw new Error('Claimed browser state is invalid.');
     }
     filtered = filterBrowserSessionState(parsed, targetOrigin);
     if (!hasReusableBrowserSessionState(filtered)) {
-      throw new Error("Claimed browser state is empty or expired.");
+      throw new Error('Claimed browser state is empty or expired.');
     }
   } catch {
     filtered = undefined;
@@ -3959,15 +3638,11 @@ function claimBrowserSessionState(
     const metadata = lstatSync(claimedPath);
     if (metadata.isSymbolicLink()) {
       rmSync(claimedPath, { force: true });
-    } else if (
-      !removeBrowserSessionStateEntryIfSame(location, claimedPath, metadata)
-    ) {
-      throw new Error("Claimed browser state identity changed.");
+    } else if (!removeBrowserSessionStateEntryIfSame(location, claimedPath, metadata)) {
+      throw new Error('Claimed browser state identity changed.');
     }
   } catch {
-    throw new Error(
-      "Unable to retire claimed browser state before browser launch.",
-    );
+    throw new Error('Unable to retire claimed browser state before browser launch.');
   }
   if (!filtered) {
     return null;
@@ -4010,13 +3685,10 @@ async function publishCapturedBrowserSessionState(
  * memory and renews it with the HttpOnly refresh cookie, which a caller can
  * renew over plain HTTP instead.
  */
-function stateHoldsPageCredential(
-  state: BrowserStorageState,
-  targetOrigin: string,
-): boolean {
+function stateHoldsPageCredential(state: BrowserStorageState, targetOrigin: string): boolean {
   const storage = state.origins.flatMap((origin) =>
     origin.localStorage.map((entry) => ({
-      scope: "local" as const,
+      scope: 'local' as const,
       key: entry.name,
       value: entry.value,
     })),
@@ -4091,11 +3763,7 @@ async function captureCredentialsFromPersistedStateFile(
     }
     try {
       const published = await deadline.run(() =>
-        publishCapturedBrowserSessionState(
-          context,
-          claim.location,
-          targetOrigin,
-        ),
+        publishCapturedBrowserSessionState(context, claim.location, targetOrigin),
       );
       if (!published) {
         restoreClaimedBrowserSessionState(claim);
@@ -4137,7 +3805,7 @@ async function captureCredentialsFromSystemBrowserProfile(
 
   // Live profile probing only makes sense with a concrete system browser executable.
   // Lightpanda has no persistent user-data profile support.
-  if (!launchPlan.executablePath || launchPlan.source === "lightpanda") {
+  if (!launchPlan.executablePath || launchPlan.source === 'lightpanda') {
     return null;
   }
 
@@ -4147,20 +3815,14 @@ async function captureCredentialsFromSystemBrowserProfile(
   ) => Promise<BrowserContext>;
   if (options.systemBrowserProfileAdapter) {
     launchPersistentContext = (userDataDir, launchOptions) =>
-      options.systemBrowserProfileAdapter!.launchPersistentContext(
-        userDataDir,
-        launchOptions,
-      );
+      options.systemBrowserProfileAdapter!.launchPersistentContext(userDataDir, launchOptions);
   } else {
     try {
-      const playwrightModule = await deadline.run(() => import("playwright-core"));
+      const playwrightModule = await deadline.run(() => import('playwright-core'));
       launchPersistentContext = (userDataDir, launchOptions) =>
-        playwrightModule.chromium.launchPersistentContext(
-          userDataDir,
-          launchOptions,
-        );
+        playwrightModule.chromium.launchPersistentContext(userDataDir, launchOptions);
     } catch (error) {
-      if (error instanceof SsoFallbackError && error.reason === "timeout") {
+      if (error instanceof SsoFallbackError && error.reason === 'timeout') {
         throw error;
       }
       return null;
@@ -4181,17 +3843,13 @@ async function captureCredentialsFromSystemBrowserProfile(
           args: [`--profile-directory=${candidate.profileDir}`],
           // A service worker would hide the page's token exchange from the
           // guard below, as in the SSO profile.
-          serviceWorkers: "block",
+          serviceWorkers: 'block',
           timeout: remaining,
         }),
       );
-      await guardLoginTokenExchange(
-        context,
-        new URL(options.apiBaseUrl).origin,
-      );
+      await guardLoginTokenExchange(context, new URL(options.apiBaseUrl).origin);
 
-      const page =
-        context.pages()[0] ?? (await deadline.run(() => context!.newPage()));
+      const page = context.pages()[0] ?? (await deadline.run(() => context!.newPage()));
       const captured = await probeCredentialsInOpenContext(
         context,
         page,
@@ -4204,7 +3862,7 @@ async function captureCredentialsFromSystemBrowserProfile(
         return captured;
       }
     } catch (error) {
-      if (error instanceof SsoFallbackError && error.reason === "timeout") {
+      if (error instanceof SsoFallbackError && error.reason === 'timeout') {
         throw error;
       }
       // Profile can be locked by a running browser or blocked by OS policy; continue next candidate.
@@ -4219,9 +3877,7 @@ async function captureCredentialsFromSystemBrowserProfile(
 }
 
 /** Browser-only credential capture (no guided username/password actions). */
-export async function captureSsoCredentials(
-  options: AutoLoginOptions,
-): Promise<LoginCredentials> {
+export async function captureSsoCredentials(options: AutoLoginOptions): Promise<LoginCredentials> {
   return captureSsoCredentialsInternal(options);
 }
 
@@ -4249,7 +3905,7 @@ export async function captureSsoCredentialsWithGuidedLogin(
         username: options.username,
         password: options.password,
         onStep: (step) => {
-          if (step === "username") askedForUsername = true;
+          if (step === 'username') askedForUsername = true;
           onStep?.(step);
         },
         chooseMfaMethod: options.chooseMfaMethod,
@@ -4267,17 +3923,17 @@ export async function captureSsoCredentialsWithGuidedLogin(
   const credentials = (await attempt(true)) ?? (await attempt(false));
   if (!credentials) {
     throw new SsoFallbackError(
-      "automation_error",
-      "username",
+      'automation_error',
+      'username',
       `Okta signed in as another user than ${options.username}. Run \`ontrack logout\` to forget that session, then sign in again.`,
     );
   }
-  onStep?.("completed");
+  onStep?.('completed');
   return credentials;
 }
 
 /** Whether a typed sign-in name and an OnTrack username name the same account. */
 function isSameSsoUser(typed: string, username: string): boolean {
-  const account = (name: string) => name.trim().toLowerCase().split("@")[0];
+  const account = (name: string) => name.trim().toLowerCase().split('@')[0];
   return account(typed) === account(username);
 }

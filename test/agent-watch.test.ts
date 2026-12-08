@@ -86,11 +86,7 @@ test('Agent watch emits one typed date change per Plan Date kind', () => {
     ],
   ]);
 
-  const events = diffAgentWatchStates(
-    previous,
-    current,
-    '2026-08-02T10:00:00.000Z',
-  );
+  const events = diffAgentWatchStates(previous, current, '2026-08-02T10:00:00.000Z');
 
   assert.deepEqual(
     events.map((event) => [event.type, event.date_kind]),
@@ -158,9 +154,7 @@ test('Agent watch state is person-free and rejects unsafe remote display text', 
         ...output,
         abbreviation: 'D4\u0007',
       }),
-    (error: unknown) =>
-      error instanceof AgentProtocolError &&
-      error.code === 'REMOTE_UNAVAILABLE',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
   );
 });
 
@@ -173,9 +167,7 @@ test('Agent stream frames enforce item and aggregate output bounds', () => {
         interval_seconds: 60,
         tasks: Array.from({ length: 201 }, () => watchState()),
       }),
-    (error: unknown) =>
-      error instanceof AgentProtocolError &&
-      error.code === 'REMOTE_UNAVAILABLE',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
   );
   assert.throws(
     () =>
@@ -185,9 +177,7 @@ test('Agent stream frames enforce item and aggregate output bounds', () => {
           text: 'x'.repeat(4096),
         })),
       }),
-    (error: unknown) =>
-      error instanceof AgentProtocolError &&
-      error.code === 'REMOTE_UNAVAILABLE',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
   );
 });
 
@@ -216,9 +206,7 @@ test('Agent watch event schema keeps event payloads type-specific', () => {
           },
         ],
       }),
-    (error: unknown) =>
-      error instanceof AgentProtocolError &&
-      error.code === 'REMOTE_UNAVAILABLE',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
   );
   assert.throws(
     () =>
@@ -234,9 +222,7 @@ test('Agent watch event schema keeps event payloads type-specific', () => {
           },
         ],
       }),
-    (error: unknown) =>
-      error instanceof AgentProtocolError &&
-      error.code === 'REMOTE_UNAVAILABLE',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
   );
 });
 
@@ -263,19 +249,13 @@ test('Agent watch splits a full poll without dropping typed events', () => {
     });
   }
 
-  const events = diffAgentWatchStates(
-    previous,
-    current,
-    '2026-08-02T10:00:00.000Z',
-  );
+  const events = diffAgentWatchStates(previous, current, '2026-08-02T10:00:00.000Z');
   const frames = splitAgentWatchEventFrames('2026-08-02T10:00:00.000Z', events);
 
   assert.equal(events.length, 1000);
   assert.equal(frames.length >= 2, true);
   assert.equal(
-    frames.every(
-      (frame) => frame.type === 'events' && frame.events.length <= 800,
-    ),
+    frames.every((frame) => frame.type === 'events' && frame.events.length <= 800),
     true,
   );
   assert.deepEqual(
@@ -301,9 +281,7 @@ test('Agent watch rejects impossible calendar dates through the canonical Plan D
           },
         ],
       }),
-    (error: unknown) =>
-      error instanceof AgentProtocolError &&
-      error.code === 'REMOTE_UNAVAILABLE',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
   );
 });
 
@@ -337,9 +315,7 @@ test('feedback.watch runtime frames are validated and remain person-free', () =>
           },
         ],
       }),
-    (error: unknown) =>
-      error instanceof AgentProtocolError &&
-      error.code === 'REMOTE_UNAVAILABLE',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
   );
 });
 
@@ -363,9 +339,7 @@ test('Agent feedback timestamps reject arbitrary text and normalize valid offset
           created_at: 'person-private@example.invalid',
         },
       ]),
-    (error: unknown) =>
-      error instanceof AgentProtocolError &&
-      error.code === 'REMOTE_UNAVAILABLE',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
   );
   assert.throws(
     () =>
@@ -383,9 +357,7 @@ test('Agent feedback timestamps reject arbitrary text and normalize valid offset
           },
         ],
       }),
-    (error: unknown) =>
-      error instanceof AgentProtocolError &&
-      error.code === 'REMOTE_UNAVAILABLE',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
   );
 });
 
@@ -441,9 +413,7 @@ test('Agent stream frame timestamps must be RFC 3339 instants', () => {
         interval_seconds: 60,
         tasks: [watchState()],
       }),
-    (error: unknown) =>
-      error instanceof AgentProtocolError &&
-      error.code === 'REMOTE_UNAVAILABLE',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
   );
   assert.throws(
     () =>
@@ -457,8 +427,6 @@ test('Agent stream frame timestamps must be RFC 3339 instants', () => {
         total_feedback: 0,
         feedback: [],
       }),
-    (error: unknown) =>
-      error instanceof AgentProtocolError &&
-      error.code === 'REMOTE_UNAVAILABLE',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
   );
 });

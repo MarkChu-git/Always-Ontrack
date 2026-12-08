@@ -4,24 +4,13 @@
  * per-project read failures by falling back to the overview payload.
  * Shared by the CLI task commands and the TUI data loader.
  */
-import {
-  AGENT_REMOTE_READ_CONCURRENCY,
-  settleWithConcurrency,
-} from './async-pool.js';
+import { AGENT_REMOTE_READ_CONCURRENCY, settleWithConcurrency } from './async-pool.js';
 import { OnTrackApiClient } from './api.js';
 import { AgentProtocolError } from './agent-protocol.js';
 import { OnTrackHttpError } from './auth.js';
 import { createOnTrackAuthBroker } from './auth-broker.js';
-import {
-  reportAuthDiagnosticToStderr,
-  type AuthDiagnosticSink,
-} from './auth-diagnostic.js';
-import type {
-  ProjectSummary,
-  SessionData,
-  TaskDefinitionSummary,
-  UnitSummary,
-} from './types.js';
+import { reportAuthDiagnosticToStderr, type AuthDiagnosticSink } from './auth-diagnostic.js';
+import type { ProjectSummary, SessionData, TaskDefinitionSummary, UnitSummary } from './types.js';
 import { getTaskDefinitionId } from './utils.js';
 
 /**
@@ -33,10 +22,7 @@ export function createAuthenticatedApi(
   session: SessionData,
   reportDiagnostic: AuthDiagnosticSink = reportAuthDiagnosticToStderr,
 ): OnTrackApiClient {
-  const broker = createOnTrackAuthBroker(
-    { baseUrl: session.baseUrl },
-    { reportDiagnostic },
-  );
+  const broker = createOnTrackAuthBroker({ baseUrl: session.baseUrl }, { reportDiagnostic });
   return new OnTrackApiClient(session.baseUrl, {
     refreshSession: async () => {
       const result = await broker.ensure({
@@ -65,9 +51,7 @@ export function projectUnitId(project: ProjectSummary): number | undefined {
   return undefined;
 }
 
-export function getUnitTaskDefinitions(
-  unit: UnitSummary | undefined,
-): TaskDefinitionSummary[] {
+export function getUnitTaskDefinitions(unit: UnitSummary | undefined): TaskDefinitionSummary[] {
   if (!unit) {
     return [];
   }
@@ -124,8 +108,7 @@ export async function loadProjectsWithTaskMetadata(
   if (directAgentProject && directAgentProject.id !== scope.projectId) {
     throw new AgentProtocolError({
       code: 'REMOTE_UNAVAILABLE',
-      summary:
-        'OnTrack returned an unexpected project identity for the Agent scope.',
+      summary: 'OnTrack returned an unexpected project identity for the Agent scope.',
     });
   }
   const overview = directAgentProject
@@ -139,25 +122,23 @@ export async function loadProjectsWithTaskMetadata(
       summary: 'OnTrack returned more than 200 projects for the Agent watch.',
     });
   }
-  const scopedOverview = overview.filter((project) =>
-    projectMatchesScope(project, scope),
-  );
+  const scopedOverview = overview.filter((project) => projectMatchesScope(project, scope));
   if (scopedOverview.length === 0) {
     return [];
   }
 
   // Step 2: enrich with project details when accessible (fallback to overview on failure).
-  const detailedResults: PromiseSettledResult<ProjectSummary>[] =
-    directAgentProject
-      ? [{ status: 'fulfilled', value: directAgentProject }]
-      : await settleMetadataReads(
-          scopedOverview.map((project) => () =>
+  const detailedResults: PromiseSettledResult<ProjectSummary>[] = directAgentProject
+    ? [{ status: 'fulfilled', value: directAgentProject }]
+    : await settleMetadataReads(
+        scopedOverview.map(
+          (project) => () =>
             options.agentTransport
               ? api.getProjectForAgent(session, project.id)
               : api.getProject(session, project.id),
-          ),
-          options.agentTransport ?? false,
-        );
+        ),
+        options.agentTransport ?? false,
+      );
 
   const projects: ProjectSummary[] = [];
   for (let index = 0; index < detailedResults.length; index += 1) {
@@ -169,8 +150,7 @@ export async function loadProjectsWithTaskMetadata(
 
     if (
       options.strictMetadata ||
-      (result.reason instanceof OnTrackHttpError &&
-        result.reason.authFailure !== 'other')
+      (result.reason instanceof OnTrackHttpError && result.reason.authFailure !== 'other')
     ) {
       throw result.reason;
     }
@@ -189,26 +169,23 @@ export async function loadProjectsWithTaskMetadata(
   ];
 
   const unitResults = await settleMetadataReads(
-    unitIds.map((unitId) => () =>
-      options.agentTransport
-        ? api.getUnitForAgent(session, unitId)
-        : api.getUnit(session, unitId),
+    unitIds.map(
+      (unitId) => () =>
+        options.agentTransport
+          ? api.getUnitForAgent(session, unitId)
+          : api.getUnit(session, unitId),
     ),
     options.agentTransport ?? false,
   );
 
   const unitMap = new Map<number, UnitSummary>();
-  const unitDefinitionMap = new Map<
-    number,
-    Map<number, TaskDefinitionSummary>
-  >();
+  const unitDefinitionMap = new Map<number, Map<number, TaskDefinitionSummary>>();
   for (let index = 0; index < unitResults.length; index += 1) {
     const result = unitResults[index];
     if (result.status !== 'fulfilled') {
       if (
         options.strictMetadata ||
-        (result.reason instanceof OnTrackHttpError &&
-          result.reason.authFailure !== 'other')
+        (result.reason instanceof OnTrackHttpError && result.reason.authFailure !== 'other')
       ) {
         throw result.reason;
       }
@@ -230,11 +207,9 @@ export async function loadProjectsWithTaskMetadata(
   return projects.map((project) => {
     const unitId = projectUnitId(project);
     const fullUnit = unitId !== undefined ? unitMap.get(unitId) : undefined;
-    const taskDefinitions =
-      unitId !== undefined ? unitDefinitionMap.get(unitId) : undefined;
+    const taskDefinitions = unitId !== undefined ? unitDefinitionMap.get(unitId) : undefined;
 
-    const projectUnit =
-      project.unit ?? (unitId !== undefined ? { id: unitId } : undefined);
+    const projectUnit = project.unit ?? (unitId !== undefined ? { id: unitId } : undefined);
     const mergedUnit = fullUnit
       ? {
           ...projectUnit,
@@ -244,17 +219,14 @@ export async function loadProjectsWithTaskMetadata(
 
     const mergedTasks = (project.tasks || []).map((task) => {
       const taskDefId = getTaskDefinitionId(task);
-      const taskDefinition =
-        taskDefId !== undefined ? taskDefinitions?.get(taskDefId) : undefined;
+      const taskDefinition = taskDefId !== undefined ? taskDefinitions?.get(taskDefId) : undefined;
       return {
         ...task,
         definition: {
           id: taskDefId,
-          abbreviation:
-            task.definition?.abbreviation ?? taskDefinition?.abbreviation,
+          abbreviation: task.definition?.abbreviation ?? taskDefinition?.abbreviation,
           name: task.definition?.name ?? taskDefinition?.name,
-          targetGrade:
-            task.definition?.targetGrade ?? taskDefinition?.targetGrade,
+          targetGrade: task.definition?.targetGrade ?? taskDefinition?.targetGrade,
           uploadRequirements:
             task.definition?.uploadRequirements ??
             task.definition?.upload_requirements ??

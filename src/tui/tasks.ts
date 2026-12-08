@@ -99,7 +99,8 @@ export const FAKE_TASKS: TuiTask[] = [
     due: 'Aug 16',
     dueInDays: 4,
     dateSource: 'personal override',
-    description: 'Trace the provided Python modules and answer the comprehension questions on Moodle.',
+    description:
+      'Trace the provided Python modules and answer the comprehension questions on Moodle.',
     prerequisites: ['P1: Algorithm design workbook'],
     uploadRequirements: [],
   },
@@ -128,7 +129,8 @@ export const FAKE_TASKS: TuiTask[] = [
     due: 'Aug 23',
     dueInDays: 11,
     dateSource: 'unit default',
-    description: 'Online quiz covering lists, dictionaries, and complexity basics. Opens 48h before the deadline.',
+    description:
+      'Online quiz covering lists, dictionaries, and complexity basics. Opens 48h before the deadline.',
     prerequisites: [],
     uploadRequirements: [],
   },

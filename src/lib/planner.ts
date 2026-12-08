@@ -107,8 +107,7 @@ function defaultDate(
 ): { value?: string; source: 'grade_default' | 'unit_default' } {
   const gradeRow = gradeDateRow(view);
   const gradeValue =
-    stringValue(gradeRow?.[gradeCamelKey]) ??
-    stringValue(gradeRow?.[gradeSnakeKey]);
+    stringValue(gradeRow?.[gradeCamelKey]) ?? stringValue(gradeRow?.[gradeSnakeKey]);
   if (gradeValue) {
     return { value: gradeValue, source: 'grade_default' };
   }
@@ -116,8 +115,7 @@ function defaultDate(
   const definition = view.definition as Record<string, unknown>;
   return {
     value:
-      stringValue(definition[definitionCamelKey]) ??
-      stringValue(definition[definitionSnakeKey]),
+      stringValue(definition[definitionCamelKey]) ?? stringValue(definition[definitionSnakeKey]),
     source: 'unit_default',
   };
 }
@@ -142,24 +140,19 @@ function prerequisiteForTask(
   raw: RawTaskPrerequisite,
   taskDefinitionId: number,
 ): PlannerPrerequisite | undefined {
-  const dependentId =
-    integerValue(raw.taskDefinitionId) ?? integerValue(raw.task_definition_id);
+  const dependentId = integerValue(raw.taskDefinitionId) ?? integerValue(raw.task_definition_id);
   if (dependentId !== taskDefinitionId) {
     return undefined;
   }
 
-  const prerequisiteId =
-    integerValue(raw.prerequisiteId) ?? integerValue(raw.prerequisite_id);
+  const prerequisiteId = integerValue(raw.prerequisiteId) ?? integerValue(raw.prerequisite_id);
   if (prerequisiteId === undefined) {
     return undefined;
   }
 
   return {
     taskDefinitionId: prerequisiteId,
-    requiredStatus:
-      stringValue(raw.taskStatus) ??
-      stringValue(raw.task_status) ??
-      'unknown',
+    requiredStatus: stringValue(raw.taskStatus) ?? stringValue(raw.task_status) ?? 'unknown',
   };
 }
 
@@ -168,13 +161,7 @@ export function buildPlannerViews(
   prerequisites: RawTaskPrerequisite[],
 ): PlannerView[] {
   return studentTasks.map((view) => {
-    const startDefault = defaultDate(
-      view,
-      'startDate',
-      'start_date',
-      'startDate',
-      'start_date',
-    );
+    const startDefault = defaultDate(view, 'startDate', 'start_date', 'startDate', 'start_date');
     const targetDefault = defaultDate(
       view,
       'targetDueDate',
@@ -201,19 +188,10 @@ export function buildPlannerViews(
         personalTarget ? 'personal' : targetDefault.source,
         view.flexibleDates,
       ),
-      feedbackDeadline: dateFrom(
-        'feedback_deadline',
-        view.dates.unitDue,
-        'unit_default',
-        false,
-      ),
+      feedbackDeadline: dateFrom('feedback_deadline', view.dates.unitDue, 'unit_default', false),
       prerequisites: prerequisites
-        .map((raw) =>
-          prerequisiteForTask(raw, view.reference.taskDefinitionId),
-        )
-        .filter(
-          (item): item is PlannerPrerequisite => item !== undefined,
-        ),
+        .map((raw) => prerequisiteForTask(raw, view.reference.taskDefinitionId))
+        .filter((item): item is PlannerPrerequisite => item !== undefined),
     };
   });
 }

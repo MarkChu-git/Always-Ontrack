@@ -91,15 +91,7 @@ test('tasks and task show use unit definitions when project instances are empty'
     assert.equal(tasks[0].status, 'not_instantiated');
 
     const showResult = await runCli(
-      [
-        'task',
-        'show',
-        '--project-id',
-        '101',
-        '--task-definition-id',
-        '501',
-        '--json',
-      ],
+      ['task', 'show', '--project-id', '101', '--task-definition-id', '501', '--json'],
       configRoot,
     );
     assert.equal(showResult.exitCode, 0, showResult.stderr);

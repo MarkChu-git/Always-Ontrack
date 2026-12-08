@@ -31,10 +31,7 @@ import {
   type OnTrackApiClient,
 } from './api.js';
 import { MAX_DOWNLOAD_BYTES, writeArtifactFile } from './artifact-safety.js';
-import {
-  createAuthenticatedApi,
-  loadProjectsWithTaskMetadata,
-} from './project-catalogue.js';
+import { createAuthenticatedApi, loadProjectsWithTaskMetadata } from './project-catalogue.js';
 import {
   isSubmissionObserved,
   parseStrictSubmissionDetails,
@@ -58,9 +55,7 @@ const MAX_AGENT_SUBMISSION_STATUS_OUTPUT_BYTES = 16 * 1024;
 const MAX_TASK_RESOURCE_BATCH_BYTES = MAX_DOWNLOAD_BYTES * 4;
 
 function positiveIntegerValue(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
-    ? value
-    : undefined;
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : undefined;
 }
 
 function nonEmptyStringValue(value: unknown): string | undefined {
@@ -152,8 +147,7 @@ async function resolveAgentTask(
   );
   const resolved = resolveTaskSelector(projects, {
     projectId: input.project_id,
-    taskDefinitionId:
-      'task_definition_id' in input ? input.task_definition_id : undefined,
+    taskDefinitionId: 'task_definition_id' in input ? input.task_definition_id : undefined,
     abbr: 'abbreviation' in input ? input.abbreviation : undefined,
   });
   return { api, resolved };
@@ -173,11 +167,7 @@ export async function readAgentTaskPrerequisites(
     });
   }
 
-  const rawRows = await api.listTaskPrerequisites(
-    session,
-    resolved.unitId,
-    resolved.taskDefId,
-  );
+  const rawRows = await api.listTaskPrerequisites(session, resolved.unitId, resolved.taskDefId);
   if (!Array.isArray(rawRows)) {
     throw new AgentProtocolError({
       code: 'REMOTE_UNAVAILABLE',
@@ -199,16 +189,8 @@ export async function readAgentTaskPrerequisites(
       });
     }
     const row = raw as Record<string, unknown>;
-    const dependentId = prerequisiteIdField(
-      row,
-      'task_definition_id',
-      'taskDefinitionId',
-    );
-    const prerequisiteId = prerequisiteIdField(
-      row,
-      'prerequisite_id',
-      'prerequisiteId',
-    );
+    const dependentId = prerequisiteIdField(row, 'task_definition_id', 'taskDefinitionId');
+    const prerequisiteId = prerequisiteIdField(row, 'prerequisite_id', 'prerequisiteId');
     if (dependentId !== undefined && dependentId !== resolved.taskDefId) {
       return [];
     }
@@ -235,10 +217,7 @@ export async function readAgentTaskPrerequisites(
     count: prerequisites.length,
     prerequisites,
   };
-  if (
-    Buffer.byteLength(JSON.stringify(output), 'utf8') >
-    MAX_AGENT_TASK_OUTPUT_BYTES
-  ) {
+  if (Buffer.byteLength(JSON.stringify(output), 'utf8') > MAX_AGENT_TASK_OUTPUT_BYTES) {
     throw new AgentProtocolError({
       code: 'REMOTE_UNAVAILABLE',
       summary: `OnTrack returned prerequisite data exceeding ${MAX_AGENT_TASK_OUTPUT_BYTES} bytes.`,
@@ -292,9 +271,7 @@ function taskResourceIdentity(
   resolved: ResolvedTaskSelector,
 ): Omit<TaskResourceDownloadRecord, 'artifact'> {
   const identity = taskIdentityJson(resolved);
-  const unitCode = resolved.unitCode
-    ? safeTextForHumanDisplay(resolved.unitCode, 'unit')
-    : null;
+  const unitCode = resolved.unitCode ? safeTextForHumanDisplay(resolved.unitCode, 'unit') : null;
   return {
     project_id: resolved.project.id,
     unit_id: resolved.unitId ?? null,
@@ -303,10 +280,7 @@ function taskResourceIdentity(
     task_instance_id: identity.taskInstanceId ?? null,
     task_id: identity.taskId,
     task_def_id: identity.taskDefId,
-    abbreviation: safeTextForHumanDisplay(
-      resolved.abbr,
-      String(resolved.taskDefId),
-    ),
+    abbreviation: safeTextForHumanDisplay(resolved.abbr, String(resolved.taskDefId)),
     instantiated: resolved.task.isInstantiated === true,
   };
 }
@@ -334,11 +308,7 @@ export async function downloadTaskResourceArtifacts(
         resolved.taskDefId,
       );
       if (
-        exceedsByteBudget(
-          totalBytes,
-          download.buffer.byteLength,
-          MAX_TASK_RESOURCE_BATCH_BYTES,
-        )
+        exceedsByteBudget(totalBytes, download.buffer.byteLength, MAX_TASK_RESOURCE_BATCH_BYTES)
       ) {
         throw new AgentProtocolError({
           code: 'INVALID_ARGUMENT',
@@ -362,10 +332,7 @@ export async function downloadTaskResourceArtifacts(
           filename,
           path: relative(process.cwd(), filePath) || filename,
           bytes: download.buffer.byteLength,
-          content_type: safeTextForHumanDisplay(
-            download.contentType,
-            'application/zip',
-          ),
+          content_type: safeTextForHumanDisplay(download.contentType, 'application/zip'),
           sha256: createHash('sha256').update(download.buffer).digest('hex'),
         },
       });
@@ -406,7 +373,7 @@ export async function readAgentTaskResources(
         ? []
         : [input.task_definition_id],
     taskIds: [],
-    abbrs: 'abbreviation' in input ? input.abbreviation ?? [] : [],
+    abbrs: 'abbreviation' in input ? (input.abbreviation ?? []) : [],
     allTasks: input.all_tasks,
   });
   if (resolved.length > MAX_AGENT_TASK_ITEMS) {
@@ -443,9 +410,7 @@ function buildAgentTaskPdfOutput(
   return {
     project_id: resolved.project.id,
     unit_id: unitId,
-    unit_code: resolved.unitCode
-      ? safeTextForHumanDisplay(resolved.unitCode, 'unit')
-      : null,
+    unit_code: resolved.unitCode ? safeTextForHumanDisplay(resolved.unitCode, 'unit') : null,
     task_definition_id: resolved.taskDefId,
     task_instance_id: resolved.taskInstanceId ?? null,
     abbreviation: safeTextForHumanDisplay(resolved.abbr, String(resolved.taskDefId)),
@@ -474,11 +439,7 @@ export async function readAgentTaskPdf(
       summary: 'The selected task has no unit identity for task PDF download.',
     });
   }
-  const download = await api.downloadTaskPdf(
-    session,
-    unitId,
-    resolved.taskDefId,
-  );
+  const download = await api.downloadTaskPdf(session, unitId, resolved.taskDefId);
   const filename = buildPdfFilename(resolved.unitCode, resolved.abbr, 'task');
   const filePath = await writeArtifactFile(download.buffer, filename, {
     root: process.cwd(),
@@ -525,9 +486,7 @@ function buildAgentSubmissionPdfOutput(
   return {
     project_id: resolved.project.id,
     unit_id: resolved.unitId ?? null,
-    unit_code: resolved.unitCode
-      ? safeTextForHumanDisplay(resolved.unitCode, 'unit')
-      : null,
+    unit_code: resolved.unitCode ? safeTextForHumanDisplay(resolved.unitCode, 'unit') : null,
     task_definition_id: resolved.taskDefId,
     task_instance_id: resolved.taskInstanceId ?? null,
     abbreviation: safeTextForHumanDisplay(resolved.abbr, String(resolved.taskDefId)),
@@ -578,11 +537,7 @@ export async function readAgentSubmissionStatus(
 ): Promise<AgentSubmissionStatusOutput> {
   const { api, resolved } = await resolveAgentTask(input, session, reportDiagnostic);
   const details = parseStrictSubmissionDetails(
-    await api.getSubmissionDetails(
-      session,
-      resolved.project.id,
-      resolved.taskDefId,
-    ),
+    await api.getSubmissionDetails(session, resolved.project.id, resolved.taskDefId),
   );
   return buildAgentSubmissionStatusOutput(resolved, details);
 }

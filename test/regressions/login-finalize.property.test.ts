@@ -86,7 +86,9 @@ async function persistedToken(): Promise<string | null> {
   }
 }
 
-const token = fc.stringMatching(/^[A-Za-z0-9_-]{8,24}$/).filter((value) => value !== EXCHANGED_TOKEN);
+const token = fc
+  .stringMatching(/^[A-Za-z0-9_-]{8,24}$/)
+  .filter((value) => value !== EXCHANGED_TOKEN);
 const verification = fc.oneof(
   fc.constantFrom<Verification>(200, 204, 401, 419, 403, 404, 429, 500, 502, 503, 'transport'),
   fc.integer({ min: 200, max: 599 }),
@@ -160,13 +162,45 @@ test('BUG-042/043 a paired credential reaches POST /auth only when it can still 
     fcConfig({
       examples: [
         // #65: the bookmarklet's minted token went to POST /auth and got 419.
-        [{ authToken: 'paired-token', contract: undefined, verification: 200, exchangeStatus: 419, expiresAt: undefined }],
+        [
+          {
+            authToken: 'paired-token',
+            contract: undefined,
+            verification: 200,
+            exchangeStatus: 419,
+            expiresAt: undefined,
+          },
+        ],
         // #65 self-review: a declared access-token fell back to the exchange.
-        [{ authToken: 'paired-token', contract: 'access-token', verification: 419, exchangeStatus: 419, expiresAt: undefined }],
+        [
+          {
+            authToken: 'paired-token',
+            contract: 'access-token',
+            verification: 419,
+            exchangeStatus: 419,
+            expiresAt: undefined,
+          },
+        ],
         // #65: a 403 for a restricted role must not recreate the bug.
-        [{ authToken: 'paired-token', contract: undefined, verification: 403, exchangeStatus: 419, expiresAt: undefined }],
+        [
+          {
+            authToken: 'paired-token',
+            contract: undefined,
+            verification: 403,
+            exchangeStatus: 419,
+            expiresAt: undefined,
+          },
+        ],
         // #69: the paste fallback's spent token surfaced OnTrack's raw 419.
-        [{ authToken: 'paired-token', contract: 'legacy-auth', verification: 200, exchangeStatus: 419, expiresAt: undefined }],
+        [
+          {
+            authToken: 'paired-token',
+            contract: 'legacy-auth',
+            verification: 200,
+            exchangeStatus: 419,
+            expiresAt: undefined,
+          },
+        ],
       ],
     }),
   );
@@ -178,9 +212,13 @@ test('BUG-018 a stored-browser capture is exchanged only when it is the landing-
       fc.record({
         authToken: token,
         contract: fc.constantFrom(undefined, 'access-token' as const, 'legacy-auth' as const),
-        source: fc.constantFrom('url', 'storage', 'cookie', 'auth_request', 'auth_response') as fc.Arbitrary<
-          'url' | 'storage' | 'cookie' | 'auth_request' | 'auth_response'
-        >,
+        source: fc.constantFrom(
+          'url',
+          'storage',
+          'cookie',
+          'auth_request',
+          'auth_response',
+        ) as fc.Arbitrary<'url' | 'storage' | 'cookie' | 'auth_request' | 'auth_response'>,
         verification,
         exchangeStatus,
         expiresAt,
@@ -221,7 +259,16 @@ test('BUG-018 a stored-browser capture is exchanged only when it is the landing-
     fcConfig({
       examples: [
         // #79: a storage token read back from the page was replayed and got 419.
-        [{ authToken: 'storage-token', contract: 'access-token', source: 'storage', verification: 200, exchangeStatus: 419, expiresAt: undefined }],
+        [
+          {
+            authToken: 'storage-token',
+            contract: 'access-token',
+            source: 'storage',
+            verification: 200,
+            exchangeStatus: 419,
+            expiresAt: undefined,
+          },
+        ],
       ],
     }),
   );

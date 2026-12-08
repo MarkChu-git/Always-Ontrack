@@ -42,7 +42,9 @@ const project = {
   tasks: definitions.slice(0, 30).map((definition, index) => ({
     id: 9000 + index,
     task_definition_id: definition.id,
-    status: ['complete', 'complete', 'ready_for_feedback', 'working_on_it', 'not_started'][index % 5],
+    status: ['complete', 'complete', 'ready_for_feedback', 'working_on_it', 'not_started'][
+      index % 5
+    ],
     due_date: definition.due_date,
   })),
   tutorial_enrolments: [],
@@ -64,16 +66,45 @@ const INPUT = ['--input-json', JSON.stringify({ project_id: project.id })];
 /** The two sessions: [label, arguments as they were, arguments now]. */
 const SESSION: readonly (readonly [string, readonly string[], readonly string[]])[] = [
   ['discover commands', ['agent', 'list', '--full'], ['agent', 'list']],
-  ['list projects', ['agent', 'call', 'projects.list'], ['agent', 'call', 'projects.list', '--fields', 'project_id,unit_code,target_grade', '--compact']],
+  [
+    'list projects',
+    ['agent', 'call', 'projects.list'],
+    [
+      'agent',
+      'call',
+      'projects.list',
+      '--fields',
+      'project_id,unit_code,target_grade',
+      '--compact',
+    ],
+  ],
   [
     'list tasks',
     ['agent', 'call', 'tasks.list', ...INPUT],
-    ['agent', 'call', 'tasks.list', ...INPUT, '--fields', 'task_definition_id,abbreviation,status,due_date', '--compact'],
+    [
+      'agent',
+      'call',
+      'tasks.list',
+      ...INPUT,
+      '--fields',
+      'task_definition_id,abbreviation,status,due_date',
+      '--compact',
+    ],
   ],
   [
     'what is due next',
     ['agent', 'call', 'plan.show', ...INPUT],
-    ['agent', 'call', 'plan.show', ...INPUT, '--fields', 'abbreviation,status,target', '--limit', '10', '--compact'],
+    [
+      'agent',
+      'call',
+      'plan.show',
+      ...INPUT,
+      '--fields',
+      'abbreviation,status,target',
+      '--limit',
+      '10',
+      '--compact',
+    ],
   ],
 ];
 
@@ -96,7 +127,9 @@ export async function measureAgentSession(): Promise<SessionCost> {
     const run = async (label: string, args: readonly string[]): Promise<Step> => {
       const result = await runCli(args, { home: home.home, xdgConfigHome: home.xdgConfigHome });
       if (result.exitCode !== 0) {
-        throw new Error(`${args.join(' ')} exited ${result.exitCode}: ${result.stdout.slice(0, 300)}`);
+        throw new Error(
+          `${args.join(' ')} exited ${result.exitCode}: ${result.stdout.slice(0, 300)}`,
+        );
       }
       return { label, args, bytes: Buffer.byteLength(result.stdout, 'utf8') };
     };
@@ -115,10 +148,13 @@ export async function measureAgentSession(): Promise<SessionCost> {
 
 if (import.meta.main) {
   const { before, after } = await measureAgentSession();
-  const total = (steps: readonly Step[]): number => steps.reduce((sum, step) => sum + step.bytes, 0);
+  const total = (steps: readonly Step[]): number =>
+    steps.reduce((sum, step) => sum + step.bytes, 0);
   const row = (label: string, was: number, now: number): string =>
     `${label.padEnd(20)} ${String(was).padStart(8)} ${String(now).padStart(8)} ${`${(100 * (1 - now / was)).toFixed(0)}%`.padStart(6)} ${String(Math.round(was / 4)).padStart(9)} ${String(Math.round(now / 4)).padStart(9)}`;
-  console.log(`${'step'.padEnd(20)} ${'before B'.padStart(8)} ${'after B'.padStart(8)} ${'saved'.padStart(6)} ${'~tok was'.padStart(9)} ${'~tok now'.padStart(9)}`);
+  console.log(
+    `${'step'.padEnd(20)} ${'before B'.padStart(8)} ${'after B'.padStart(8)} ${'saved'.padStart(6)} ${'~tok was'.padStart(9)} ${'~tok now'.padStart(9)}`,
+  );
   before.forEach((step, index) => {
     console.log(row(step.label, step.bytes, after[index]!.bytes));
   });

@@ -87,7 +87,13 @@ function deps(
   };
 }
 
-const newCalls = (): Calls => ({ browser: 0, exchanges: [], persisted: [], saved: [], diagnostics: [] });
+const newCalls = (): Calls => ({
+  browser: 0,
+  exchanges: [],
+  persisted: [],
+  saved: [],
+  diagnostics: [],
+});
 
 /** A username, with the reserved characters an email-style login carries. */
 const username = fc.stringMatching(/^[a-z][a-z0-9._+-]{0,10}(@[a-z]{1,8}\.[a-z]{2,4})?$/);
@@ -111,7 +117,9 @@ const cookieSpelling = (name: string) => {
 /** How a stored refresh cookie may state its expiry, relative to now. */
 const cookieExpiry = fc.oneof(
   fc.constant({ kind: 'none' as const, text: undefined as string | undefined, at: Number.NaN }),
-  fc.constantFrom('', 'not-a-date', 'Session').map((text) => ({ kind: 'none' as const, text, at: Number.NaN })),
+  fc
+    .constantFrom('', 'not-a-date', 'Session')
+    .map((text) => ({ kind: 'none' as const, text, at: Number.NaN })),
   fc
     .record({
       offsetMs: fc.oneof(
@@ -145,7 +153,9 @@ test('BUG-020..025 auth status and signInDueAt follow the refresh cookie, for ev
           expiry: cookieExpiry,
           hasCookie: fc.boolean(),
         })
-        .chain((input) => cookieSpelling(input.user).map((cookieUser) => ({ ...input, cookieUser }))),
+        .chain((input) =>
+          cookieSpelling(input.user).map((cookieUser) => ({ ...input, cookieUser })),
+        ),
       async (input) => {
         const stored = session({
           username: input.user,
@@ -190,13 +200,53 @@ test('BUG-020..025 auth status and signInDueAt follow the refresh cookie, for ev
     fcConfig({
       examples: [
         // #77: reported "expired" ten minutes after every login.
-        [{ user: 'student1', otherUser: false, accessOffsetMs: -600_000, expiry: { kind: 'dated', text: new Date(NOW + 6 * DAY).toISOString(), at: NOW + 6 * DAY }, hasCookie: true, cookieUser: 'student1' }],
+        [
+          {
+            user: 'student1',
+            otherUser: false,
+            accessOffsetMs: -600_000,
+            expiry: {
+              kind: 'dated',
+              text: new Date(NOW + 6 * DAY).toISOString(),
+              at: NOW + 6 * DAY,
+            },
+            hasCookie: true,
+            cookieUser: 'student1',
+          },
+        ],
         // #77: Rails stores 'a@b' as 'a%40b', which never matched.
-        [{ user: 'a@monash.edu', otherUser: false, accessOffsetMs: -1, expiry: { kind: 'dated', text: new Date(NOW + DAY).toISOString(), at: NOW + DAY }, hasCookie: true, cookieUser: 'a%40monash.edu' }],
+        [
+          {
+            user: 'a@monash.edu',
+            otherUser: false,
+            accessOffsetMs: -1,
+            expiry: { kind: 'dated', text: new Date(NOW + DAY).toISOString(), at: NOW + DAY },
+            hasCookie: true,
+            cookieUser: 'a%40monash.edu',
+          },
+        ],
         // #77: a cookie that names no expiry renews all the same.
-        [{ user: 'student1', otherUser: false, accessOffsetMs: -1, expiry: { kind: 'none', text: undefined, at: Number.NaN }, hasCookie: true, cookieUser: 'student1' }],
+        [
+          {
+            user: 'student1',
+            otherUser: false,
+            accessOffsetMs: -1,
+            expiry: { kind: 'none', text: undefined, at: Number.NaN },
+            hasCookie: true,
+            cookieUser: 'student1',
+          },
+        ],
         // #77: the stored expiry passed through verbatim instead of RFC 3339.
-        [{ user: 'student1', otherUser: false, accessOffsetMs: -1, expiry: { kind: 'dated', text: new Date(NOW + DAY).toUTCString(), at: NOW + DAY }, hasCookie: true, cookieUser: 'student1' }],
+        [
+          {
+            user: 'student1',
+            otherUser: false,
+            accessOffsetMs: -1,
+            expiry: { kind: 'dated', text: new Date(NOW + DAY).toUTCString(), at: NOW + DAY },
+            hasCookie: true,
+            cookieUser: 'student1',
+          },
+        ],
       ],
     }),
   );
@@ -315,7 +365,10 @@ test('BUG-054/BUG-018 a browser capture keeps its observed cookie and never repl
           if (input.hasExpiry) {
             assert.equal(calls.saved.at(-1)?.authToken, 'captured-secret');
             // BUG-054: this path never re-exchanges, so the observed cookie is all there is.
-            assert.deepEqual(calls.persisted, input.cookie && !input.persistFails ? [input.cookie] : []);
+            assert.deepEqual(
+              calls.persisted,
+              input.cookie && !input.persistFails ? [input.cookie] : [],
+            );
             assert.equal(calls.diagnostics.length, input.cookie && input.persistFails ? 1 : 0);
           } else {
             assert.deepEqual(calls.saved, []);
@@ -331,9 +384,27 @@ test('BUG-054/BUG-018 a browser capture keeps its observed cookie and never repl
     fcConfig({
       examples: [
         // #48: the access-token path saved the session and dropped the cookie.
-        [{ contract: 'access-token', hasExpiry: true, cookie: { username: 'student1', refreshToken: 'observed' }, interactive: false, sinkThrows: false, persistFails: false }],
+        [
+          {
+            contract: 'access-token',
+            hasExpiry: true,
+            cookie: { username: 'student1', refreshToken: 'observed' },
+            interactive: false,
+            sinkThrows: false,
+            persistFails: false,
+          },
+        ],
         // #79: the broker's silent fallback replayed the page's live token.
-        [{ contract: 'access-token', hasExpiry: false, cookie: undefined, interactive: false, sinkThrows: false, persistFails: false }],
+        [
+          {
+            contract: 'access-token',
+            hasExpiry: false,
+            cookie: undefined,
+            interactive: false,
+            sinkThrows: false,
+            persistFails: false,
+          },
+        ],
       ],
     }),
   );
@@ -402,7 +473,10 @@ test('BUG-019 renewing the saved login over HTTP never starts a browser, whateve
           assert.equal(outcome.error, undefined);
           assert.equal(outcome.value?.authToken ?? null, renewed ? 'renewed-secret' : null);
         }
-        assert.deepEqual(calls.saved.map((saved) => saved.authToken), renewed ? ['renewed-secret'] : []);
+        assert.deepEqual(
+          calls.saved.map((saved) => saved.authToken),
+          renewed ? ['renewed-secret'] : [],
+        );
       },
     ),
     fcConfig({ examples: [[{ hasCookie: true, answer: 'renewed', lock: 'free' }]] }),

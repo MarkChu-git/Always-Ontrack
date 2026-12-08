@@ -23,11 +23,7 @@ import { useKeyboard, usePaste } from '@opentui/react';
 import { decodePasteBytes, stripAnsiSequences } from '@opentui/core';
 import type { MfaMethodOption, SsoFallbackReason, SsoStep } from '../lib/auto-login';
 import type { AuthDiagnosticSink } from '../lib/auth-diagnostic';
-import {
-  LOGIN_METHOD_NUMBER,
-  availableLoginMethods,
-  type LoginMethod,
-} from '../lib/login-method';
+import { LOGIN_METHOD_NUMBER, availableLoginMethods, type LoginMethod } from '../lib/login-method';
 import {
   isLoginFailure,
   type LoginRequest,
@@ -39,10 +35,22 @@ import type { Theme } from './theme';
 type Stage =
   | { kind: 'choose'; selected: LoginMethod }
   | { kind: 'credentials'; field: 'username' | 'password' }
-  | { kind: 'running'; method: LoginMethod; pairing: PairingSessionInfo | null; step: SsoStep; numbers: string[] | null }
+  | {
+      kind: 'running';
+      method: LoginMethod;
+      pairing: PairingSessionInfo | null;
+      step: SsoStep;
+      numbers: string[] | null;
+    }
   | { kind: 'mfa_select'; options: MfaMethodOption[]; selected: number }
   | { kind: 'mfa_code'; label: string }
-  | { kind: 'failed'; method: LoginMethod; reason: SsoFallbackReason; step?: string; message: string };
+  | {
+      kind: 'failed';
+      method: LoginMethod;
+      reason: SsoFallbackReason;
+      step?: string;
+      message: string;
+    };
 
 const submittingPassword = 'Submitting password…';
 const STEP_LABEL: Record<SsoStep, string> = {
@@ -145,7 +153,13 @@ export function LoginWizard({
     methodRef.current = 'terminal';
     requestRef.current = { method: 'terminal', username: user, password: pass };
     cancelledRef.current = false;
-    setStage({ kind: 'running', method: 'terminal', pairing: null, step: 'username', numbers: null });
+    setStage({
+      kind: 'running',
+      method: 'terminal',
+      pairing: null,
+      step: 'username',
+      numbers: null,
+    });
     setAttempt((n) => n + 1);
   };
 
@@ -205,7 +219,10 @@ export function LoginWizard({
             setStage({
               kind: 'mfa_select',
               options,
-              selected: Math.max(0, options.findIndex((option) => option.recommended)),
+              selected: Math.max(
+                0,
+                options.findIndex((option) => option.recommended),
+              ),
             });
           }),
         requestMfaCode: (label) =>
@@ -257,7 +274,13 @@ export function LoginWizard({
   const answerMfaSelect = (id: number) => {
     mfaSelectResolver.current?.(id);
     mfaSelectResolver.current = null;
-    setStage({ kind: 'running', method: 'terminal', pairing: null, step: 'mfa_wait', numbers: null });
+    setStage({
+      kind: 'running',
+      method: 'terminal',
+      pairing: null,
+      step: 'mfa_wait',
+      numbers: null,
+    });
   };
 
   const appendField = (text: string) => {
@@ -442,7 +465,7 @@ export function LoginWizard({
       >
         <text>
           <strong fg={theme.fg}>Sign in to OnTrack</strong>
-          <span fg={theme.muted}>  Monash SSO</span>
+          <span fg={theme.muted}> Monash SSO</span>
         </text>
 
         {stage.kind === 'choose' ? (
@@ -459,7 +482,7 @@ export function LoginWizard({
                       {choice.recommended ? '  recommended' : ''}
                     </span>
                   </text>
-                  <text fg={theme.muted}>    {choice.summary}</text>
+                  <text fg={theme.muted}> {choice.summary}</text>
                 </box>
               );
             })}
@@ -468,12 +491,10 @@ export function LoginWizard({
 
         {stage.kind === 'credentials' ? (
           <box style={{ flexDirection: 'column', gap: 0 }}>
-            {(
-              [
-                { label: 'Username', value: username, masked: false, id: 'username' as const },
-                { label: 'Password', value: password, masked: true, id: 'password' as const },
-              ]
-            ).map((field) => {
+            {[
+              { label: 'Username', value: username, masked: false, id: 'username' as const },
+              { label: 'Password', value: password, masked: true, id: 'password' as const },
+            ].map((field) => {
               const active = stage.field === field.id;
               return (
                 <box
@@ -520,7 +541,10 @@ export function LoginWizard({
                 </text>
               </box>
             ) : null}
-            {stage.method === 'terminal' && stage.step === 'mfa_wait' && stage.numbers && stage.numbers.length > 0 ? (
+            {stage.method === 'terminal' &&
+            stage.step === 'mfa_wait' &&
+            stage.numbers &&
+            stage.numbers.length > 0 ? (
               <text>
                 <span fg={theme.muted}>Tap </span>
                 <strong fg={theme.soon}>{stage.numbers.join('  ')}</strong>
@@ -557,7 +581,7 @@ export function LoginWizard({
           <box style={{ flexDirection: 'column', gap: 0 }}>
             <text fg={theme.muted}>{stage.label}: enter the current code</text>
             <text>
-              <span fg={theme.accent}>▸ Code     </span>
+              <span fg={theme.accent}>▸ Code </span>
               <span fg={theme.fg}>{mfaCode}</span>
               <span fg={theme.accent}>█</span>
             </text>

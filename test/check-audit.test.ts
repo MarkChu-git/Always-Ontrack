@@ -88,9 +88,14 @@ async function withAuditFixture(
     await git(root, ['init', '--quiet']);
     await git(root, ['add', 'package.json', 'bun.lock']);
     await git(root, [
-      '-c', 'user.name=Audit Test',
-      '-c', 'user.email=audit@example.com',
-      'commit', '--quiet', '-m', 'base',
+      '-c',
+      'user.name=Audit Test',
+      '-c',
+      'user.email=audit@example.com',
+      'commit',
+      '--quiet',
+      '-m',
+      'base',
     ]);
     const base = await git(root, ['rev-parse', 'HEAD']);
     const head =
@@ -105,7 +110,10 @@ async function withAuditFixture(
   }
 }
 
-async function check(fixture: AuditFixture, args: readonly string[]): Promise<{ exitCode: number; output: string }> {
+async function check(
+  fixture: AuditFixture,
+  args: readonly string[],
+): Promise<{ exitCode: number; output: string }> {
   const lines: string[] = [];
   const exitCode = await runAuditCheck({
     args,
@@ -131,7 +139,10 @@ test('parseAuditReport reads the report Bun 1.3.14 prints', () => {
 });
 
 test('parseAuditReport rejects output that is not a report', () => {
-  assert.throws(() => parseAuditReport('error: registry unreachable'), /did not print a JSON report/);
+  assert.throws(
+    () => parseAuditReport('error: registry unreachable'),
+    /did not print a JSON report/,
+  );
   assert.throws(() => parseAuditReport('[]'), /did not print a JSON object/);
   assert.throws(() => parseAuditReport('{"zod": 1}'), /without an advisory array/);
 });

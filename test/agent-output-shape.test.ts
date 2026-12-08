@@ -39,12 +39,23 @@ const listSchema = {
   },
 };
 const invalidArgument = (pattern: RegExp) => (error: unknown) =>
-  error instanceof AgentProtocolError && error.code === 'INVALID_ARGUMENT' && pattern.test(error.summary);
+  error instanceof AgentProtocolError &&
+  error.code === 'INVALID_ARGUMENT' &&
+  pattern.test(error.summary);
 
 describe('shaping flags', () => {
   test('are split from the command and its input, whatever their order', () => {
     const { rest, shape } = takeOutputShapeFlags([
-      'tasks.list', '--fields', 'id, status', '--input-json', '{"project_id":1}', '--limit', '5', '--offset', '10', '--compact',
+      'tasks.list',
+      '--fields',
+      'id, status',
+      '--input-json',
+      '{"project_id":1}',
+      '--limit',
+      '5',
+      '--offset',
+      '10',
+      '--compact',
     ]);
     assert.deepEqual(rest, ['tasks.list', '--input-json', '{"project_id":1}']);
     assert.deepEqual(shape, { fields: ['id', 'status'], limit: 5, offset: 10, compact: true });
@@ -89,7 +100,10 @@ describe('shaping an envelope', () => {
   });
 
   test('--fields keeps the named fields of each row, in the order asked', () => {
-    const shaped = shapeAgentEnvelope(envelope({ count: 3, tasks }), { fields: ['status', 'id'], compact: false });
+    const shaped = shapeAgentEnvelope(envelope({ count: 3, tasks }), {
+      fields: ['status', 'id'],
+      compact: false,
+    });
     assert.deepEqual(shaped.data, {
       count: 3,
       tasks: [
@@ -103,19 +117,28 @@ describe('shaping an envelope', () => {
 
   test('--limit and --offset window the rows and say where the next page starts', () => {
     const page = (limit?: number, offset?: number) =>
-      (shapeAgentEnvelope(envelope({ count: 3, tasks }), { limit, offset, compact: false }).data as {
+      shapeAgentEnvelope(envelope({ count: 3, tasks }), { limit, offset, compact: false }).data as {
         page: object;
         tasks: { id: number }[];
-      });
+      };
     assert.deepEqual(page(2).page, { offset: 0, returned: 2, total: 3, next_offset: 2 });
     assert.deepEqual(page(2, 2).page, { offset: 2, returned: 1, total: 3 });
-    assert.deepEqual(page(2, 2).tasks.map((task) => task.id), [3]);
+    assert.deepEqual(
+      page(2, 2).tasks.map((task) => task.id),
+      [3],
+    );
     assert.deepEqual(page(5, 9).page, { offset: 3, returned: 0, total: 3 });
-    assert.deepEqual(page(undefined, 1).tasks.map((task) => task.id), [2, 3]);
+    assert.deepEqual(
+      page(undefined, 1).tasks.map((task) => task.id),
+      [2, 3],
+    );
   });
 
   test('--compact states each column once and drops envelope members that say nothing', () => {
-    const shaped = shapeAgentEnvelope(envelope({ count: 3, tasks }), { fields: ['abbreviation', 'due_date'], compact: true });
+    const shaped = shapeAgentEnvelope(envelope({ count: 3, tasks }), {
+      fields: ['abbreviation', 'due_date'],
+      compact: true,
+    });
     assert.deepEqual(shaped, {
       schema_version: 'ontrack.agent/v1',
       request_id: 'req_1',
@@ -123,19 +146,29 @@ describe('shaping an envelope', () => {
       status: 'success',
       data: {
         count: 3,
-        tasks: { columns: ['abbreviation', 'due_date'], rows: [['P1', null], ['C1', '2026-09-01'], ['D1', '2026-10-01']] },
+        tasks: {
+          columns: ['abbreviation', 'due_date'],
+          rows: [
+            ['P1', null],
+            ['C1', '2026-09-01'],
+            ['D1', '2026-10-01'],
+          ],
+        },
       },
     });
   });
 
   test('--compact keeps a warning, a next action, an artifact and a summary that says something', () => {
     const shaped = shapeAgentEnvelope(
-      envelope({ ok: true }, {
-        summary: 'Uploaded.',
-        warnings: ['late'],
-        next_actions: [{ action: 'submission.status' }],
-        artifacts: [{ path: 'a.pdf' }],
-      }),
+      envelope(
+        { ok: true },
+        {
+          summary: 'Uploaded.',
+          warnings: ['late'],
+          next_actions: [{ action: 'submission.status' }],
+          artifacts: [{ path: 'a.pdf' }],
+        },
+      ),
       { compact: true },
     );
     assert.equal(shaped.summary, 'Uploaded.');
@@ -146,22 +179,39 @@ describe('shaping an envelope', () => {
 
   test('every value survives the compact form', () => {
     const shaped = shapeAgentEnvelope(envelope({ count: 3, tasks }), { compact: true });
-    const { columns, rows } = (shaped.data as { tasks: { columns: string[]; rows: unknown[][] } }).tasks;
-    const rebuilt = rows.map((row) => Object.fromEntries(columns.map((column, index) => [column, row[index]])));
+    const { columns, rows } = (shaped.data as { tasks: { columns: string[]; rows: unknown[][] } })
+      .tasks;
+    const rebuilt = rows.map((row) =>
+      Object.fromEntries(columns.map((column, index) => [column, row[index]])),
+    );
     assert.deepEqual(rebuilt, tasks);
   });
 
   test('a record without a list takes --fields and refuses a window', () => {
     const record = envelope({ unit_code: 'FIT1', active: true, name: 'Unit' });
-    assert.deepEqual(shapeAgentEnvelope(record, { fields: ['unit_code'], compact: false }).data, { unit_code: 'FIT1' });
-    assert.throws(() => shapeAgentEnvelope(record, { limit: 1, compact: false }), invalidArgument(/only to commands that return a list/));
-    assert.throws(() => shapeAgentEnvelope(record, { fields: ['nope'], compact: false }), invalidArgument(/does not return: nope/));
+    assert.deepEqual(shapeAgentEnvelope(record, { fields: ['unit_code'], compact: false }).data, {
+      unit_code: 'FIT1',
+    });
+    assert.throws(
+      () => shapeAgentEnvelope(record, { limit: 1, compact: false }),
+      invalidArgument(/only to commands that return a list/),
+    );
+    assert.throws(
+      () => shapeAgentEnvelope(record, { fields: ['nope'], compact: false }),
+      invalidArgument(/does not return: nope/),
+    );
   });
 
   test('data with two lists is not guessed at', () => {
     const two = envelope({ a: [{ x: 1 }], b: [{ y: 2 }] });
-    assert.throws(() => shapeAgentEnvelope(two, { limit: 1, compact: false }), invalidArgument(/return a list/));
-    assert.deepEqual(shapeAgentEnvelope(two, { compact: true }).data, { a: [{ x: 1 }], b: [{ y: 2 }] });
+    assert.throws(
+      () => shapeAgentEnvelope(two, { limit: 1, compact: false }),
+      invalidArgument(/return a list/),
+    );
+    assert.deepEqual(shapeAgentEnvelope(two, { compact: true }).data, {
+      a: [{ x: 1 }],
+      b: [{ y: 2 }],
+    });
   });
 });
 
@@ -171,32 +221,49 @@ describe('checking a selection before the command runs', () => {
       collection: 'tasks',
       fields: ['id', 'abbreviation', 'status', 'due_date'],
     });
-    assert.deepEqual(describeOutputFields({ type: 'object', properties: { a: {}, b: {} } }), { fields: ['a', 'b'] });
+    assert.deepEqual(describeOutputFields({ type: 'object', properties: { a: {}, b: {} } }), {
+      fields: ['a', 'b'],
+    });
     assert.equal(describeOutputFields({ anyOf: [] }), undefined);
   });
 
   test('an unknown field is refused with the real fields as the next action', () => {
     assert.throws(
-      () => assertShapeFitsOutput({ fields: ['id', 'nope'], compact: false }, 'tasks.list', listSchema),
+      () =>
+        assertShapeFitsOutput({ fields: ['id', 'nope'], compact: false }, 'tasks.list', listSchema),
       (error: unknown) =>
         error instanceof AgentProtocolError &&
         error.code === 'INVALID_ARGUMENT' &&
         /does not return nope/.test(error.summary) &&
         JSON.stringify(error.nextActions).includes('"abbreviation"'),
     );
-    assertShapeFitsOutput({ fields: ['id', 'status'], limit: 2, compact: true }, 'tasks.list', listSchema);
+    assertShapeFitsOutput(
+      { fields: ['id', 'status'], limit: 2, compact: true },
+      'tasks.list',
+      listSchema,
+    );
   });
 
   test('a window on a command without a list is refused', () => {
     assert.throws(
-      () => assertShapeFitsOutput({ limit: 1, compact: false }, 'unit.show', { type: 'object', properties: { a: {} } }),
+      () =>
+        assertShapeFitsOutput({ limit: 1, compact: false }, 'unit.show', {
+          type: 'object',
+          properties: { a: {} },
+        }),
       invalidArgument(/return a list/),
     );
   });
 
   test('a write takes --compact and refuses a selection', () => {
     assert.throws(
-      () => assertShapeFitsOutput({ fields: ['id'], compact: false }, 'task.submit', listSchema, 'write'),
+      () =>
+        assertShapeFitsOutput(
+          { fields: ['id'], compact: false },
+          'task.submit',
+          listSchema,
+          'write',
+        ),
       invalidArgument(/apply to read commands/),
     );
     assertShapeFitsOutput({ compact: true }, 'task.submit', listSchema, 'write');
@@ -209,14 +276,28 @@ test('the command index names inputs, alternatives and row fields without any sc
       path: 'tasks.list',
       description: 'List tasks.',
       policy: { risk: 'read', confirmation: 'none', streaming: false, interaction: 'never' },
-      input_schema: { type: 'object', properties: { project_id: {}, status: {} }, required: ['project_id'] },
+      input_schema: {
+        type: 'object',
+        properties: { project_id: {}, status: {} },
+        required: ['project_id'],
+      },
       output_schema: listSchema,
     },
     {
       path: 'task.submit',
       description: 'Submit.',
-      policy: { risk: 'write', confirmation: 'required', streaming: true, interaction: 'if_required' },
-      input_schema: { anyOf: [{ required: ['project_id', 'task_definition_id'] }, { required: ['project_id', 'abbreviation'] }] },
+      policy: {
+        risk: 'write',
+        confirmation: 'required',
+        streaming: true,
+        interaction: 'if_required',
+      },
+      input_schema: {
+        anyOf: [
+          { required: ['project_id', 'task_definition_id'] },
+          { required: ['project_id', 'abbreviation'] },
+        ],
+      },
       output_schema: { type: 'object', properties: { ok: {} } },
     },
   ]) as { commands: Record<string, unknown>[] };
@@ -233,7 +314,10 @@ test('the command index names inputs, alternatives and row fields without any sc
     path: 'task.submit',
     description: 'Submit.',
     risk: 'write',
-    required_one_of: [['project_id', 'task_definition_id'], ['project_id', 'abbreviation']],
+    required_one_of: [
+      ['project_id', 'task_definition_id'],
+      ['project_id', 'abbreviation'],
+    ],
     confirmation: 'required',
     streaming: true,
     interaction: 'if_required',
@@ -243,7 +327,10 @@ test('the command index names inputs, alternatives and row fields without any sc
 describe('through the CLI', () => {
   let world: World;
   const call = async (...args: string[]) => {
-    const result = await runCli(['agent', ...args], { home: world.home.home, xdgConfigHome: world.home.xdgConfigHome });
+    const result = await runCli(['agent', ...args], {
+      home: world.home.home,
+      xdgConfigHome: world.home.xdgConfigHome,
+    });
     return { ...result, envelope: JSON.parse(result.stdout) as Record<string, any> };
   };
   const input = ['--input-json', JSON.stringify({ project_id: PROJECT.id })];
@@ -271,7 +358,16 @@ describe('through the CLI', () => {
   });
 
   test('a shaped call returns only what was asked for', async () => {
-    const shaped = await call('call', 'tasks.list', ...input, '--fields', 'abbreviation,status', '--limit', '1', '--compact');
+    const shaped = await call(
+      'call',
+      'tasks.list',
+      ...input,
+      '--fields',
+      'abbreviation,status',
+      '--limit',
+      '1',
+      '--compact',
+    );
     assert.equal(shaped.exitCode, 0);
     assert.deepEqual(shaped.envelope.data, {
       count: 2,
@@ -293,14 +389,25 @@ describe('through the CLI', () => {
   test('an unshaped call is byte-for-byte the v1 envelope', async () => {
     const plain = await call('call', 'tasks.list', ...input);
     assert.deepEqual(Object.keys(plain.envelope), [
-      'schema_version', 'request_id', 'command', 'status', 'summary', 'data', 'warnings', 'next_actions', 'artifacts',
+      'schema_version',
+      'request_id',
+      'command',
+      'status',
+      'summary',
+      'data',
+      'warnings',
+      'next_actions',
+      'artifacts',
     ]);
     assert.ok(Array.isArray(plain.envelope.data.tasks));
   });
 
   test('--output agent-json prints one line, for a result and for a refusal', async () => {
     for (const args of [['projects'], ['tasks']]) {
-      const result = await runCli([...args, '--output', 'agent-json'], { home: world.home.home, xdgConfigHome: world.home.xdgConfigHome });
+      const result = await runCli([...args, '--output', 'agent-json'], {
+        home: world.home.home,
+        xdgConfigHome: world.home.xdgConfigHome,
+      });
       assert.equal(result.stdout.trimEnd().includes('\n'), false, args.join(' '));
       assert.equal(JSON.parse(result.stdout).schema_version, 'ontrack.agent/v1');
     }

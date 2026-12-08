@@ -1,4 +1,9 @@
-import type { AccessTokenResponse, AuthMethodResponse, CredentialSource, SessionData } from './types.js';
+import type {
+  AccessTokenResponse,
+  AuthMethodResponse,
+  CredentialSource,
+  SessionData,
+} from './types.js';
 
 export type AuthFailureKind = 'unauthorized' | 'expired' | 'other';
 export type SessionUsability =
@@ -70,7 +75,9 @@ export function sessionUsability(session: SessionData, now: Date = new Date()): 
   if (!session.expiresAt) return { state: 'unknown' };
   const expiry = Date.parse(session.expiresAt);
   if (!Number.isFinite(expiry) || expiry <= now.getTime()) {
-    return Number.isFinite(expiry) ? { state: 'expired', expiresAt: session.expiresAt } : { state: 'expired' };
+    return Number.isFinite(expiry)
+      ? { state: 'expired', expiresAt: session.expiresAt }
+      : { state: 'expired' };
   }
   return { state: 'usable', expiresAt: session.expiresAt };
 }

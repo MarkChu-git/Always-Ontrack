@@ -22,6 +22,16 @@ async function run(command: string[]): Promise<void> {
 await rm(output, { recursive: true, force: true });
 const emit = ['--outDir', output, '--declaration', 'false', '--sourceMap', 'false'];
 await run(['bunx', 'tsc', '-p', 'tsconfig.json', ...emit]);
-await run(['bunx', 'tsc', '-p', 'tsconfig.tui.json', '--noEmit', 'false', '--rootDir', 'src', ...emit]);
+await run([
+  'bunx',
+  'tsc',
+  '-p',
+  'tsconfig.tui.json',
+  '--noEmit',
+  'false',
+  '--rootDir',
+  'src',
+  ...emit,
+]);
 await run(['bunx', 'depcruise', '.depcruise', '--config', '.dependency-cruiser.cjs']);
 await rm(output, { recursive: true, force: true });

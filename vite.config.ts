@@ -34,7 +34,30 @@ export default defineConfig({
     ],
   },
   fmt: {
-    ignorePatterns: ['dist/**', 'coverage/**', 'test/fixtures/**', 'formal/**', 'graphify-out/**', '**/*.md'],
+    // Formats the TypeScript this repository owns. Vendored skills are
+    // hash-locked, workflows are read as text by tests, and proofs and
+    // fixtures are compared byte for byte.
+    ignorePatterns: [
+      'dist/**',
+      'coverage/**',
+      'test/fixtures/**',
+      'formal/**',
+      'graphify-out/**',
+      '.agents/**',
+      '.claude/**',
+      '.github/**',
+      'tools/**',
+      'skills-lock.json',
+      // Verified by LemmaScript: the generated proofs and their mutants are
+      // tied to these sources line by line (scripts/formal/run-lemmascript.ts).
+      'src/lib/command-input.ts',
+      'src/lib/login-method.ts',
+      'src/lib/session.ts',
+      'src/lib/submission-lifecycle.ts',
+      'src/lib/utils.ts',
+      '**/*.md',
+    ],
+    sortPackageJson: false,
     singleQuote: true,
     semi: true,
     printWidth: 100,

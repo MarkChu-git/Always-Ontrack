@@ -134,8 +134,7 @@ function spec(options: {
     human_interaction: options.interaction ?? 'never',
     confirmation: options.confirmation ?? (risk === 'write' ? 'required' : 'none'),
     idempotency:
-      options.idempotency ??
-      (risk === 'write' ? 'unknown_outcome_guarded' : 'not_applicable'),
+      options.idempotency ?? (risk === 'write' ? 'unknown_outcome_guarded' : 'not_applicable'),
     streaming: options.streaming ?? false,
     input_fields: fields,
     input_schema: options.inputSchema ?? jsonSchemaForFields(fields),
@@ -174,10 +173,7 @@ const singleTaskReadFields = {
 const singleTaskReadInputBaseSchema = jsonSchemaForFields(singleTaskReadFields);
 const singleTaskReadInputSchema = {
   ...singleTaskReadInputBaseSchema,
-  anyOf: [
-    { required: ['task_definition_id'] },
-    { required: ['abbreviation'] },
-  ],
+  anyOf: [{ required: ['task_definition_id'] }, { required: ['abbreviation'] }],
 };
 
 const feedbackWatchFields = {
@@ -235,20 +231,37 @@ const taskResourceInputSchema = {
       not: {
         required: ['all_tasks'],
         properties: { all_tasks: { const: true } },
-        anyOf: [
-          { required: ['task_definition_id'] },
-          { required: ['abbreviation'] },
-        ],
+        anyOf: [{ required: ['task_definition_id'] }, { required: ['abbreviation'] }],
       },
     },
   ],
 };
 
 export const AGENT_COMMAND_SPECS: readonly AgentCommandSpec[] = [
-  spec({ path: 'capabilities', description: 'List stable Agent command capabilities.', risk: 'local', auth: false }),
-  spec({ path: 'schema', description: 'Read the input and output schema for one command.', risk: 'local', auth: false, fields: { command: stringField('--command', true) } }),
-  spec({ path: 'auth.method', description: 'Read the configured server authentication method.', auth: false }),
-  spec({ path: 'auth.status', description: 'Inspect local authentication lifecycle metadata.', risk: 'auth', auth: false }),
+  spec({
+    path: 'capabilities',
+    description: 'List stable Agent command capabilities.',
+    risk: 'local',
+    auth: false,
+  }),
+  spec({
+    path: 'schema',
+    description: 'Read the input and output schema for one command.',
+    risk: 'local',
+    auth: false,
+    fields: { command: stringField('--command', true) },
+  }),
+  spec({
+    path: 'auth.method',
+    description: 'Read the configured server authentication method.',
+    auth: false,
+  }),
+  spec({
+    path: 'auth.status',
+    description: 'Inspect local authentication lifecycle metadata.',
+    risk: 'auth',
+    auth: false,
+  }),
   spec({
     path: 'auth.ensure',
     description: 'Ensure a usable OnTrack credential, refreshing silently when possible.',
@@ -264,19 +277,29 @@ export const AGENT_COMMAND_SPECS: readonly AgentCommandSpec[] = [
       },
     },
   }),
-  spec({ path: 'auth.logout', description: 'Clear local session, browser refresh state, and SSO browser profile with best-effort remote sign-out.', risk: 'auth', auth: false, confirmation: 'required', fields: { confirm: booleanField('--confirm') } }),
+  spec({
+    path: 'auth.logout',
+    description:
+      'Clear local session, browser refresh state, and SSO browser profile with best-effort remote sign-out.',
+    risk: 'auth',
+    auth: false,
+    confirmation: 'required',
+    fields: { confirm: booleanField('--confirm') },
+  }),
   spec({ path: 'identity.get', description: 'Return the safe current-user identity projection.' }),
   spec({
     path: 'projects.list',
     description: 'List the safe project directory for Agent discovery.',
-    inputSchema: z.toJSONSchema(agentProjectsListInputSchema) as Readonly<
-      Record<string, unknown>
-    >,
+    inputSchema: z.toJSONSchema(agentProjectsListInputSchema) as Readonly<Record<string, unknown>>,
     outputSchema: z.toJSONSchema(agentProjectsListOutputSchema) as Readonly<
       Record<string, unknown>
     >,
   }),
-  spec({ path: 'project.show', description: 'Read one project.', fields: { project_id: integerField('--project-id', true) } }),
+  spec({
+    path: 'project.show',
+    description: 'Read one project.',
+    fields: { project_id: integerField('--project-id', true) },
+  }),
   spec({ path: 'units.list', description: 'List units visible to the current identity.' }),
   spec({
     path: 'unit.show',
@@ -291,14 +314,14 @@ export const AGENT_COMMAND_SPECS: readonly AgentCommandSpec[] = [
         maximum: Number.MAX_SAFE_INTEGER,
       }),
     },
-    inputSchema: z.toJSONSchema(agentUnitShowInputSchema) as Readonly<
-      Record<string, unknown>
-    >,
-    outputSchema: z.toJSONSchema(agentUnitShowOutputSchema) as Readonly<
-      Record<string, unknown>
-    >,
+    inputSchema: z.toJSONSchema(agentUnitShowInputSchema) as Readonly<Record<string, unknown>>,
+    outputSchema: z.toJSONSchema(agentUnitShowOutputSchema) as Readonly<Record<string, unknown>>,
   }),
-  spec({ path: 'unit.tasks', description: 'List tasks for one unit.', fields: { unit_id: integerField('--unit-id', true), status: stringField('--status') } }),
+  spec({
+    path: 'unit.tasks',
+    description: 'List tasks for one unit.',
+    fields: { unit_id: integerField('--unit-id', true), status: stringField('--status') },
+  }),
   spec({
     path: 'tutorials.status',
     description: 'Read the safe tutorial enrolment and stream status.',
@@ -337,18 +360,32 @@ export const AGENT_COMMAND_SPECS: readonly AgentCommandSpec[] = [
         pattern: AGENT_NONEMPTY_SAFE_TEXT_PATTERN,
       }),
     },
-    inputSchema: z.toJSONSchema(agentTasksListInputSchema) as Readonly<
-      Record<string, unknown>
-    >,
-    outputSchema: z.toJSONSchema(agentTasksListOutputSchema) as Readonly<
-      Record<string, unknown>
-    >,
+    inputSchema: z.toJSONSchema(agentTasksListInputSchema) as Readonly<Record<string, unknown>>,
+    outputSchema: z.toJSONSchema(agentTasksListOutputSchema) as Readonly<Record<string, unknown>>,
   }),
   spec({ path: 'doctor', description: 'Run read-only environment and API diagnostics.' }),
-  spec({ path: 'inbox.list', description: 'List inbox tasks.', fields: { unit_id: integerField('--unit-id'), status: stringField('--status') } }),
-  spec({ path: 'task.show', description: 'Read definition-first student task views.', fields: jsonTaskSelector }),
-  spec({ path: 'task.prerequisites', description: 'Read prerequisites for one task.', fields: singleTaskReadFields, inputSchema: singleTaskReadInputSchema }),
-  spec({ path: 'task.resources', description: 'Download task resource archives with artifact metadata.', fields: taskResourceFields, inputSchema: taskResourceInputSchema }),
+  spec({
+    path: 'inbox.list',
+    description: 'List inbox tasks.',
+    fields: { unit_id: integerField('--unit-id'), status: stringField('--status') },
+  }),
+  spec({
+    path: 'task.show',
+    description: 'Read definition-first student task views.',
+    fields: jsonTaskSelector,
+  }),
+  spec({
+    path: 'task.prerequisites',
+    description: 'Read prerequisites for one task.',
+    fields: singleTaskReadFields,
+    inputSchema: singleTaskReadInputSchema,
+  }),
+  spec({
+    path: 'task.resources',
+    description: 'Download task resource archives with artifact metadata.',
+    fields: taskResourceFields,
+    inputSchema: taskResourceInputSchema,
+  }),
   spec({
     path: 'task.set_status',
     description: 'Prepare or apply one student task status transition.',
@@ -376,27 +413,70 @@ export const AGENT_COMMAND_SPECS: readonly AgentCommandSpec[] = [
       }),
       include_beyond_target: booleanField('--include-beyond-target'),
     },
-    inputSchema: z.toJSONSchema(agentPlanShowInputSchema) as Readonly<
-      Record<string, unknown>
-    >,
-    outputSchema: z.toJSONSchema(agentPlanShowOutputSchema) as Readonly<
-      Record<string, unknown>
-    >,
+    inputSchema: z.toJSONSchema(agentPlanShowInputSchema) as Readonly<Record<string, unknown>>,
+    outputSchema: z.toJSONSchema(agentPlanShowOutputSchema) as Readonly<Record<string, unknown>>,
   }),
-  spec({ path: 'plan.set_dates', description: 'Prepare or apply personal task dates.', risk: 'write', idempotency: 'client_guarded', fields: { ...oneTaskSelector, start: stringField('--start', true), target: stringField('--target', true), confirm: booleanField('--confirm'), idempotency_key: stringField('--idempotency-key') } }),
-  spec({ path: 'plan.reset', description: 'Prepare or reset personal project dates.', risk: 'write', idempotency: 'client_guarded', fields: { project_id: integerField('--project-id', true), confirm: booleanField('--confirm'), idempotency_key: stringField('--idempotency-key') } }),
+  spec({
+    path: 'plan.set_dates',
+    description: 'Prepare or apply personal task dates.',
+    risk: 'write',
+    idempotency: 'client_guarded',
+    fields: {
+      ...oneTaskSelector,
+      start: stringField('--start', true),
+      target: stringField('--target', true),
+      confirm: booleanField('--confirm'),
+      idempotency_key: stringField('--idempotency-key'),
+    },
+  }),
+  spec({
+    path: 'plan.reset',
+    description: 'Prepare or reset personal project dates.',
+    risk: 'write',
+    idempotency: 'client_guarded',
+    fields: {
+      project_id: integerField('--project-id', true),
+      confirm: booleanField('--confirm'),
+      idempotency_key: stringField('--idempotency-key'),
+    },
+  }),
   spec({
     path: 'feedback.list',
-    description: 'Read one task\'s bounded, person-free feedback timeline.',
+    description: "Read one task's bounded, person-free feedback timeline.",
     fields: singleTaskReadFields,
     inputSchema: singleTaskReadInputSchema,
     outputSchema: z.toJSONSchema(agentFeedbackListOutputSchema) as Readonly<
       Record<string, unknown>
     >,
   }),
-  spec({ path: 'feedback.watch', description: 'Stream bounded, person-free task feedback frames.', streaming: true, fields: feedbackWatchFields, inputSchema: feedbackWatchInputSchema, outputSchema: z.toJSONSchema(agentFeedbackWatchFrameSchema) as Readonly<Record<string, unknown>> }),
-  spec({ path: 'pdf.task', description: 'Download one Task Definition task-sheet PDF.', fields: { ...jsonTaskSelector, out_dir: stringField('--out-dir'), allow_external_dir: booleanField('--allow-external-dir') } }),
-  spec({ path: 'pdf.submission', description: 'Download ready submission PDF artifacts.', fields: { ...jsonTaskSelector, out_dir: stringField('--out-dir'), allow_external_dir: booleanField('--allow-external-dir') } }),
+  spec({
+    path: 'feedback.watch',
+    description: 'Stream bounded, person-free task feedback frames.',
+    streaming: true,
+    fields: feedbackWatchFields,
+    inputSchema: feedbackWatchInputSchema,
+    outputSchema: z.toJSONSchema(agentFeedbackWatchFrameSchema) as Readonly<
+      Record<string, unknown>
+    >,
+  }),
+  spec({
+    path: 'pdf.task',
+    description: 'Download one Task Definition task-sheet PDF.',
+    fields: {
+      ...jsonTaskSelector,
+      out_dir: stringField('--out-dir'),
+      allow_external_dir: booleanField('--allow-external-dir'),
+    },
+  }),
+  spec({
+    path: 'pdf.submission',
+    description: 'Download ready submission PDF artifacts.',
+    fields: {
+      ...jsonTaskSelector,
+      out_dir: stringField('--out-dir'),
+      allow_external_dir: booleanField('--allow-external-dir'),
+    },
+  }),
   spec({
     path: 'submission.status',
     description: 'Read submission lifecycle status.',
@@ -406,9 +486,41 @@ export const AGENT_COMMAND_SPECS: readonly AgentCommandSpec[] = [
       Record<string, unknown>
     >,
   }),
-  spec({ path: 'submission.upload', description: 'Prepare or dispatch one submission.', risk: 'write', fields: { ...oneTaskSelector, files: stringArrayField('--file', true), allow_external_file: booleanField('--allow-external-file'), trigger: stringField('--trigger'), comment: stringField('--comment'), confirm: booleanField('--confirm'), idempotency_key: stringField('--idempotency-key') } }),
-  spec({ path: 'submission.upload_new_files', description: 'Prepare or attach evidence to an existing submission.', risk: 'write', fields: { ...oneTaskSelector, files: stringArrayField('--file', true), allow_external_file: booleanField('--allow-external-file'), trigger: stringField('--trigger'), comment: stringField('--comment'), confirm: booleanField('--confirm'), idempotency_key: stringField('--idempotency-key') } }),
-  spec({ path: 'watch', description: 'Stream typed task status, Plan Date, and feedback changes.', streaming: true, fields: watchFields, outputSchema: z.toJSONSchema(agentWatchFrameSchema) as Readonly<Record<string, unknown>> }),
+  spec({
+    path: 'submission.upload',
+    description: 'Prepare or dispatch one submission.',
+    risk: 'write',
+    fields: {
+      ...oneTaskSelector,
+      files: stringArrayField('--file', true),
+      allow_external_file: booleanField('--allow-external-file'),
+      trigger: stringField('--trigger'),
+      comment: stringField('--comment'),
+      confirm: booleanField('--confirm'),
+      idempotency_key: stringField('--idempotency-key'),
+    },
+  }),
+  spec({
+    path: 'submission.upload_new_files',
+    description: 'Prepare or attach evidence to an existing submission.',
+    risk: 'write',
+    fields: {
+      ...oneTaskSelector,
+      files: stringArrayField('--file', true),
+      allow_external_file: booleanField('--allow-external-file'),
+      trigger: stringField('--trigger'),
+      comment: stringField('--comment'),
+      confirm: booleanField('--confirm'),
+      idempotency_key: stringField('--idempotency-key'),
+    },
+  }),
+  spec({
+    path: 'watch',
+    description: 'Stream typed task status, Plan Date, and feedback changes.',
+    streaming: true,
+    fields: watchFields,
+    outputSchema: z.toJSONSchema(agentWatchFrameSchema) as Readonly<Record<string, unknown>>,
+  }),
 ];
 
 const COMMAND_SPEC_MAP = new Map(AGENT_COMMAND_SPECS.map((item) => [item.path, item]));

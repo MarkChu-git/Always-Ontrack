@@ -113,8 +113,7 @@ function base64UrlDecode(value: string): Uint8Array {
 
 /** Generate the 16-char base32 pairing code (80 bits, unambiguous alphabet). */
 export function generatePairingCode(
-  randomBytesImpl: (length: number) => Uint8Array = (length) =>
-    new Uint8Array(randomBytes(length)),
+  randomBytesImpl: (length: number) => Uint8Array = (length) => new Uint8Array(randomBytes(length)),
 ): string {
   const bytes = randomBytesImpl(10); // 80 bits -> 16 base32 chars
   let bits = 0;
@@ -161,22 +160,16 @@ export function resolveRelayUrl(
     throw new RelayUrlConfigError(`Invalid relay URL: ${trimmed}`);
   }
   if (url.protocol !== 'https:' && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') {
-    throw new RelayUrlConfigError(
-      `Relay URL must use https (got ${url.protocol}).`,
-    );
+    throw new RelayUrlConfigError(`Relay URL must use https (got ${url.protocol}).`);
   }
   return url.origin + (url.pathname === '/' ? '' : url.pathname);
 }
 
 /** Generate the ephemeral keypair + code and assemble the pairing session. */
-export async function generatePairingSession(
-  relayUrl: string,
-): Promise<PairingSession> {
-  const keyPair = await crypto.subtle.generateKey(
-    { name: 'ECDH', namedCurve: 'P-256' },
-    false,
-    ['deriveBits'],
-  );
+export async function generatePairingSession(relayUrl: string): Promise<PairingSession> {
+  const keyPair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, [
+    'deriveBits',
+  ]);
   const spki = await crypto.subtle.exportKey('spki', keyPair.publicKey);
   const code = generatePairingCode();
   const mailboxId = deriveMailboxId(code);
@@ -204,13 +197,7 @@ async function deriveSharedAesKey(
     privateKey,
     256,
   );
-  const hkdfKey = await crypto.subtle.importKey(
-    'raw',
-    sharedBits,
-    'HKDF',
-    false,
-    ['deriveKey'],
-  );
+  const hkdfKey = await crypto.subtle.importKey('raw', sharedBits, 'HKDF', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
     {
       name: 'HKDF',
@@ -271,17 +258,11 @@ export async function encryptForCli(
   cliPublicKeyBase64Url: string,
   payload: PairCredentialPayload,
 ): Promise<RelayEnvelope> {
-  const cliPublicKey = await importEcdhPublicKey(
-    base64UrlDecode(cliPublicKeyBase64Url),
-  );
-  const ephemeral = await crypto.subtle.generateKey(
-    { name: 'ECDH', namedCurve: 'P-256' },
-    false,
-    ['deriveBits'],
-  );
-  const aesKey = await deriveSharedAesKey(ephemeral.privateKey, cliPublicKey, [
-    'encrypt',
+  const cliPublicKey = await importEcdhPublicKey(base64UrlDecode(cliPublicKeyBase64Url));
+  const ephemeral = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, [
+    'deriveBits',
   ]);
+  const aesKey = await deriveSharedAesKey(ephemeral.privateKey, cliPublicKey, ['encrypt']);
   const nonce = new Uint8Array(randomBytes(12));
   const ciphertext = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv: nonce as BufferSource },
@@ -316,9 +297,7 @@ export async function decryptFromBrowser(
       return null;
     }
     const peerPublicKey = await importEcdhPublicKey(base64UrlDecode(record.eph));
-    const aesKey = await deriveSharedAesKey(privateKey, peerPublicKey, [
-      'decrypt',
-    ]);
+    const aesKey = await deriveSharedAesKey(privateKey, peerPublicKey, ['decrypt']);
     const plaintext = await crypto.subtle.decrypt(
       { name: 'AES-GCM', iv: base64UrlDecode(record.nonce) as BufferSource },
       aesKey,
@@ -357,20 +336,16 @@ export async function waitForPairedCredentials(
   const intervalMs = options.intervalMs ?? DEFAULT_INTERVAL_MS;
   const fetchImpl = options.fetchImpl ?? fetch;
   const sleepImpl =
-    options.sleepImpl ??
-    ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+    options.sleepImpl ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const now = options.now ?? Date.now;
   const deadline = now() + timeoutMs;
   const mailboxUrl = `${options.session.relayUrl}/m/${options.session.mailboxId}`;
-  const pause = (): Promise<void> =>
-    sleepImpl(Math.min(intervalMs, Math.max(1, deadline - now())));
+  const pause = (): Promise<void> => sleepImpl(Math.min(intervalMs, Math.max(1, deadline - now())));
 
   for (;;) {
     const remainingMs = deadline - now();
     if (remainingMs <= 0) {
-      throw new PairLoginTimeoutError(
-        'Pairing timed out before the browser completed sign-in.',
-      );
+      throw new PairLoginTimeoutError('Pairing timed out before the browser completed sign-in.');
     }
     options.onProgress?.(remainingMs);
 
@@ -392,9 +367,7 @@ export async function waitForPairedCredentials(
       continue;
     }
     if (!response.ok) {
-      throw new PairRelayUnavailableError(
-        `Relay answered with HTTP ${response.status}.`,
-      );
+      throw new PairRelayUnavailableError(`Relay answered with HTTP ${response.status}.`);
     }
 
     let envelope: unknown;
@@ -404,10 +377,7 @@ export async function waitForPairedCredentials(
       throw new PairRelayUnavailableError('Relay returned a non-JSON body.');
     }
 
-    const payload = await decryptFromBrowser(
-      options.session.privateKey,
-      envelope,
-    );
+    const payload = await decryptFromBrowser(options.session.privateKey, envelope);
     if (payload) {
       return payload;
     }

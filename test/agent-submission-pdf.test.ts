@@ -57,11 +57,13 @@ test('agent call pdf.submission gates readiness, writes a validated artifact, an
       return;
     }
     if (request.url === '/api/units/55') {
-      response.end(JSON.stringify({
-        id: 55,
-        code: 'FIT0001',
-        task_definitions: [{ id: 501, abbreviation: 'D4', name: 'Design task' }],
-      }));
+      response.end(
+        JSON.stringify({
+          id: 55,
+          code: 'FIT0001',
+          task_definitions: [{ id: 501, abbreviation: 'D4', name: 'Design task' }],
+        }),
+      );
       return;
     }
     if (request.url === '/api/projects/87/task_def_id/501/submission_details') {
@@ -281,10 +283,7 @@ test('agent call pdf.submission gates readiness, writes a validated artifact, an
     assert.equal(legacy.exitCode, 0, legacy.stderr);
     const legacyData = JSON.parse(legacy.stdout) as Record<string, unknown>;
     assert.equal(legacyData.taskDefinitionId, 501);
-    assert.deepEqual(
-      await readFile(join(legacyOutputRoot, 'FIT0001_D4_submission.pdf')),
-      pdfBytes,
-    );
+    assert.deepEqual(await readFile(join(legacyOutputRoot, 'FIT0001_D4_submission.pdf')), pdfBytes);
 
     const compatibilityAgent = await runCli(
       [

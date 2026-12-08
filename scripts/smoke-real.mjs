@@ -191,10 +191,7 @@ async function main() {
     throw new Error('No projects available for this account.');
   }
 
-  const projectId = Number.parseInt(
-    String(args.get('--project-id') || projects[0]?.id),
-    10,
-  );
+  const projectId = Number.parseInt(String(args.get('--project-id') || projects[0]?.id), 10);
   if (!Number.isFinite(projectId)) {
     throw new Error('Invalid project id.');
   }

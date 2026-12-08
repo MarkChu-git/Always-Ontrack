@@ -10,10 +10,7 @@ import { OnTrackHttpError } from '../lib/auth';
 import { createOnTrackAuthBroker } from '../lib/auth-broker';
 import type { AuthDiagnosticSink } from '../lib/auth-diagnostic';
 import { DEFAULT_AUTH_MIN_TTL_SECONDS } from '../lib/auth-runtime';
-import {
-  createAuthenticatedApi,
-  loadProjectsWithTaskMetadata,
-} from '../lib/project-catalogue';
+import { createAuthenticatedApi, loadProjectsWithTaskMetadata } from '../lib/project-catalogue';
 import { buildStudentTaskViews, type StudentTaskView } from '../lib/student-task-view';
 import type { SessionData, UnitSummary } from '../lib/types';
 import { redactSensitiveText, normalizeBaseUrl } from '../lib/utils';
@@ -153,20 +150,14 @@ export function viewToTuiTask(view: StudentTaskView): TuiTask {
 
 /** Map the definition's upload requirements onto the wizard's slot model. */
 function uploadSlots(view: StudentTaskView): UploadSlot[] {
-  const raw =
-    view.definition.uploadRequirements ?? view.definition.upload_requirements;
+  const raw = view.definition.uploadRequirements ?? view.definition.upload_requirements;
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((requirement, index) => {
     if (typeof requirement !== 'object' || requirement === null) return [];
     const record = requirement as { key?: unknown; name?: unknown };
     const key =
-      typeof record.key === 'string' && record.key.trim()
-        ? record.key.trim()
-        : `file${index}`;
-    const name =
-      typeof record.name === 'string' && record.name.trim()
-        ? record.name.trim()
-        : key;
+      typeof record.key === 'string' && record.key.trim() ? record.key.trim() : `file${index}`;
+    const name = typeof record.name === 'string' && record.name.trim() ? record.name.trim() : key;
     return [{ key, name }];
   });
 }
@@ -175,10 +166,7 @@ function uploadSlots(view: StudentTaskView): UploadSlot[] {
 export async function readySession(
   reportDiagnostic: AuthDiagnosticSink,
 ): Promise<SessionData | null> {
-  const broker = createOnTrackAuthBroker(
-    { baseUrl: normalizeBaseUrl() },
-    { reportDiagnostic },
-  );
+  const broker = createOnTrackAuthBroker({ baseUrl: normalizeBaseUrl() }, { reportDiagnostic });
   const auth = await broker.ensure({
     minTtlSeconds: DEFAULT_AUTH_MIN_TTL_SECONDS,
     interaction: 'never',
@@ -186,15 +174,10 @@ export async function readySession(
   return auth.status === 'ready' ? broker.currentSession() : null;
 }
 
-export function createOnTrackTaskLoader(
-  reportDiagnostic: AuthDiagnosticSink,
-): TaskLoader {
+export function createOnTrackTaskLoader(reportDiagnostic: AuthDiagnosticSink): TaskLoader {
   return async () => {
     try {
-      const broker = createOnTrackAuthBroker(
-        { baseUrl: normalizeBaseUrl() },
-        { reportDiagnostic },
-      );
+      const broker = createOnTrackAuthBroker({ baseUrl: normalizeBaseUrl() }, { reportDiagnostic });
       const auth = await broker.ensure({
         minTtlSeconds: DEFAULT_AUTH_MIN_TTL_SECONDS,
         interaction: 'never',
@@ -217,9 +200,7 @@ export function createOnTrackTaskLoader(
         loadProjectsWithTaskMetadata(api, session),
         api.listTeachingPeriods().then(teachingPeriodActivity, () => undefined),
       ]);
-      const current = projects.filter((project) =>
-        isCurrentUnit(project.unit, undefined, periods),
-      );
+      const current = projects.filter((project) => isCurrentUnit(project.unit, undefined, periods));
       const tasks = buildStudentTaskViews(current).map(viewToTuiTask);
       return {
         kind: 'ready',

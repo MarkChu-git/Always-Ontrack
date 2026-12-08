@@ -117,10 +117,7 @@ test('strict submission details fail closed on drift and terminal control charac
   ];
 
   for (const payload of malformedPayloads) {
-    assert.throws(
-      () => parseStrictSubmissionDetails(payload),
-      InvalidSubmissionDetailsError,
-    );
+    assert.throws(() => parseStrictSubmissionDetails(payload), InvalidSubmissionDetailsError);
   }
 });
 
@@ -142,10 +139,7 @@ test('prepareSubmission validates and orders evidence slots', () => {
 
 test('prepareSubmission rejects missing, duplicate, and unknown evidence slots', () => {
   assert.throws(
-    () =>
-      prepareSubmission(submissionTask(), [
-        { key: 'file0', localPath: '/tmp/a.pdf', size: 1 },
-      ]),
+    () => prepareSubmission(submissionTask(), [{ key: 'file0', localPath: '/tmp/a.pdf', size: 1 }]),
     /expects 2 evidence file/,
   );
   assert.throws(
@@ -223,9 +217,7 @@ test('upload-new-files requires an observed existing submission while a first up
     () => validateSubmissionMode('upload-new-files', unavailable),
     /existing submission/i,
   );
-  assert.doesNotThrow(() =>
-    validateSubmissionMode('upload-new-files', existing),
-  );
+  assert.doesNotThrow(() => validateSubmissionMode('upload-new-files', existing));
   const submitted = parseStrictSubmissionDetails({
     has_pdf: false,
     processing_pdf: false,

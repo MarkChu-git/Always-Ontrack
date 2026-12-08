@@ -118,7 +118,8 @@ const ROUTE_CATALOG: readonly { readonly template: string; readonly pattern: Reg
   },
   {
     template: '/projects/:projectId/task_def_id/:taskDefId/submission_details',
-    pattern: /^\/projects\/(?:\d+|:projectId)\/task_def_id\/(?:\d+|:taskDefId)\/submission_details$/,
+    pattern:
+      /^\/projects\/(?:\d+|:projectId)\/task_def_id\/(?:\d+|:taskDefId)\/submission_details$/,
   },
   { template: '/units', pattern: /^\/units$/ },
   { template: '/units/:unitId', pattern: /^\/units\/(?:\d+|:unitId)$/ },
@@ -160,8 +161,7 @@ function isSensitiveKey(
   const normalizedParent = parentKey ? normalizeKey(parentKey) : undefined;
   if (
     normalized === 'id' &&
-    (identityContext ||
-      (normalizedParent && PERSON_IDENTITY_CONTAINERS.has(normalizedParent)))
+    (identityContext || (normalizedParent && PERSON_IDENTITY_CONTAINERS.has(normalizedParent)))
   ) {
     return true;
   }
@@ -254,9 +254,7 @@ function normalizeValue(value: JsonValue, fieldName?: string): ContractShape {
   }
   if (Array.isArray(value)) {
     const variants = value.map((item) => normalizeValue(item));
-    const uniqueVariants = new Map(
-      variants.map((variant) => [JSON.stringify(variant), variant]),
-    );
+    const uniqueVariants = new Map(variants.map((variant) => [JSON.stringify(variant), variant]));
     return {
       type: 'array',
       items: [...uniqueVariants.entries()]
@@ -356,14 +354,30 @@ function collectShapeDrift(
       const observedField = observed.fields[key];
       const fieldPath = `${path}.${key}`;
       if (!observedField) {
-        missing.push({ kind: 'field_missing', path: fieldPath, expected: shapeType(expectedField) });
+        missing.push({
+          kind: 'field_missing',
+          path: fieldPath,
+          expected: shapeType(expectedField),
+        });
       } else {
-        collectShapeDrift(expectedField, observedField, fieldPath, typeChanges, missing, added, enumChanges);
+        collectShapeDrift(
+          expectedField,
+          observedField,
+          fieldPath,
+          typeChanges,
+          missing,
+          added,
+          enumChanges,
+        );
       }
     }
     for (const key of Object.keys(observed.fields).sort()) {
       if (!expected.fields[key]) {
-        added.push({ kind: 'field_added', path: `${path}.${key}`, observed: shapeType(observed.fields[key]) });
+        added.push({
+          kind: 'field_added',
+          path: `${path}.${key}`,
+          observed: shapeType(observed.fields[key]),
+        });
       }
     }
     return;
@@ -384,12 +398,20 @@ function collectShapeDrift(
     }
     if (expected.items.length > observed.items.length) {
       for (let index = observed.items.length; index < expected.items.length; index += 1) {
-        missing.push({ kind: 'field_missing', path: `${path}[${index}]`, expected: shapeType(expected.items[index]) });
+        missing.push({
+          kind: 'field_missing',
+          path: `${path}[${index}]`,
+          expected: shapeType(expected.items[index]),
+        });
       }
     }
     if (observed.items.length > expected.items.length) {
       for (let index = expected.items.length; index < observed.items.length; index += 1) {
-        added.push({ kind: 'field_added', path: `${path}[${index}]`, observed: shapeType(observed.items[index]) });
+        added.push({
+          kind: 'field_added',
+          path: `${path}[${index}]`,
+          observed: shapeType(observed.items[index]),
+        });
       }
     }
     return;
@@ -398,12 +420,20 @@ function collectShapeDrift(
   const expectedEnum = enumText(expected);
   const observedEnum = enumText(observed);
   if (expectedEnum !== observedEnum && expectedEnum) {
-    enumChanges.push({ kind: 'enum_changed', path, expected: expectedEnum, observed: observedEnum });
+    enumChanges.push({
+      kind: 'enum_changed',
+      path,
+      expected: expectedEnum,
+      observed: observedEnum,
+    });
   }
 }
 
 /** Compare two sanitized contract shapes without exposing either raw payload. */
-export function diffContractShapes(expected: ContractShape, observed: ContractShape): readonly ContractDrift[] {
+export function diffContractShapes(
+  expected: ContractShape,
+  observed: ContractShape,
+): readonly ContractDrift[] {
   const typeChanges: ContractDrift[] = [];
   const missing: ContractDrift[] = [];
   const added: ContractDrift[] = [];
@@ -487,11 +517,7 @@ function isContractShape(value: unknown): value is ContractShape {
   return value.enum.every((item) => typeof item === value.type);
 }
 
-function collectUnsafeShapeEnums(
-  shape: ContractShape,
-  path: string,
-  errors: string[],
-): void {
+function collectUnsafeShapeEnums(shape: ContractShape, path: string, errors: string[]): void {
   if (shape.type === 'object') {
     for (const [key, child] of Object.entries(shape.fields)) {
       collectUnsafeShapeEnums(child, `${path}.fields.${key}`, errors);
@@ -527,10 +553,7 @@ function collectUnexpectedKeys(
   }
 }
 
-function withoutRedactedShapePath(
-  shape: ContractShape,
-  path: readonly string[],
-): ContractShape {
+function withoutRedactedShapePath(shape: ContractShape, path: readonly string[]): ContractShape {
   if (path.length === 0 || shape.type !== 'object') {
     return shape;
   }
@@ -542,9 +565,7 @@ function withoutRedactedShapePath(
   if (tail.length === 0) {
     return {
       type: 'object',
-      fields: Object.fromEntries(
-        Object.entries(shape.fields).filter(([key]) => key !== head),
-      ),
+      fields: Object.fromEntries(Object.entries(shape.fields).filter(([key]) => key !== head)),
     };
   }
   return {
@@ -561,8 +582,7 @@ function shapeWithoutRedactedFields(
   redactedFields: readonly string[],
 ): ContractShape {
   return redactedFields.reduce(
-    (current, field) =>
-      withoutRedactedShapePath(current, field.split('.')),
+    (current, field) => withoutRedactedShapePath(current, field.split('.')),
     shape,
   );
 }
@@ -613,10 +633,16 @@ export function validateContractFixture(value: unknown): FixtureValidationResult
       if (typeof provenance.role !== 'string' || !provenance.role.trim()) {
         errors.push('Fixture provenance.role is required.');
       }
-      if (typeof provenance.risk !== 'string' || !RISK_VALUES.has(provenance.risk as ContractRisk)) {
+      if (
+        typeof provenance.risk !== 'string' ||
+        !RISK_VALUES.has(provenance.risk as ContractRisk)
+      ) {
         errors.push('Fixture provenance.risk is invalid.');
       }
-      if (typeof provenance.trust !== 'string' || !TRUST_VALUES.has(provenance.trust as ContractTrust)) {
+      if (
+        typeof provenance.trust !== 'string' ||
+        !TRUST_VALUES.has(provenance.trust as ContractTrust)
+      ) {
         errors.push('Fixture provenance.trust is invalid.');
       }
     }
@@ -624,9 +650,7 @@ export function validateContractFixture(value: unknown): FixtureValidationResult
       'redactedFields' in metadata &&
       (!Array.isArray(metadata.redactedFields) ||
         !metadata.redactedFields.every(
-          (field) =>
-            typeof field === 'string' &&
-            /^[a-z0-9_-]+(?:\.[a-z0-9_-]+)*$/i.test(field),
+          (field) => typeof field === 'string' && /^[a-z0-9_-]+(?:\.[a-z0-9_-]+)*$/i.test(field),
         ))
     ) {
       errors.push('Fixture metadata.redactedFields must contain safe dotted field paths.');
@@ -646,14 +670,10 @@ export function validateContractFixture(value: unknown): FixtureValidationResult
         isRecord(metadata) && Array.isArray(metadata.redactedFields)
           ? metadata.redactedFields.filter(
               (field): field is string =>
-                typeof field === 'string' &&
-                /^[a-z0-9_-]+(?:\.[a-z0-9_-]+)*$/i.test(field),
+                typeof field === 'string' && /^[a-z0-9_-]+(?:\.[a-z0-9_-]+)*$/i.test(field),
             )
           : [];
-      const declaredSafeShape = shapeWithoutRedactedFields(
-        value.shape,
-        redactedFields,
-      );
+      const declaredSafeShape = shapeWithoutRedactedFields(value.shape, redactedFields);
       const payloadShape = normalizeProductionPayload(value.payload);
       if (JSON.stringify(declaredSafeShape) !== JSON.stringify(payloadShape)) {
         errors.push(
@@ -666,7 +686,10 @@ export function validateContractFixture(value: unknown): FixtureValidationResult
 }
 
 /** Load one named fixture from a caller-supplied fixture catalog directory. */
-export async function loadContractFixture(root: URL | string, id: string): Promise<ContractFixture> {
+export async function loadContractFixture(
+  root: URL | string,
+  id: string,
+): Promise<ContractFixture> {
   if (!/^[a-z0-9][a-z0-9-]*$/i.test(id)) {
     throw new Error('Contract fixture id must contain only letters, numbers, and hyphens.');
   }

@@ -68,7 +68,9 @@ test('toWhoAmIView falls back from a blank role to system_role', () => {
   assert.equal(view.role, 'student');
 });
 
-async function runCliWhoAmI(args: string[]): Promise<{ stdout: string; stderr: string; exitCode: number }> {
+async function runCliWhoAmI(
+  args: string[],
+): Promise<{ stdout: string; stderr: string; exitCode: number }> {
   const configRoot = await mkdtemp(join(tmpdir(), 'ontrack-whoami-'));
   const sessionPath = join(configRoot, 'ontrack-cli', 'session.json');
   await mkdir(join(configRoot, 'ontrack-cli'), { recursive: true });

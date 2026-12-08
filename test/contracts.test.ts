@@ -55,7 +55,10 @@ test('sanitizer removes credentials, PII, filenames, and token-like values witho
 
 test('read-only route normalizer accepts only allowlisted GET/HEAD routes', () => {
   assert.deepEqual(
-    normalizeReadOnlyRoute('get', 'https://ontrack.infotech.monash.edu/api//projects/42/?unused=value'),
+    normalizeReadOnlyRoute(
+      'get',
+      'https://ontrack.infotech.monash.edu/api//projects/42/?unused=value',
+    ),
     {
       method: 'GET',
       route: '/projects/42',
@@ -67,30 +70,16 @@ test('read-only route normalizer accepts only allowlisted GET/HEAD routes', () =
     route: '/units/7/task_prerequisites',
     template: '/units/:unitId/task_prerequisites',
   });
-  assert.deepEqual(
-    normalizeReadOnlyRoute(
-      'GET',
-      '/projects/42/task_def_id/9/submission_details',
-    ),
-    {
-      method: 'GET',
-      route: '/projects/42/task_def_id/9/submission_details',
-      template:
-        '/projects/:projectId/task_def_id/:taskDefId/submission_details',
-    },
-  );
-  assert.deepEqual(
-    normalizeReadOnlyRoute(
-      'GET',
-      '/units/7/task_definitions/9/prerequisites',
-    ),
-    {
-      method: 'GET',
-      route: '/units/7/task_definitions/9/prerequisites',
-      template:
-        '/units/:unitId/task_definitions/:taskDefId/prerequisites',
-    },
-  );
+  assert.deepEqual(normalizeReadOnlyRoute('GET', '/projects/42/task_def_id/9/submission_details'), {
+    method: 'GET',
+    route: '/projects/42/task_def_id/9/submission_details',
+    template: '/projects/:projectId/task_def_id/:taskDefId/submission_details',
+  });
+  assert.deepEqual(normalizeReadOnlyRoute('GET', '/units/7/task_definitions/9/prerequisites'), {
+    method: 'GET',
+    route: '/units/7/task_definitions/9/prerequisites',
+    template: '/units/:unitId/task_definitions/:taskDefId/prerequisites',
+  });
   assert.throws(() => normalizeReadOnlyRoute('POST', '/projects/42'), /GET and HEAD/);
   assert.throws(() => normalizeReadOnlyRoute('GET', '/auth'), /not allowlisted/);
 });
@@ -141,7 +130,10 @@ test('array contract shape is order and cardinality independent for repeated ite
 });
 
 test('fixture loader validates provenance and returns the mandatory empty-project-task catalog', async () => {
-  const fixture = await loadContractFixture(fixturesRoot, 'project-empty-tasks-with-unit-definitions');
+  const fixture = await loadContractFixture(
+    fixturesRoot,
+    'project-empty-tasks-with-unit-definitions',
+  );
 
   assert.equal(fixture.metadata.provenance.trust, 'student-verified');
   assert.equal(fixture.metadata.provenance.risk, 'read-only');
@@ -182,10 +174,7 @@ test('the remaining fixture catalog is synthetic, valid, and records contract-sp
     fixtures[1].metadata.route,
     '/projects/:projectId/task_def_id/:taskDefId/submission_details',
   );
-  assert.equal(
-    fixtures[2].metadata.route,
-    '/units/:unitId/task_prerequisites',
-  );
+  assert.equal(fixtures[2].metadata.route, '/units/:unitId/task_prerequisites');
   assert.deepEqual(fixtures[1].payload, {
     has_pdf: true,
     processing_pdf: false,
@@ -293,10 +282,7 @@ test('fixture validator scans metadata, provenance, and shape enums for sensitiv
 
   const result = validateContractFixture(fixture);
   assert.equal(result.valid, false);
-  assert.match(
-    result.errors.join('\n'),
-    /metadata\.supportPhone|provenance\.role|shape.*enum/i,
-  );
+  assert.match(result.errors.join('\n'), /metadata\.supportPhone|provenance\.role|shape.*enum/i);
 });
 
 test('fixture validator rejects hidden top-level data and nested person identity', () => {

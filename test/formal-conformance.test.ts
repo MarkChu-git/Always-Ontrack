@@ -17,8 +17,10 @@ import {
 } from '../src/lib/submission-lifecycle.js';
 import type { SessionData } from '../src/lib/types.js';
 
-const formal = (path: string): string => readFileSync(join(import.meta.dir, '..', 'formal', path), 'utf8');
-const snake = (name: string): string => name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+const formal = (path: string): string =>
+  readFileSync(join(import.meta.dir, '..', 'formal', path), 'utf8');
+const snake = (name: string): string =>
+  name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 
 const originalFetch = globalThis.fetch;
 afterEach(() => {
@@ -27,13 +29,24 @@ afterEach(() => {
 
 test('the Lean `step` table is transitionSubmissionAttempt, for every state and event', () => {
   const lean = formal('lean/SubmissionLifecycle.lean');
-  const states = /inductive State where\n\s*\|(.*)\n/.exec(lean)![1]!.split('|').map((name) => name.trim());
-  const events = [...lean.matchAll(/^  \| (upload\w+|submission\w+|cancel)(?: \| .*)?$/gm)]
-    .flatMap((match) => match[0].split('|').map((name) => name.trim()).filter(Boolean));
+  const states = /inductive State where\n\s*\|(.*)\n/
+    .exec(lean)![1]!
+    .split('|')
+    .map((name) => name.trim());
+  const events = [...lean.matchAll(/^  \| (upload\w+|submission\w+|cancel)(?: \| .*)?$/gm)].flatMap(
+    (match) =>
+      match[0]
+        .split('|')
+        .map((name) => name.trim())
+        .filter(Boolean),
+  );
   assert.equal(states.length, 7);
   assert.equal(events.length, 6);
   const table = new Map(
-    [...lean.matchAll(/^  \| (\w+), (\w+) => some (\w+)$/gm)].map((row) => [`${row[1]} ${row[2]}`, row[3]!]),
+    [...lean.matchAll(/^  \| (\w+), (\w+) => some (\w+)$/gm)].map((row) => [
+      `${row[1]} ${row[2]}`,
+      row[3]!,
+    ]),
   );
   assert.equal(table.size, 6);
 
@@ -47,7 +60,10 @@ test('the Lean `step` table is transitionSubmissionAttempt, for every state and 
       } as unknown as SubmissionAttempt;
       let next: string | undefined;
       try {
-        next = transitionSubmissionAttempt(attempt, { type: snake(event), at: '2026-01-01T00:00:00.000Z' } as never).state;
+        next = transitionSubmissionAttempt(attempt, {
+          type: snake(event),
+          at: '2026-01-01T00:00:00.000Z',
+        } as never).state;
       } catch {
         next = undefined;
       }
@@ -59,7 +75,9 @@ test('the Lean `step` table is transitionSubmissionAttempt, for every state and 
 test('the F* `definite_rejection` is classifyAuthFailure, for every status', () => {
   const fstar = formal('fstar/CredentialExchange.fst');
   const definition = /let definite_rejection \(status: nat\) : bool = (.*)\n/.exec(fstar)![1]!;
-  const rejected = new Set([...definition.matchAll(/status = (\d+)/g)].map((match) => Number(match[1])));
+  const rejected = new Set(
+    [...definition.matchAll(/status = (\d+)/g)].map((match) => Number(match[1])),
+  );
   assert.equal(definition, [...rejected].map((status) => `status = ${status}`).join(' || '));
   for (let status = 0; status < 1000; status += 1) {
     assert.equal(classifyAuthFailure(status) !== 'other', rejected.has(status), String(status));
@@ -69,10 +87,15 @@ test('the F* `definite_rejection` is classifyAuthFailure, for every status', () 
 test('the F* cookie header is the header sign-out sends, for every character it could strip', async () => {
   const fstar = formal('fstar/CookieHeader.fst');
   const codes = (name: string): number[] =>
-    new RegExp(`let ${name} : list nat = \\[([^\\]]*)\\]`).exec(fstar)![1]!.split(';').map((code) => Number(code));
+    new RegExp(`let ${name} : list nat = \\[([^\\]]*)\\]`)
+      .exec(fstar)![1]!
+      .split(';')
+      .map((code) => Number(code));
   const text = (name: string): string => String.fromCharCode(...codes(name));
   const stripped = new Set(
-    ['semicolon', 'cr', 'lf'].map((name) => Number(new RegExp(`let ${name} : nat = (\\d+)`).exec(fstar)![1])),
+    ['semicolon', 'cr', 'lf'].map((name) =>
+      Number(new RegExp(`let ${name} : nat = (\\d+)`).exec(fstar)![1]),
+    ),
   );
   const session: SessionData = {
     baseUrl: 'https://ontrack.example.test/api',
@@ -90,13 +113,25 @@ test('the F* cookie header is the header sign-out sends, for every character it 
       sent = new Headers(init?.headers).get('cookie');
       return Response.json(null);
     }) as typeof fetch;
-    await new OnTrackApiClient(session.baseUrl).signOut(session, { username: value, refreshToken: value });
+    await new OnTrackApiClient(session.baseUrl).signOut(session, {
+      username: value,
+      refreshToken: value,
+    });
     const model = stripped.has(code) ? 'ab' : value;
-    assert.equal(sent, `${text('prefix')}${model}${text('separator')}${model}`, `code point ${code}`);
+    assert.equal(
+      sent,
+      `${text('prefix')}${model}${text('separator')}${model}`,
+      `code point ${code}`,
+    );
   }
   // CR and LF cannot be observed through fetch headers; the source strips the same class.
   const source = readFileSync(join(import.meta.dir, '..', 'src', 'lib', 'api.ts'), 'utf8');
-  const classes = [...source.matchAll(/replace\(\/\[([^\]]+)\]\/g, ''\)/g)].map((match) => match[1]);
+  const classes = [...source.matchAll(/replace\(\/\[([^\]]+)\]\/g, ''\)/g)].map(
+    (match) => match[1],
+  );
   assert.deepEqual(classes, [';\\r\\n', ';\\r\\n']);
-  assert.deepEqual([...stripped].sort((a, b) => a - b), [10, 13, 59]);
+  assert.deepEqual(
+    [...stripped].sort((a, b) => a - b),
+    [10, 13, 59],
+  );
 });

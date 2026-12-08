@@ -23,11 +23,16 @@ test('migrateLegacySession preserves credentials immutably and marks their unkno
 });
 
 test('access-token response creates an expiry-aware browser session without exposing the token in status', () => {
-  const session = createSessionFromAccessToken(legacy.baseUrl, 'student1', {
-    auth_token: 'secret-token',
-    auth_token_expiry: '2026-08-01T00:00:00.000Z',
-    user: { id: 1, role: 'Student' },
-  }, '2026-07-31T00:00:00.000Z');
+  const session = createSessionFromAccessToken(
+    legacy.baseUrl,
+    'student1',
+    {
+      auth_token: 'secret-token',
+      auth_token_expiry: '2026-08-01T00:00:00.000Z',
+      user: { id: 1, role: 'Student' },
+    },
+    '2026-07-31T00:00:00.000Z',
+  );
   assert.equal(session.expiresAt, '2026-08-01T00:00:00.000Z');
   assert.equal(session.source, 'access-token');
   assert.deepEqual(sessionUsability(session, new Date('2026-07-31T12:00:00.000Z')), {
@@ -37,9 +42,16 @@ test('access-token response creates an expiry-aware browser session without expo
 });
 
 test('session usability fails closed for malformed or expired expiry but permits legacy migration only as unknown', () => {
-  assert.deepEqual(sessionUsability({ ...legacy, expiresAt: 'bad-date' }, new Date()), { state: 'expired' });
-  assert.deepEqual(sessionUsability({ ...legacy, expiresAt: '2026-07-30T00:00:00.000Z' }, new Date('2026-07-31')), { state: 'expired', expiresAt: '2026-07-30T00:00:00.000Z' });
-  assert.deepEqual(sessionUsability(migrateLegacySession(legacy), new Date()), { state: 'unknown' });
+  assert.deepEqual(sessionUsability({ ...legacy, expiresAt: 'bad-date' }, new Date()), {
+    state: 'expired',
+  });
+  assert.deepEqual(
+    sessionUsability({ ...legacy, expiresAt: '2026-07-30T00:00:00.000Z' }, new Date('2026-07-31')),
+    { state: 'expired', expiresAt: '2026-07-30T00:00:00.000Z' },
+  );
+  assert.deepEqual(sessionUsability(migrateLegacySession(legacy), new Date()), {
+    state: 'unknown',
+  });
 });
 
 test('auth failure classification centralizes only 401 and 419', () => {

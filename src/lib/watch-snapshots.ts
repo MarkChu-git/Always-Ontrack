@@ -1,10 +1,7 @@
 import { buildAgentPlanShowOutput } from './agent-plan.js';
 import type { AgentPlanShowOutput } from './agent-commands.js';
 import { AgentProtocolError } from './agent-protocol.js';
-import {
-  AGENT_REMOTE_READ_CONCURRENCY,
-  mapWithConcurrency,
-} from './async-pool.js';
+import { AGENT_REMOTE_READ_CONCURRENCY, mapWithConcurrency } from './async-pool.js';
 import { projectAgentWatchState, type AgentWatchState } from './agent-watch.js';
 import { buildStudentTaskViews } from './student-task-view.js';
 import type { FeedbackItem, ProjectSummary } from './types.js';
@@ -43,19 +40,13 @@ export function agentWatchStateMap(
 ): Map<string, AgentWatchState> {
   return new Map(
     snapshots.flatMap((snapshot) =>
-      snapshot.agent
-        ? [[snapshot.agent.task_key, snapshot.agent] as const]
-        : [],
+      snapshot.agent ? [[snapshot.agent.task_key, snapshot.agent] as const] : [],
     ),
   );
 }
 
-export function legacyWatchStates(
-  snapshots: readonly WatchSnapshot[],
-): WatchTaskState[] {
-  return snapshots.flatMap((snapshot) =>
-    snapshot.legacy ? [snapshot.legacy] : [],
-  );
+export function legacyWatchStates(snapshots: readonly WatchSnapshot[]): WatchTaskState[] {
+  return snapshots.flatMap((snapshot) => (snapshot.legacy ? [snapshot.legacy] : []));
 }
 
 function filterProjectsForWatch(
@@ -102,20 +93,14 @@ async function buildLegacyWatchSnapshots(
     views.map(async (view): Promise<WatchSnapshot> => {
       const projectId = view.reference.projectId;
       const taskDefinitionId = view.reference.taskDefinitionId;
-      const comments = await source.readComments(
-        projectId,
-        taskDefinitionId,
-        false,
-      );
+      const comments = await source.readComments(projectId, taskDefinitionId, false);
       return {
         legacy: {
           taskKey: makeWatchTaskKey(projectId, taskDefinitionId),
           projectId,
           taskDefinitionId,
           unitCode: view.unitCode,
-          abbr:
-            getTaskAbbreviation(view.instance ?? view.definition) ??
-            String(taskDefinitionId),
+          abbr: getTaskAbbreviation(view.instance ?? view.definition) ?? String(taskDefinitionId),
           status: view.status,
           dueDate: view.dates.effectiveDue,
           commentCount: comments.length,
@@ -147,11 +132,7 @@ async function buildAgentWatchSnapshots(
     entries,
     AGENT_REMOTE_READ_CONCURRENCY,
     async ({ plan, task }): Promise<WatchSnapshot> => {
-      const comments = await source.readComments(
-        plan.project_id,
-        task.task_definition_id,
-        true,
-      );
+      const comments = await source.readComments(plan.project_id, task.task_definition_id, true);
       return { agent: agentWatchStateForPlanTask(plan, task, comments) };
     },
   );
@@ -162,10 +143,7 @@ export async function buildWatchSnapshots(
   source: WatchSnapshotSource,
   options: WatchSnapshotOptions,
 ): Promise<WatchSnapshot[]> {
-  const projects = filterProjectsForWatch(
-    await source.loadProjects(options),
-    options,
-  );
+  const projects = filterProjectsForWatch(await source.loadProjects(options), options);
   return options.agentOutput
     ? buildAgentWatchSnapshots(source, projects)
     : buildLegacyWatchSnapshots(source, projects);

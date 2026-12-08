@@ -1,4 +1,13 @@
-import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
+import {
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -31,16 +40,27 @@ interface TerminableSubprocess {
 
 function isSafeEntry(entry: string): boolean {
   const normalized = entry.endsWith('/') ? entry.slice(0, -1) : entry;
-  if (!normalized || normalized.includes('\0') || normalized.includes('\\') || isAbsolute(normalized)) {
+  if (
+    !normalized ||
+    normalized.includes('\0') ||
+    normalized.includes('\\') ||
+    isAbsolute(normalized)
+  ) {
     return false;
   }
-  return normalized.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..');
+  return normalized
+    .split('/')
+    .every((segment) => segment !== '' && segment !== '.' && segment !== '..');
 }
 
 function isAllowedEntry(entry: string): boolean {
   const normalized = entry.endsWith('/') ? entry.slice(0, -1) : entry;
   if (entry.endsWith('/')) {
-    return normalized === 'package' || normalized === 'package/dist' || normalized.startsWith('package/dist/');
+    return (
+      normalized === 'package' ||
+      normalized === 'package/dist' ||
+      normalized.startsWith('package/dist/')
+    );
   }
   return (
     normalized === 'package/package.json' ||

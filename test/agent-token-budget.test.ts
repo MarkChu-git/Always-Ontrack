@@ -14,11 +14,18 @@ const BUDGET = {
 
 test('the command index and a lean session stay within their byte budgets', async () => {
   const { before, after } = await measureAgentSession();
-  const total = (steps: readonly { bytes: number }[]) => steps.reduce((sum, step) => sum + step.bytes, 0);
+  const total = (steps: readonly { bytes: number }[]) =>
+    steps.reduce((sum, step) => sum + step.bytes, 0);
   const index = after.find((step) => step.label === 'discover commands');
 
-  assert.ok(index && index.bytes <= BUDGET.index, `agent list is ${index?.bytes} bytes, budget ${BUDGET.index}`);
-  assert.ok(total(after) <= BUDGET.leanSession, `lean session is ${total(after)} bytes, budget ${BUDGET.leanSession}`);
+  assert.ok(
+    index && index.bytes <= BUDGET.index,
+    `agent list is ${index?.bytes} bytes, budget ${BUDGET.index}`,
+  );
+  assert.ok(
+    total(after) <= BUDGET.leanSession,
+    `lean session is ${total(after)} bytes, budget ${BUDGET.leanSession}`,
+  );
   // The lean session must stay a real saving over reading everything.
   assert.ok(total(after) * 5 <= total(before), `lean ${total(after)} vs full ${total(before)}`);
   for (const [position, step] of after.entries()) {

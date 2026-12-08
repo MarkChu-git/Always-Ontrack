@@ -45,8 +45,9 @@ function projectFixture(): ProjectSummary {
 }
 
 function assertRemoteUnavailable(run: () => unknown): void {
-  assert.throws(run, (error: unknown) =>
-    error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE'
+  assert.throws(
+    run,
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
   );
 }
 
@@ -142,11 +143,10 @@ test('agent plan output is definition-first and preserves date-source semantics'
     },
   ]);
 
-  const beyond = buildAgentPlanShowOutput(
-    [projectFixture()],
-    [],
-    { project_id: 101, include_beyond_target: true },
-  );
+  const beyond = buildAgentPlanShowOutput([projectFixture()], [], {
+    project_id: 101,
+    include_beyond_target: true,
+  });
   assert.equal(beyond.count, 2);
   assert.equal(beyond.tasks[1]?.visibility, 'beyond_target');
 });
@@ -193,12 +193,7 @@ test('agent plan dates use personal values first and return explicit missing val
 });
 
 test('agent plan parsing fails closed for malformed dates and prerequisite aliases', () => {
-  const invalidDates: unknown[] = [
-    '2026-02-30',
-    '2026-03-03T00:00:00Z',
-    '',
-    '2026-03-03\nsecret',
-  ];
+  const invalidDates: unknown[] = ['2026-02-30', '2026-03-03T00:00:00Z', '', '2026-03-03\nsecret'];
   for (const invalidDate of invalidDates) {
     const project = projectFixture();
     project.tasks = [
@@ -209,9 +204,7 @@ test('agent plan parsing fails closed for malformed dates and prerequisite alias
         target_start_date: invalidDate,
       },
     ] as ProjectSummary['tasks'];
-    assertRemoteUnavailable(() =>
-      buildAgentPlanShowOutput([project], [], { project_id: 101 })
-    );
+    assertRemoteUnavailable(() => buildAgentPlanShowOutput([project], [], { project_id: 101 }));
   }
   const nullDateAlias = projectFixture();
   nullDateAlias.tasks = [
@@ -223,9 +216,7 @@ test('agent plan parsing fails closed for malformed dates and prerequisite alias
       targetStartDate: '2026-03-03',
     },
   ];
-  assertRemoteUnavailable(() =>
-    buildAgentPlanShowOutput([nullDateAlias], [], { project_id: 101 })
-  );
+  assertRemoteUnavailable(() => buildAgentPlanShowOutput([nullDateAlias], [], { project_id: 101 }));
 
   const conflicts = projectFixture();
   conflicts.tasks = [
@@ -237,9 +228,7 @@ test('agent plan parsing fails closed for malformed dates and prerequisite alias
       targetStartDate: '2026-03-04',
     },
   ];
-  assertRemoteUnavailable(() =>
-    buildAgentPlanShowOutput([conflicts], [], { project_id: 101 })
-  );
+  assertRemoteUnavailable(() => buildAgentPlanShowOutput([conflicts], [], { project_id: 101 }));
 
   const malformedRows: unknown[] = [
     {},
@@ -263,11 +252,11 @@ test('agent plan parsing fails closed for malformed dates and prerequisite alias
   ];
   for (const row of malformedRows) {
     assertRemoteUnavailable(() =>
-      buildAgentPlanShowOutput([projectFixture()], [row], { project_id: 101 })
+      buildAgentPlanShowOutput([projectFixture()], [row], { project_id: 101 }),
     );
   }
   assertRemoteUnavailable(() =>
-    buildAgentPlanShowOutput([projectFixture()], {}, { project_id: 101 })
+    buildAgentPlanShowOutput([projectFixture()], {}, { project_id: 101 }),
   );
 
   const unknownDefinition = projectFixture();
@@ -279,13 +268,13 @@ test('agent plan parsing fails closed for malformed dates and prerequisite alias
     },
   ];
   assertRemoteUnavailable(() =>
-    buildAgentPlanShowOutput([unknownDefinition], [], { project_id: 101 })
+    buildAgentPlanShowOutput([unknownDefinition], [], { project_id: 101 }),
   );
 
   const missingFlexibleFlag = projectFixture();
   delete (missingFlexibleFlag.unit as Record<string, unknown>).allow_flexible_dates;
   assertRemoteUnavailable(() =>
-    buildAgentPlanShowOutput([missingFlexibleFlag], [], { project_id: 101 })
+    buildAgentPlanShowOutput([missingFlexibleFlag], [], { project_id: 101 }),
   );
 
   const conflictingGradeAliases = projectFixture();
@@ -300,7 +289,7 @@ test('agent plan parsing fails closed for malformed dates and prerequisite alias
     { target_grade: 1, start_date: '2026-03-03', target_due_date: '2026-03-10' },
   ];
   assertRemoteUnavailable(() =>
-    buildAgentPlanShowOutput([conflictingGradeAliases], [], { project_id: 101 })
+    buildAgentPlanShowOutput([conflictingGradeAliases], [], { project_id: 101 }),
   );
 });
 
@@ -322,11 +311,7 @@ test('agent plan retains tutorial mismatch and unknown visibility states', () =>
       tutorial_stream_abbr: 'TUT2',
     },
   ];
-  const mismatchOutput = buildAgentPlanShowOutput(
-    [mismatch],
-    [],
-    { project_id: 101 },
-  );
+  const mismatchOutput = buildAgentPlanShowOutput([mismatch], [], { project_id: 101 });
   assert.equal(
     mismatchOutput.tasks.find((task) => task.task_definition_id === 503)?.visibility,
     'tutorial_mismatch',
@@ -367,7 +352,7 @@ test('agent plan parsing enforces task and prerequisite count bounds', () => {
     buildAgentPlanShowOutput([project], [], {
       project_id: 101,
       include_beyond_target: true,
-    })
+    }),
   );
 
   assertRemoteUnavailable(() =>
@@ -379,6 +364,6 @@ test('agent plan parsing enforces task and prerequisite count bounds', () => {
         task_status: 'complete',
       })),
       { project_id: 101 },
-    )
+    ),
   );
 });

@@ -24,10 +24,26 @@ afterAll(async () => {
 
 /** Every task status doubtfire-api 11.1.x can hold (test/fixtures/upstream). */
 const SERVER_STATUSES = [
-  'not_started', 'working_on_it', 'need_help', 'ready_for_feedback', 'complete', 'fix_and_resubmit',
-  'redo', 'discuss', 'demonstrate', 'feedback_exceeded', 'time_exceeded', 'fail',
+  'not_started',
+  'working_on_it',
+  'need_help',
+  'ready_for_feedback',
+  'complete',
+  'fix_and_resubmit',
+  'redo',
+  'discuss',
+  'demonstrate',
+  'feedback_exceeded',
+  'time_exceeded',
+  'fail',
 ] as const;
-const STUDENT_STATUSES = ['working_on_it', 'need_help', 'not_started', 'ready_for_feedback', 'assess_in_portfolio'] as const;
+const STUDENT_STATUSES = [
+  'working_on_it',
+  'need_help',
+  'not_started',
+  'ready_for_feedback',
+  'assess_in_portfolio',
+] as const;
 const SELECTORS = [
   ['by definition id', ['--task-definition-id', '501']],
   ['by abbreviation', ['--abbr', 'P1']],
@@ -45,7 +61,11 @@ async function setStatus(extra: readonly string[]) {
     timeoutMs: 20_000,
   });
   const requests = world.mock.requests.slice(before);
-  assert.equal((result.stdout + result.stderr).includes(AUTH_TOKEN), false, 'the session token leaked');
+  assert.equal(
+    (result.stdout + result.stderr).includes(AUTH_TOKEN),
+    false,
+    'the session token leaked',
+  );
   return { ...result, writes: requests.filter((request) => request.method !== 'GET') };
 }
 
@@ -60,7 +80,10 @@ describe('without --confirm nothing is written', () => {
             const result = await setStatus([...selector, '--status', to, ...output]);
             assert.deepEqual(result.writes, []);
             if (result.exitCode === 0 && outputName === '--json') {
-              const preview = JSON.parse(result.stdout) as { dryRun?: boolean; before?: { status?: string } };
+              const preview = JSON.parse(result.stdout) as {
+                dryRun?: boolean;
+                before?: { status?: string };
+              };
               assert.equal(preview.dryRun, true);
               assert.equal(preview.before?.status, from);
             }
@@ -77,7 +100,14 @@ describe('with --confirm at most one exact write is sent', () => {
       test(`${from} -> ${to}`, async () => {
         world.fail(null);
         world.setTaskStatus(from);
-        const result = await setStatus(['--task-definition-id', '501', '--status', to, '--json', '--confirm']);
+        const result = await setStatus([
+          '--task-definition-id',
+          '501',
+          '--status',
+          to,
+          '--json',
+          '--confirm',
+        ]);
         assert.ok(result.writes.length <= 1, `${result.writes.length} writes`);
         for (const write of result.writes) {
           assert.equal(write.method, 'PUT');
@@ -85,7 +115,8 @@ describe('with --confirm at most one exact write is sent', () => {
           assert.deepEqual(JSON.parse(write.body), { trigger: to });
         }
         // A refusal is decided before the request; a sent request is reported as done.
-        if (result.writes.length === 0) assert.notEqual(result.exitCode === 0 && /"dryRun":\s*false/.test(result.stdout), true);
+        if (result.writes.length === 0)
+          assert.notEqual(result.exitCode === 0 && /"dryRun":\s*false/.test(result.stdout), true);
       });
     }
   }
@@ -97,8 +128,21 @@ describe('a server fault never repeats or invents a write', () => {
       for (const confirm of [false, true]) {
         test(`${fault.name}: -> ${to}${confirm ? ' --confirm' : ''}`, async () => {
           world.setTaskStatus('working_on_it');
-          world.fail({ ...fault, reply: { ...fault.reply, headers: { 'content-type': 'application/json' } } }, /task_def_id\/501$/);
-          const result = await setStatus(['--task-definition-id', '501', '--status', to, '--json', ...(confirm ? ['--confirm'] : [])]);
+          world.fail(
+            {
+              ...fault,
+              reply: { ...fault.reply, headers: { 'content-type': 'application/json' } },
+            },
+            /task_def_id\/501$/,
+          );
+          const result = await setStatus([
+            '--task-definition-id',
+            '501',
+            '--status',
+            to,
+            '--json',
+            ...(confirm ? ['--confirm'] : []),
+          ]);
           assert.ok(result.writes.length <= (confirm ? 1 : 0), `${result.writes.length} writes`);
           if (result.writes.length === 1) {
             assert.notEqual(result.exitCode, 0, 'a refused write was reported as done');

@@ -63,12 +63,7 @@ test('parseTaskSelectorArgs supports --task-id', () => {
 });
 
 test('parseTaskSelectorArgs supports explicit --task-definition-id', () => {
-  const selector = parseTaskSelectorArgs([
-    '--project-id',
-    '101',
-    '--task-definition-id',
-    '501',
-  ]);
+  const selector = parseTaskSelectorArgs(['--project-id', '101', '--task-definition-id', '501']);
   assert.deepEqual(selector, {
     projectId: 101,
     taskId: undefined,
@@ -251,10 +246,7 @@ test('buildPdfFilename follows defaults', () => {
 });
 
 test('buildTaskResourceFilename follows the OnTrack student download naming contract', () => {
-  assert.equal(
-    buildTaskResourceFilename('FIT2004', 'T1'),
-    'FIT2004-T1-TaskResources.zip',
-  );
+  assert.equal(buildTaskResourceFilename('FIT2004', 'T1'), 'FIT2004-T1-TaskResources.zip');
   assert.equal(
     buildTaskResourceFilename('FIT 2004', 'Task 1'),
     'FIT_2004-Task_1-TaskResources.zip',
@@ -270,10 +262,7 @@ test('buildTaskResourceFilename follows the OnTrack student download naming cont
     buildTaskResourceFilename('FIT2004', 'T1', 'not-an-ext'),
     'FIT2004-T1-TaskResources.zip',
   );
-  assert.equal(
-    buildTaskResourceFilename('FIT\u001b[31m', 'P1').includes('\u001b'),
-    false,
-  );
+  assert.equal(buildTaskResourceFilename('FIT\u001b[31m', 'P1').includes('\u001b'), false);
 });
 
 test('exceedsByteBudget enforces an aggregate download cap', () => {
@@ -313,11 +302,10 @@ test('diffWatchStates emits status/due/new_feedback deltas', () => {
   ]);
 
   const events = diffWatchStates(previous, current, '2026-03-11T12:00:00.000Z');
-  assert.deepEqual(events.map((event) => event.type), [
-    'status_changed',
-    'due_changed',
-    'new_feedback',
-  ]);
+  assert.deepEqual(
+    events.map((event) => event.type),
+    ['status_changed', 'due_changed', 'new_feedback'],
+  );
   assert.equal(events.find((event) => event.type === 'new_feedback')?.deltaComments, 1);
 });
 
@@ -389,23 +377,12 @@ test('getFlagValues supports repeated flags and validates value presence', () =>
   const values = getFlagValues(['--file', 'a.txt', '--file', 'b.txt'], '--file');
   assert.deepEqual(values, ['a.txt', 'b.txt']);
 
-  assert.throws(
-    () => getFlagValues(['--file', '--json'], '--file'),
-    /Missing value for --file/,
-  );
+  assert.throws(() => getFlagValues(['--file', '--json'], '--file'), /Missing value for --file/);
 });
 
 test('parseUploadFileSpecs supports plain paths and explicit file keys', () => {
-  const specs = parseUploadFileSpecs([
-    '--file',
-    './report.pdf',
-    '--file',
-    'file1=./demo.mp4',
-  ]);
-  assert.deepEqual(specs, [
-    { path: './report.pdf' },
-    { key: 'file1', path: './demo.mp4' },
-  ]);
+  const specs = parseUploadFileSpecs(['--file', './report.pdf', '--file', 'file1=./demo.mp4']);
+  assert.deepEqual(specs, [{ path: './report.pdf' }, { key: 'file1', path: './demo.mp4' }]);
 });
 
 test('parseUploadFileSpecs requires at least one --file', () => {

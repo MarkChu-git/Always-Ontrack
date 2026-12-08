@@ -1,21 +1,21 @@
-import { spawn, type ChildProcess } from "node:child_process";
-import { lstatSync, realpathSync, statSync } from "node:fs";
-import { dirname, isAbsolute } from "node:path";
-import type { Browser } from "playwright-core";
+import { spawn, type ChildProcess } from 'node:child_process';
+import { lstatSync, realpathSync, statSync } from 'node:fs';
+import { dirname, isAbsolute } from 'node:path';
+import type { Browser } from 'playwright-core';
 
 export type LightpandaProviderErrorCode =
-  | "LIGHTPANDA_BUN_UNSUPPORTED"
-  | "LIGHTPANDA_CLEANUP_FAILED"
-  | "LIGHTPANDA_CREDENTIAL_USE_FORBIDDEN"
-  | "LIGHTPANDA_CDP_ENDPOINT_REJECTED"
-  | "LIGHTPANDA_CONTEXT_UNSUPPORTED"
-  | "LIGHTPANDA_EXECUTABLE_UNTRUSTED"
-  | "LIGHTPANDA_EXITED"
-  | "LIGHTPANDA_INSPECTION_TIMEOUT"
-  | "LIGHTPANDA_PUBLIC_URL_REJECTED"
-  | "LIGHTPANDA_SPAWN_FAILED"
-  | "LIGHTPANDA_START_TIMEOUT"
-  | "LIGHTPANDA_START_FAILED";
+  | 'LIGHTPANDA_BUN_UNSUPPORTED'
+  | 'LIGHTPANDA_CLEANUP_FAILED'
+  | 'LIGHTPANDA_CREDENTIAL_USE_FORBIDDEN'
+  | 'LIGHTPANDA_CDP_ENDPOINT_REJECTED'
+  | 'LIGHTPANDA_CONTEXT_UNSUPPORTED'
+  | 'LIGHTPANDA_EXECUTABLE_UNTRUSTED'
+  | 'LIGHTPANDA_EXITED'
+  | 'LIGHTPANDA_INSPECTION_TIMEOUT'
+  | 'LIGHTPANDA_PUBLIC_URL_REJECTED'
+  | 'LIGHTPANDA_SPAWN_FAILED'
+  | 'LIGHTPANDA_START_TIMEOUT'
+  | 'LIGHTPANDA_START_FAILED';
 
 /** Stable provider failure that never contains browser credentials or raw logs. */
 export class LightpandaProviderError extends Error {
@@ -24,7 +24,7 @@ export class LightpandaProviderError extends Error {
     message: string,
   ) {
     super(message);
-    this.name = "LightpandaProviderError";
+    this.name = 'LightpandaProviderError';
   }
 }
 
@@ -58,7 +58,7 @@ export interface LightpandaProviderRuntime {
 }
 
 export interface LightpandaLaunchOptions {
-  purpose: "credential-free-public-spike";
+  purpose: 'credential-free-public-spike';
   executablePath: string;
   publicUrl: string;
   startupTimeoutMs?: number;
@@ -67,8 +67,8 @@ export interface LightpandaLaunchOptions {
 }
 
 export interface LightpandaPublicInspection {
-  requestedOrigin: "https://monashuni.okta.com";
-  finalOrigin: "https://monashuni.okta.com";
+  requestedOrigin: 'https://monashuni.okta.com';
+  finalOrigin: 'https://monashuni.okta.com';
   inputCount: number;
   identifierInputPresent: boolean;
   cookieCount: number;
@@ -81,8 +81,7 @@ export interface LightpandaPublicSpike {
 
 const defaultFileSystem: LightpandaProviderFileSystem = {
   platform: process.platform,
-  currentUid:
-    typeof process.getuid === "function" ? () => process.getuid?.() : undefined,
+  currentUid: typeof process.getuid === 'function' ? () => process.getuid?.() : undefined,
   isAbsolute,
   dirname,
   realpath: realpathSync,
@@ -96,15 +95,15 @@ const defaultRuntime: LightpandaProviderRuntime = {
   spawnProcess: spawn,
   fetchVersion: (url, signal) => fetch(url, { signal }),
   connectOverCdp: async (url, timeoutMs) => {
-    const { chromium } = await import("playwright-core");
+    const { chromium } = await import('playwright-core');
     return chromium.connectOverCDP(url, { timeout: timeoutMs });
   },
 };
 
 function executableValidationError(): LightpandaProviderError {
   return new LightpandaProviderError(
-    "LIGHTPANDA_EXECUTABLE_UNTRUSTED",
-    "The requested Lightpanda executable is not a trusted local executable file.",
+    'LIGHTPANDA_EXECUTABLE_UNTRUSTED',
+    'The requested Lightpanda executable is not a trusted local executable file.',
   );
 }
 
@@ -120,7 +119,7 @@ function validateLightpandaExecutable(
   executablePath: string,
   fileSystem: LightpandaProviderFileSystem,
 ): string {
-  if (fileSystem.platform === "win32") {
+  if (fileSystem.platform === 'win32') {
     // Fail closed until the provider can validate Windows owner/ACL semantics.
     throw executableValidationError();
   }
@@ -154,7 +153,7 @@ function validateLightpandaExecutable(
 
   const currentUid = fileSystem.currentUid?.();
   if (
-    typeof currentUid !== "number" ||
+    typeof currentUid !== 'number' ||
     (executable.uid !== currentUid && executable.uid !== 0) ||
     isWritableByGroupOrOther(executable)
   ) {
@@ -199,34 +198,30 @@ function validatePublicSpikeUrl(value: string): URL {
     url = new URL(value);
   } catch {
     throw new LightpandaProviderError(
-      "LIGHTPANDA_PUBLIC_URL_REJECTED",
-      "The credential-free Lightpanda spike requires a reviewed public URL.",
+      'LIGHTPANDA_PUBLIC_URL_REJECTED',
+      'The credential-free Lightpanda spike requires a reviewed public URL.',
     );
   }
   if (
-    url.protocol !== "https:" ||
-    url.origin !== "https://monashuni.okta.com" ||
-    url.username !== "" ||
-    url.password !== "" ||
-    url.hash !== ""
+    url.protocol !== 'https:' ||
+    url.origin !== 'https://monashuni.okta.com' ||
+    url.username !== '' ||
+    url.password !== '' ||
+    url.hash !== ''
   ) {
     throw new LightpandaProviderError(
-      "LIGHTPANDA_PUBLIC_URL_REJECTED",
-      "The credential-free Lightpanda spike requires a reviewed public URL.",
+      'LIGHTPANDA_PUBLIC_URL_REJECTED',
+      'The credential-free Lightpanda spike requires a reviewed public URL.',
     );
   }
   return url;
 }
 
-function minimalChildEnvironment(
-  environment: NodeJS.ProcessEnv,
-): NodeJS.ProcessEnv {
+function minimalChildEnvironment(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return Object.fromEntries(
-    ["LANG", "LC_ALL"]
+    ['LANG', 'LC_ALL']
       .map((key) => [key, environment[key]] as const)
-      .filter((entry): entry is readonly [string, string] =>
-        typeof entry[1] === "string"
-      ),
+      .filter((entry): entry is readonly [string, string] => typeof entry[1] === 'string'),
   );
 }
 
@@ -234,10 +229,7 @@ function hasExited(child: ChildProcess): boolean {
   return child.exitCode !== null || child.signalCode !== null;
 }
 
-async function waitForExit(
-  child: ChildProcess,
-  timeoutMs: number,
-): Promise<boolean> {
+async function waitForExit(child: ChildProcess, timeoutMs: number): Promise<boolean> {
   if (hasExited(child)) {
     return true;
   }
@@ -247,23 +239,20 @@ async function waitForExit(
       resolve(true);
     };
     const timer = setTimeout(() => {
-      child.off("exit", onExit);
+      child.off('exit', onExit);
       resolve(hasExited(child));
     }, timeoutMs);
     timer.unref?.();
-    child.once("exit", onExit);
+    child.once('exit', onExit);
   });
 }
 
-async function terminateChild(
-  child: ChildProcess,
-  timeoutMs: number,
-): Promise<boolean> {
+async function terminateChild(child: ChildProcess, timeoutMs: number): Promise<boolean> {
   if (hasExited(child)) {
     return true;
   }
   try {
-    if (!child.kill("SIGTERM") && !hasExited(child)) {
+    if (!child.kill('SIGTERM') && !hasExited(child)) {
       return false;
     }
   } catch {
@@ -273,7 +262,7 @@ async function terminateChild(
     return true;
   }
   try {
-    if (!child.kill("SIGKILL") && !hasExited(child)) {
+    if (!child.kill('SIGKILL') && !hasExited(child)) {
       return false;
     }
   } catch {
@@ -284,15 +273,12 @@ async function terminateChild(
 
 function cleanupFailure(): LightpandaProviderError {
   return new LightpandaProviderError(
-    "LIGHTPANDA_CLEANUP_FAILED",
-    "The experimental Lightpanda process could not be confirmed stopped.",
+    'LIGHTPANDA_CLEANUP_FAILED',
+    'The experimental Lightpanda process could not be confirmed stopped.',
   );
 }
 
-async function settleAtMost(
-  operation: Promise<unknown>,
-  timeoutMs: number,
-): Promise<void> {
+async function settleAtMost(operation: Promise<unknown>, timeoutMs: number): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<void>((resolve) => {
     timer = setTimeout(resolve, timeoutMs);
@@ -307,12 +293,9 @@ async function settleAtMost(
   }
 }
 
-async function waitForBoundPort(
-  child: ChildProcess,
-  timeoutMs: number,
-): Promise<number> {
+async function waitForBoundPort(child: ChildProcess, timeoutMs: number): Promise<number> {
   return new Promise((resolve, reject) => {
-    let logBuffer = "";
+    let logBuffer = '';
     const fail = (error: LightpandaProviderError): void => {
       cleanup();
       reject(error);
@@ -330,23 +313,23 @@ async function waitForBoundPort(
     const onError = (): void =>
       fail(
         new LightpandaProviderError(
-          "LIGHTPANDA_SPAWN_FAILED",
-          "The experimental Lightpanda process could not be started.",
+          'LIGHTPANDA_SPAWN_FAILED',
+          'The experimental Lightpanda process could not be started.',
         ),
       );
     const onExit = (): void =>
       fail(
         new LightpandaProviderError(
-          "LIGHTPANDA_EXITED",
-          "The experimental Lightpanda process exited before CDP was ready.",
+          'LIGHTPANDA_EXITED',
+          'The experimental Lightpanda process exited before CDP was ready.',
         ),
       );
     const timer = setTimeout(
       () =>
         fail(
           new LightpandaProviderError(
-            "LIGHTPANDA_START_TIMEOUT",
-            "The experimental Lightpanda process did not become ready in time.",
+            'LIGHTPANDA_START_TIMEOUT',
+            'The experimental Lightpanda process did not become ready in time.',
           ),
         ),
       timeoutMs,
@@ -354,22 +337,22 @@ async function waitForBoundPort(
     timer.unref?.();
     const cleanup = (): void => {
       clearTimeout(timer);
-      child.stderr?.off("data", onData);
-      child.off("error", onError);
-      child.off("exit", onExit);
+      child.stderr?.off('data', onData);
+      child.off('error', onError);
+      child.off('exit', onExit);
     };
 
-    child.stderr?.on("data", onData);
-    child.once("error", onError);
-    child.once("exit", onExit);
+    child.stderr?.on('data', onData);
+    child.once('error', onError);
+    child.once('exit', onExit);
   });
 }
 
 function validateCdpEndpoint(value: unknown, expectedPort: number): string {
-  if (typeof value !== "string") {
+  if (typeof value !== 'string') {
     throw new LightpandaProviderError(
-      "LIGHTPANDA_CDP_ENDPOINT_REJECTED",
-      "Lightpanda returned an invalid local CDP endpoint.",
+      'LIGHTPANDA_CDP_ENDPOINT_REJECTED',
+      'Lightpanda returned an invalid local CDP endpoint.',
     );
   }
   let endpoint: URL;
@@ -377,22 +360,22 @@ function validateCdpEndpoint(value: unknown, expectedPort: number): string {
     endpoint = new URL(value);
   } catch {
     throw new LightpandaProviderError(
-      "LIGHTPANDA_CDP_ENDPOINT_REJECTED",
-      "Lightpanda returned an invalid local CDP endpoint.",
+      'LIGHTPANDA_CDP_ENDPOINT_REJECTED',
+      'Lightpanda returned an invalid local CDP endpoint.',
     );
   }
   if (
-    endpoint.protocol !== "ws:" ||
-    endpoint.hostname !== "127.0.0.1" ||
+    endpoint.protocol !== 'ws:' ||
+    endpoint.hostname !== '127.0.0.1' ||
     endpoint.port !== String(expectedPort) ||
-    endpoint.username !== "" ||
-    endpoint.password !== "" ||
-    endpoint.search !== "" ||
-    endpoint.hash !== ""
+    endpoint.username !== '' ||
+    endpoint.password !== '' ||
+    endpoint.search !== '' ||
+    endpoint.hash !== ''
   ) {
     throw new LightpandaProviderError(
-      "LIGHTPANDA_CDP_ENDPOINT_REJECTED",
-      "Lightpanda returned an untrusted local CDP endpoint.",
+      'LIGHTPANDA_CDP_ENDPOINT_REJECTED',
+      'Lightpanda returned an untrusted local CDP endpoint.',
     );
   }
   return endpoint.toString();
@@ -409,8 +392,8 @@ async function runWithStartupDeadline<T>(
       controller.abort();
       reject(
         new LightpandaProviderError(
-          "LIGHTPANDA_START_TIMEOUT",
-          "The experimental Lightpanda provider did not start in time.",
+          'LIGHTPANDA_START_TIMEOUT',
+          'The experimental Lightpanda provider did not start in time.',
         ),
       );
     }, timeoutMs);
@@ -435,8 +418,8 @@ async function runWithInspectionDeadline<T>(
       () =>
         reject(
           new LightpandaProviderError(
-            "LIGHTPANDA_INSPECTION_TIMEOUT",
-            "The credential-free Lightpanda inspection did not finish in time.",
+            'LIGHTPANDA_INSPECTION_TIMEOUT',
+            'The credential-free Lightpanda inspection did not finish in time.',
           ),
         ),
       timeoutMs,
@@ -458,29 +441,23 @@ async function readCdpEndpoint(
   timeoutMs: number,
 ): Promise<string> {
   try {
-    const version = await runWithStartupDeadline(
-      timeoutMs,
-      async (signal) => {
-        const response = await runtime.fetchVersion(
-          `http://127.0.0.1:${port}/json/version`,
-          signal,
-        );
-        if (!response.ok) {
-          throw new Error("non-success response");
-        }
-        return response.json() as Promise<{
-          webSocketDebuggerUrl?: unknown;
-        }>;
-      },
-    );
+    const version = await runWithStartupDeadline(timeoutMs, async (signal) => {
+      const response = await runtime.fetchVersion(`http://127.0.0.1:${port}/json/version`, signal);
+      if (!response.ok) {
+        throw new Error('non-success response');
+      }
+      return response.json() as Promise<{
+        webSocketDebuggerUrl?: unknown;
+      }>;
+    });
     return validateCdpEndpoint(version.webSocketDebuggerUrl, port);
   } catch (error) {
     if (error instanceof LightpandaProviderError) {
       throw error;
     }
     throw new LightpandaProviderError(
-      "LIGHTPANDA_START_FAILED",
-      "The experimental Lightpanda CDP endpoint was unavailable.",
+      'LIGHTPANDA_START_FAILED',
+      'The experimental Lightpanda CDP endpoint was unavailable.',
     );
   }
 }
@@ -490,17 +467,17 @@ export async function launchLightpandaPublicSpike(
   options: LightpandaLaunchOptions,
   runtime: LightpandaProviderRuntime = defaultRuntime,
 ): Promise<LightpandaPublicSpike> {
-  if (options.purpose !== "credential-free-public-spike") {
+  if (options.purpose !== 'credential-free-public-spike') {
     throw new LightpandaProviderError(
-      "LIGHTPANDA_CREDENTIAL_USE_FORBIDDEN",
-      "Lightpanda CDP is unauthenticated and may only run credential-free public compatibility spikes.",
+      'LIGHTPANDA_CREDENTIAL_USE_FORBIDDEN',
+      'Lightpanda CDP is unauthenticated and may only run credential-free public compatibility spikes.',
     );
   }
   const publicUrl = validatePublicSpikeUrl(options.publicUrl);
   if (!supportsLightpandaCdp(runtime.bunVersion)) {
     throw new LightpandaProviderError(
-      "LIGHTPANDA_BUN_UNSUPPORTED",
-      "The experimental Lightpanda provider requires Bun 1.4.0 or newer.",
+      'LIGHTPANDA_BUN_UNSUPPORTED',
+      'The experimental Lightpanda provider requires Bun 1.4.0 or newer.',
     );
   }
 
@@ -517,44 +494,39 @@ export async function launchLightpandaPublicSpike(
     child = runtime.spawnProcess(
       executablePath,
       [
-        "serve",
-        "--host",
-        "127.0.0.1",
-        "--port",
-        "0",
-        "--cdp-max-connections",
-        "1",
-        "--disable-metrics",
-        "--log-level",
-        "info",
+        'serve',
+        '--host',
+        '127.0.0.1',
+        '--port',
+        '0',
+        '--cdp-max-connections',
+        '1',
+        '--disable-metrics',
+        '--log-level',
+        'info',
       ],
       {
         env: minimalChildEnvironment(runtime.environment),
-        stdio: ["ignore", "ignore", "pipe"],
+        stdio: ['ignore', 'ignore', 'pipe'],
       },
     );
   } catch {
     throw new LightpandaProviderError(
-      "LIGHTPANDA_SPAWN_FAILED",
-      "The experimental Lightpanda process could not be started.",
+      'LIGHTPANDA_SPAWN_FAILED',
+      'The experimental Lightpanda process could not be started.',
     );
   }
   const handleChildError = (): void => undefined;
-  child.on("error", handleChildError);
-  child.once("exit", () => child.off("error", handleChildError));
+  child.on('error', handleChildError);
+  child.once('exit', () => child.off('error', handleChildError));
 
   try {
     const deadlineAt = Date.now() + startupTimeoutMs;
     const port = await waitForBoundPort(child, startupTimeoutMs);
-    const endpoint = await readCdpEndpoint(
-      runtime,
-      port,
-      Math.max(1, deadlineAt - Date.now()),
-    );
+    const endpoint = await readCdpEndpoint(runtime, port, Math.max(1, deadlineAt - Date.now()));
     const connectTimeoutMs = Math.max(1, deadlineAt - Date.now());
-    const browser = await runWithStartupDeadline(
-      connectTimeoutMs,
-      () => runtime.connectOverCdp(endpoint, connectTimeoutMs),
+    const browser = await runWithStartupDeadline(connectTimeoutMs, () =>
+      runtime.connectOverCdp(endpoint, connectTimeoutMs),
     );
     let closePromise: Promise<void> | undefined;
     const createDefaultContext = async () => {
@@ -566,8 +538,8 @@ export async function launchLightpandaPublicSpike(
           return defaultContext;
         }
         throw new LightpandaProviderError(
-          "LIGHTPANDA_CONTEXT_UNSUPPORTED",
-          "Lightpanda could not create an isolated public inspection context.",
+          'LIGHTPANDA_CONTEXT_UNSUPPORTED',
+          'Lightpanda could not create an isolated public inspection context.',
         );
       }
     };
@@ -577,23 +549,22 @@ export async function launchLightpandaPublicSpike(
           const context = await createDefaultContext();
           const page = await context.newPage();
           await page.goto(publicUrl.toString(), {
-            waitUntil: "domcontentloaded",
+            waitUntil: 'domcontentloaded',
             timeout: inspectionTimeoutMs,
           });
           const finalUrl = new URL(page.url());
-          if (finalUrl.origin !== "https://monashuni.okta.com") {
+          if (finalUrl.origin !== 'https://monashuni.okta.com') {
             throw new LightpandaProviderError(
-              "LIGHTPANDA_PUBLIC_URL_REJECTED",
-              "The public Lightpanda inspection left its reviewed origin.",
+              'LIGHTPANDA_PUBLIC_URL_REJECTED',
+              'The public Lightpanda inspection left its reviewed origin.',
             );
           }
-          const renderDeadline =
-            Date.now() + Math.min(5_000, inspectionTimeoutMs);
+          const renderDeadline = Date.now() + Math.min(5_000, inspectionTimeoutMs);
           let inputCount = 0;
           let identifierCount = 0;
           while (Date.now() < renderDeadline && identifierCount === 0) {
             [inputCount, identifierCount] = await Promise.all([
-              page.locator("input").count(),
+              page.locator('input').count(),
               page.locator('input[name="identifier"]').count(),
             ]);
             if (identifierCount === 0) {
@@ -602,8 +573,8 @@ export async function launchLightpandaPublicSpike(
           }
           const cookies = await context.cookies();
           return {
-            requestedOrigin: "https://monashuni.okta.com",
-            finalOrigin: "https://monashuni.okta.com",
+            requestedOrigin: 'https://monashuni.okta.com',
+            finalOrigin: 'https://monashuni.okta.com',
             inputCount,
             identifierInputPresent: identifierCount > 0,
             cookieCount: cookies.length,
@@ -627,8 +598,8 @@ export async function launchLightpandaPublicSpike(
       throw error;
     }
     throw new LightpandaProviderError(
-      "LIGHTPANDA_START_FAILED",
-      "The experimental Lightpanda provider could not start.",
+      'LIGHTPANDA_START_FAILED',
+      'The experimental Lightpanda provider could not start.',
     );
   }
 }

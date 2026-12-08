@@ -20,15 +20,8 @@
  * lives exactly as long as the access token it was handed.
  */
 import type { OnTrackApiClient } from './api.js';
-import {
-  classifyAuthFailure,
-  createSessionFromAccessToken,
-  OnTrackHttpError,
-} from './auth.js';
-import {
-  persistRefreshCookie,
-  type LoginCredentials,
-} from './auto-login.js';
+import { classifyAuthFailure, createSessionFromAccessToken, OnTrackHttpError } from './auth.js';
+import { persistRefreshCookie, type LoginCredentials } from './auto-login.js';
 import { saveSession } from './session.js';
 import type {
   CredentialContract,
@@ -94,9 +87,7 @@ export function sessionFromAccessTokenCapture(
   savedAt: string,
 ): SessionData {
   if (captured.contract !== 'access-token' || !captured.expiresAt) {
-    throw new Error(
-      'The observed access-token response is missing its required expiry.',
-    );
+    throw new Error('The observed access-token response is missing its required expiry.');
   }
   return createSessionFromAccessToken(
     baseUrl,
@@ -120,11 +111,7 @@ export async function signInAndPersistRefreshCookie(
   reportDiagnostic: AuthDiagnosticSink = reportAuthDiagnosticToStderr,
 ): Promise<SignInResponse> {
   const result = await api.signInWithCookieCapture(payload);
-  persistCapturedRefreshCookie(
-    result.refreshCookie ?? undefined,
-    api.base,
-    reportDiagnostic,
-  );
+  persistCapturedRefreshCookie(result.refreshCookie ?? undefined, api.base, reportDiagnostic);
   return result.response;
 }
 
@@ -186,9 +173,7 @@ async function sessionFromExchange(
     savedAt,
     expiresAt:
       response.auth_token_expiry ??
-      (response.auth_token === captured.authToken
-        ? captured.expiresAt
-        : undefined),
+      (response.auth_token === captured.authToken ? captured.expiresAt : undefined),
     source: captured.source,
     refreshedAt: savedAt,
   };

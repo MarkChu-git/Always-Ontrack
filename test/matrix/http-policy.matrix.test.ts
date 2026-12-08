@@ -32,7 +32,14 @@ const session: SessionData = {
 };
 
 type Call = (client: OnTrackApiClient) => Promise<unknown>;
-const METHODS: ReadonlyArray<readonly [name: string, verb: 'GET' | 'POST' | 'PUT' | 'DELETE', authenticated: boolean, call: Call]> = [
+const METHODS: ReadonlyArray<
+  readonly [
+    name: string,
+    verb: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    authenticated: boolean,
+    call: Call,
+  ]
+> = [
   ['getAuthMethod', 'GET', false, (c) => c.getAuthMethod()],
   ['listTeachingPeriods', 'GET', false, (c) => c.listTeachingPeriods()],
   ['listProjects', 'GET', true, (c) => c.listProjects(session)],
@@ -48,8 +55,18 @@ const METHODS: ReadonlyArray<readonly [name: string, verb: 'GET' | 'POST' | 'PUT
   ['listTaskComments', 'GET', true, (c) => c.listTaskComments(session, 101, 501)],
   ['listTaskCommentsForAgent', 'GET', true, (c) => c.listTaskCommentsForAgent(session, 101, 501)],
   ['getSubmissionDetails', 'GET', true, (c) => c.getSubmissionDetails(session, 101, 501)],
-  ['addTaskComment', 'POST', true, (c) => c.addTaskComment(session, 101, 501, 'please look at part 2')],
-  ['updateTaskTargetDates', 'PUT', true, (c) => c.updateTaskTargetDates(session, 101, 501, '2026-08-01', '2026-08-14')],
+  [
+    'addTaskComment',
+    'POST',
+    true,
+    (c) => c.addTaskComment(session, 101, 501, 'please look at part 2'),
+  ],
+  [
+    'updateTaskTargetDates',
+    'PUT',
+    true,
+    (c) => c.updateTaskTargetDates(session, 101, 501, '2026-08-01', '2026-08-14'),
+  ],
   ['resetProjectTargetDates', 'PUT', true, (c) => c.resetProjectTargetDates(session, 101)],
   ['updateTaskStatus', 'PUT', true, (c) => c.updateTaskStatus(session, 101, 501, 'need_help')],
   ['updateTaskPlan', 'PUT', true, (c) => c.updateTaskPlan(session, 101, 501, 1)],
@@ -63,7 +80,8 @@ const originalFetch = globalThis.fetch;
 const originalSetTimeout = globalThis.setTimeout;
 beforeAll(() => {
   // Retry backoff sleeps 250 ms and more; the policy under test is how often, not how long.
-  globalThis.setTimeout = ((handler: () => void) => originalSetTimeout(handler, 0)) as typeof setTimeout;
+  globalThis.setTimeout = ((handler: () => void) =>
+    originalSetTimeout(handler, 0)) as typeof setTimeout;
 });
 afterAll(() => {
   globalThis.setTimeout = originalSetTimeout;
@@ -81,7 +99,10 @@ function serve(status: number): Seen[] {
   const seen: Seen[] = [];
   globalThis.fetch = (async (_input: URL | RequestInfo, init?: RequestInit) => {
     const headers = new Headers(init?.headers);
-    seen.push({ method: init?.method ?? 'GET', token: headers.get('auth-token') ?? headers.get('auth_token') });
+    seen.push({
+      method: init?.method ?? 'GET',
+      token: headers.get('auth-token') ?? headers.get('auth_token'),
+    });
     return new Response(JSON.stringify({ error: `status ${status}` }), {
       status,
       headers: { 'content-type': 'application/json' },
@@ -98,14 +119,17 @@ for (const renewal of [false, true]) {
           test(`${verb} answered ${status}`, async () => {
             const seen = serve(status);
             let renewals = 0;
-            const client = new OnTrackApiClient(session.baseUrl, renewal
-              ? {
-                  refreshSession: async () => {
-                    renewals += 1;
-                    return { ...session, authToken: RENEWED };
-                  },
-                }
-              : {});
+            const client = new OnTrackApiClient(
+              session.baseUrl,
+              renewal
+                ? {
+                    refreshSession: async () => {
+                      renewals += 1;
+                      return { ...session, authToken: RENEWED };
+                    },
+                  }
+                : {},
+            );
 
             const error = await call(client).then(
               () => null,
@@ -123,7 +147,11 @@ for (const renewal of [false, true]) {
             const expected = renews ? 2 : read && RETRIED.has(status) ? 3 : 1;
             assert.equal(seen.length, expected, `${seen.length} requests`);
             assert.equal(renewals, renews ? 1 : 0, `${renewals} renewals`);
-            if (renews) assert.deepEqual(seen.map((request) => request.token), [TOKEN, RENEWED]);
+            if (renews)
+              assert.deepEqual(
+                seen.map((request) => request.token),
+                [TOKEN, RENEWED],
+              );
           });
         }
       });

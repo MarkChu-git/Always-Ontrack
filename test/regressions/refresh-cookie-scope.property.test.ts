@@ -58,7 +58,17 @@ test('BUG-055 a refresh cookie scoped to the host or any parent domain is captur
     fcConfig({
       examples: [
         // #48: OnTrack scoped the pair one level above the API host.
-        [{ labels: ['ontrack', 'infotech', 'monash', 'edu'], refreshDepth: 1, userDepth: 1, hostOnly: false }, 'r', 'u', 1_900_000_000],
+        [
+          {
+            labels: ['ontrack', 'infotech', 'monash', 'edu'],
+            refreshDepth: 1,
+            userDepth: 1,
+            hostOnly: false,
+          },
+          'r',
+          'u',
+          1_900_000_000,
+        ],
       ],
     }),
   );
@@ -99,7 +109,13 @@ test('BUG-055 a cookie from a sibling, child or look-alike domain is never taken
 test('BUG-055 every spelling of the same domain scopes the cookie the same way', () => {
   fc.assert(
     fc.property(
-      hostLabels.chain((labels) => fc.tuple(fc.constant(labels.join('.')), spelled(labels.join('.')), spelled(labels.slice(1).join('.')))),
+      hostLabels.chain((labels) =>
+        fc.tuple(
+          fc.constant(labels.join('.')),
+          spelled(labels.join('.')),
+          spelled(labels.slice(1).join('.')),
+        ),
+      ),
       value,
       value,
       ([host, exact, parent], refreshToken, username) => {

@@ -1,6 +1,16 @@
 import { test } from 'bun:test';
 import assert from 'node:assert/strict';
-import { chmod, link, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  link,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -43,14 +53,8 @@ test('upload artifacts stay inside the workspace, reject symlinks, and are size 
       () => inspectUploadFile('../ontrack-artifact-outside-missing/secret.pdf', { root }),
       /workspace boundary/,
     );
-    await assert.rejects(
-      () => inspectUploadFile('linked.pdf', { root }),
-      /symbolic link/,
-    );
-    await assert.rejects(
-      () => inspectUploadFile('hard-linked.pdf', { root }),
-      /hard link/,
-    );
+    await assert.rejects(() => inspectUploadFile('linked.pdf', { root }), /symbolic link/);
+    await assert.rejects(() => inspectUploadFile('hard-linked.pdf', { root }), /hard link/);
     await assert.rejects(
       () => inspectUploadFile('report.pdf', { root, maxBytes: 2 }),
       /maximum allowed size/,
@@ -85,11 +89,11 @@ test('PDF artifacts reject unsafe directories and destination traversal', async 
       () => writeArtifactFile(Buffer.from('x'), 'outside.pdf', { root, outDir: outside }),
       /workspace boundary/,
     );
-    const explicitlyAllowed = await writeArtifactFile(
-      Buffer.from('external'),
-      'external.pdf',
-      { root, outDir: join(outside, 'new-output'), allowExternal: true },
-    );
+    const explicitlyAllowed = await writeArtifactFile(Buffer.from('external'), 'external.pdf', {
+      root,
+      outDir: join(outside, 'new-output'),
+      allowExternal: true,
+    });
     assert.equal(await readFile(explicitlyAllowed, 'utf8'), 'external');
 
     await mkdir(join(root, 'real'), { recursive: true });
@@ -101,15 +105,13 @@ test('PDF artifacts reject unsafe directories and destination traversal', async 
 
     await mkdir(join(root, 'protected-output'), { recursive: true });
     await writeFile(join(root, 'protected.pdf'), 'protected');
-    await link(
-      join(root, 'protected.pdf'),
-      join(root, 'protected-output', 'task.pdf'),
-    );
+    await link(join(root, 'protected.pdf'), join(root, 'protected-output', 'task.pdf'));
     await assert.rejects(
-      () => writeArtifactFile(Buffer.from('replacement'), 'task.pdf', {
-        root,
-        outDir: 'protected-output',
-      }),
+      () =>
+        writeArtifactFile(Buffer.from('replacement'), 'task.pdf', {
+          root,
+          outDir: 'protected-output',
+        }),
       /hard link/,
     );
     assert.equal(await readFile(join(root, 'protected.pdf'), 'utf8'), 'protected');
@@ -128,18 +130,20 @@ test('explicit external access still rejects parent symbolic-link components', a
     await symlink(outside, join(linkParent, 'linked'));
 
     await assert.rejects(
-      () => inspectUploadFile(join(linkParent, 'linked', 'secret.pdf'), {
-        root,
-        allowExternal: true,
-      }),
+      () =>
+        inspectUploadFile(join(linkParent, 'linked', 'secret.pdf'), {
+          root,
+          allowExternal: true,
+        }),
       /symbolic link/,
     );
     await assert.rejects(
-      () => writeArtifactFile(Buffer.from('x'), 'output.pdf', {
-        root,
-        outDir: join(linkParent, 'linked', 'downloads'),
-        allowExternal: true,
-      }),
+      () =>
+        writeArtifactFile(Buffer.from('x'), 'output.pdf', {
+          root,
+          outDir: join(linkParent, 'linked', 'downloads'),
+          allowExternal: true,
+        }),
       /symbolic link/,
     );
   } finally {
@@ -155,10 +159,7 @@ test('explicit external access accepts platform temporary-directory aliases', as
   try {
     const inputPath = join(externalRoot, 'input.pdf');
     await writeFile(inputPath, 'input');
-    assert.equal(
-      (await inspectUploadFile(inputPath, { root, allowExternal: true })).size,
-      5,
-    );
+    assert.equal((await inspectUploadFile(inputPath, { root, allowExternal: true })).size, 5);
 
     const outputPath = await writeArtifactFile(Buffer.from('output'), 'output.pdf', {
       root,

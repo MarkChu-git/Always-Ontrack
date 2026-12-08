@@ -7,9 +7,7 @@ export interface WelcomeMenuItem {
   recommended?: boolean;
 }
 
-export type ExternalArtifactAuthorizationFlag =
-  | '--allow-external-file'
-  | '--allow-external-dir';
+export type ExternalArtifactAuthorizationFlag = '--allow-external-file' | '--allow-external-dir';
 
 /** Convert an exact human approval into the CLI's explicit external-path flag. */
 export function buildExternalArtifactAuthorizationArgs(

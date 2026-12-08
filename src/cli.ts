@@ -31,12 +31,9 @@ import {
   classifySsoFallback,
   readStoredRefreshCookie,
   SsoFallbackError,
-} from "./lib/auto-login.js";
+} from './lib/auto-login.js';
 import type { LoginCredentials, MfaMethodOption } from './lib/auto-login.js';
-import {
-  finalizeCapturedLogin,
-  finalizeStoredBrowserCapture,
-} from './lib/login-finalize.js';
+import { finalizeCapturedLogin, finalizeStoredBrowserCapture } from './lib/login-finalize.js';
 import {
   applyStudentStatusTrigger,
   isDefinitiveWriteRejection,
@@ -48,25 +45,20 @@ import {
   MAX_DISCOVERY_PROBE_REQUEST_BUDGET,
   discoverOnTrackSurface,
   probeDiscoveredApiTemplates,
-} from "./lib/discovery.js";
-import {
-  findExternalArtifactPaths,
-} from './lib/artifact-safety.js';
+} from './lib/discovery.js';
+import { findExternalArtifactPaths } from './lib/artifact-safety.js';
 import {
   buildExternalArtifactAuthorizationArgs,
   getWelcomeMenuItems,
   parseWelcomeSelection,
-} from "./lib/welcome.js";
-import {
-  buildStudentTaskRows,
-  buildStudentTaskViews,
-} from "./lib/student-task-view.js";
+} from './lib/welcome.js';
+import { buildStudentTaskRows, buildStudentTaskViews } from './lib/student-task-view.js';
 import type { StudentTaskRow } from './lib/student-task-view.js';
 import {
   buildPlannerViews,
   buildResetTargetDatesMutation,
   buildTargetDateMutation,
-} from "./lib/planner.js";
+} from './lib/planner.js';
 import type { RawTaskPrerequisite } from './lib/planner.js';
 import { buildAgentPlanShowOutput } from './lib/agent-plan.js';
 import { buildAgentProjectsListOutput } from './lib/agent-projects.js';
@@ -80,27 +72,24 @@ import {
   projectAgentFeedbackItems,
   validateAgentFeedbackWatchFrame,
   type AgentFeedbackTarget,
-} from "./lib/agent-feedback.js";
+} from './lib/agent-feedback.js';
 import {
   diffAgentWatchStates,
   splitAgentWatchEventFrames,
   validateAgentWatchFrame,
-} from "./lib/agent-watch.js";
+} from './lib/agent-watch.js';
 import {
   agentWatchStateMap,
   buildWatchSnapshots,
   legacyWatchStates,
   type WatchSnapshot,
-} from "./lib/watch-snapshots.js";
-import { pollUntilInterrupted } from "./lib/watch-runtime.js";
+} from './lib/watch-snapshots.js';
+import { pollUntilInterrupted } from './lib/watch-runtime.js';
 import {
   InvalidSubmissionDetailsError,
   parseSubmissionDetails,
-} from "./lib/submission-lifecycle.js";
-import {
-  applySubmissionUpload,
-  parseSubmissionTrigger,
-} from './lib/submission-upload.js';
+} from './lib/submission-lifecycle.js';
+import { applySubmissionUpload, parseSubmissionTrigger } from './lib/submission-upload.js';
 import {
   downloadTaskResourceArtifacts,
   MAX_AGENT_TASK_ITEMS,
@@ -151,7 +140,7 @@ import {
   toWatchStateMap,
   toRedactedError,
   writePdfFile,
-} from "./lib/utils.js";
+} from './lib/utils.js';
 import type {
   FeedbackItem,
   CredentialSource,
@@ -189,15 +178,8 @@ import {
   exitCodeForAgentError,
   getAgentOutputContext,
 } from './lib/agent-protocol.js';
-import {
-  buildCapabilities,
-  getCommandSpec,
-  resolveCommandPath,
-} from './lib/command-spec.js';
-import {
-  mergeStructuredCommandInput,
-  validateAgentCommandArguments,
-} from './lib/command-input.js';
+import { buildCapabilities, getCommandSpec, resolveCommandPath } from './lib/command-spec.js';
+import { mergeStructuredCommandInput, validateAgentCommandArguments } from './lib/command-input.js';
 import { parseAgentCallInvocation } from './lib/agent-call-input.js';
 import {
   briefCommandIndex,
@@ -236,15 +218,12 @@ import {
   loadProjectsWithTaskMetadata,
   projectUnitId,
 } from './lib/project-catalogue.js';
-import {
-  DEFAULT_AUTH_MIN_TTL_SECONDS,
-  type AuthInteractionMode,
-} from './lib/auth-runtime.js';
+import { DEFAULT_AUTH_MIN_TTL_SECONDS, type AuthInteractionMode } from './lib/auth-runtime.js';
 import {
   claimExecution,
   updateExecution,
   validateIdempotencyKey,
-} from "./lib/execution-journal.js";
+} from './lib/execution-journal.js';
 import type { ExecutionClaim } from './lib/execution-journal.js';
 
 /**
@@ -407,10 +386,20 @@ function renderWelcomeScreen(items: WelcomeMenuItem[]): void {
     const color = LOGO_COLOR_CODES[index % LOGO_COLOR_CODES.length];
     console.log(launcherColor(DIGITAL_LOGO_LINES[index], color));
   }
-  console.log(launcherColor('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━', KLEIN_BLUE_ACCENT));
+  console.log(
+    launcherColor(
+      '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+      KLEIN_BLUE_ACCENT,
+    ),
+  );
   console.log(launcherColor('ALWAYS ONTRACK COMMAND DECK', KLEIN_BLUE_TITLE));
   console.log(launcherColor('Type a number to run an action. Type 0 to exit.', KLEIN_BLUE_ACCENT));
-  console.log(launcherColor('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━', KLEIN_BLUE_ACCENT));
+  console.log(
+    launcherColor(
+      '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+      KLEIN_BLUE_ACCENT,
+    ),
+  );
   console.log('');
 
   for (const item of items) {
@@ -452,7 +441,11 @@ function panelBodyCode(tone: TerminalPanelTone): string {
 }
 
 /** Render box-style panel used by guided flows and status banners. */
-function renderTerminalPanel(title: string, lines: string[], tone: TerminalPanelTone = 'info'): void {
+function renderTerminalPanel(
+  title: string,
+  lines: string[],
+  tone: TerminalPanelTone = 'info',
+): void {
   if (!process.stdout.isTTY || process.env.TERM === 'dumb') {
     console.log(`[${title}]`);
     for (const line of lines) {
@@ -573,7 +566,11 @@ async function promptRequired(label: string): Promise<string> {
 /** Manual selector used as fallback when guided selection cannot resolve tasks. */
 async function promptTaskSelectorFlags(): Promise<string[]> {
   const projectId = await promptRequired('Project ID: ');
-  const abbr = (await prompt('Task abbreviation (preferred, e.g. P1/D4). Leave empty to use task definition id: ')).trim();
+  const abbr = (
+    await prompt(
+      'Task abbreviation (preferred, e.g. P1/D4). Leave empty to use task definition id: ',
+    )
+  ).trim();
   if (abbr) {
     return ['--project-id', projectId, '--abbr', abbr];
   }
@@ -657,10 +654,12 @@ async function promptTaskBatchSelectorFlags(allowAllTasks: boolean = true): Prom
  * 2) choose task selectors (single/multiple/all) within that project
  * Supports `m` at either step for manual fallback.
  */
-async function promptTaskSelectorFromTaskList(options: {
-  allowBatch?: boolean;
-  allowAllTasks?: boolean;
-} = {}): Promise<string[] | null> {
+async function promptTaskSelectorFromTaskList(
+  options: {
+    allowBatch?: boolean;
+    allowAllTasks?: boolean;
+  } = {},
+): Promise<string[] | null> {
   const session = await requireSession();
   const api = createAuthenticatedApi(session);
   const projects = await loadProjectsWithTaskMetadata(api, session);
@@ -799,12 +798,7 @@ async function promptTaskSelectorFromTaskList(options: {
 
         const taskDefinitionId = getTaskDefinitionId(matched);
         if (taskDefinitionId !== undefined) {
-          return [
-            '--project-id',
-            projectId,
-            '--task-definition-id',
-            String(taskDefinitionId),
-          ];
+          return ['--project-id', projectId, '--task-definition-id', String(taskDefinitionId)];
         }
       }
     }
@@ -822,7 +816,9 @@ async function promptTaskSelectorFromTaskList(options: {
       return null;
     }
 
-    console.log('[warn] Unknown task selection. Enter taskDefinitionId number or type m for manual selector.');
+    console.log(
+      '[warn] Unknown task selection. Enter taskDefinitionId number or type m for manual selector.',
+    );
     return null;
   };
 
@@ -837,9 +833,7 @@ async function promptTaskSelectorFromTaskList(options: {
       }
       const mode = rawMode || '1';
       if (!['1', '2', ...(allowAllTasks ? ['3'] : [])].includes(mode)) {
-        console.log(
-          `[warn] Invalid mode. Choose ${allowAllTasks ? '1, 2, or 3' : '1 or 2'}.`,
-        );
+        console.log(`[warn] Invalid mode. Choose ${allowAllTasks ? '1, 2, or 3' : '1 or 2'}.`);
         continue;
       }
 
@@ -884,7 +878,9 @@ async function promptTaskSelectorFromTaskList(options: {
               }
               const abbr = getTaskAbbreviation(matched[0]);
               if (!abbr) {
-                console.log(`[warn] Task "${token.value}" has no abbreviation; use taskDefinitionId instead.`);
+                console.log(
+                  `[warn] Task "${token.value}" has no abbreviation; use taskDefinitionId instead.`,
+                );
                 invalid = true;
                 break;
               }
@@ -894,7 +890,9 @@ async function promptTaskSelectorFromTaskList(options: {
 
             const matched = tasksById.get(token.value);
             if (!matched) {
-              console.log(`[warn] Task definition id "${token.value}" was not found in this project.`);
+              console.log(
+                `[warn] Task definition id "${token.value}" was not found in this project.`,
+              );
               invalid = true;
               break;
             }
@@ -940,7 +938,9 @@ async function promptTaskSelectorFromTaskList(options: {
   }
 
   while (true) {
-    const raw = (await prompt('Select task (e.g. P1) or taskDefinitionId (or type m for manual): ')).trim();
+    const raw = (
+      await prompt('Select task (e.g. P1) or taskDefinitionId (or type m for manual): ')
+    ).trim();
     if (!raw) {
       continue;
     }
@@ -1177,7 +1177,9 @@ async function runWelcomeAction(actionId: number): Promise<void> {
       );
       const trigger = await prompt('Trigger (need_help/ready_for_feedback, optional): ');
       const comment = await prompt('Comment (optional): ');
-      const confirmation = await prompt('Type CONFIRM to dispatch this upload (otherwise dry-run): ');
+      const confirmation = await prompt(
+        'Type CONFIRM to dispatch this upload (otherwise dry-run): ',
+      );
       const args = [
         ...selector,
         ...files.flatMap((file) => ['--file', file]),
@@ -1385,9 +1387,7 @@ function roleScopeHint(session: SessionData, command: string, hasScopeFilter: bo
     return;
   }
 
-  const safeRole = (role ?? 'staff')
-    .replace(/[\u0000-\u001f\u007f]/gu, '?')
-    .slice(0, 64);
+  const safeRole = (role ?? 'staff').replace(/[\u0000-\u001f\u007f]/gu, '?').slice(0, 64);
 
   console.error(
     `[hint] Role "${safeRole}" running ${command} without scope filters can be expensive. Consider --unit-id and/or --project-id.`,
@@ -1506,14 +1506,12 @@ async function buildInboxFallbackTasksFromProjectDetails(
   const projects = await loadProjectsWithTaskMetadata(api, session);
   const tasks = flattenTasks(projects)
     .filter((task) => task.unitId !== undefined && unitFilter.has(task.unitId))
-    .map(
-      (task): InboxRowTask => ({
-        ...task,
-        projectId: task.projectId,
-        unitId: task.unitId,
-        _unitId: task.unitId ?? -1,
-      }),
-    );
+    .map((task): InboxRowTask => ({
+      ...task,
+      projectId: task.projectId,
+      unitId: task.unitId,
+      _unitId: task.unitId ?? -1,
+    }));
 
   return tasks;
 }
@@ -1565,9 +1563,9 @@ async function handleAuthMethod(args: string[]): Promise<void> {
 
 /** Read package metadata without making capabilities depend on a network or session. */
 async function readCliVersion(): Promise<string> {
-  const raw = JSON.parse(
-    await readFile(new URL('../package.json', import.meta.url), 'utf8'),
-  ) as { version?: unknown };
+  const raw = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')) as {
+    version?: unknown;
+  };
   return typeof raw.version === 'string' ? raw.version : 'unknown';
 }
 
@@ -1616,10 +1614,8 @@ async function handleAuthEnsure(args: string[]): Promise<void> {
     ? normalizeBaseUrl(requestedBaseUrl)
     : (existing?.baseUrl ?? normalizeBaseUrl());
   const minTtlSeconds =
-    parseOptionalInteger(args, '--min-ttl-seconds') ??
-    DEFAULT_AUTH_MIN_TTL_SECONDS;
-  const rawInteraction =
-    parseOptionalString(args, '--interaction') ?? 'never';
+    parseOptionalInteger(args, '--min-ttl-seconds') ?? DEFAULT_AUTH_MIN_TTL_SECONDS;
+  const rawInteraction = parseOptionalString(args, '--interaction') ?? 'never';
   if (rawInteraction !== 'never' && rawInteraction !== 'if_required') {
     throw new AgentProtocolError({
       code: 'INVALID_ARGUMENT',
@@ -1670,10 +1666,7 @@ async function promptLoginMethod(pairingAvailable: boolean): Promise<LoginMethod
     const raw = await prompt(
       `How do you want to sign in? [${pairingAvailable ? '1/2/3' : '1/3'}] (1 recommended): `,
     );
-    const choice =
-      raw.trim() === ''
-        ? 'browser'
-        : parseLoginMethodChoice(raw);
+    const choice = raw.trim() === '' ? 'browser' : parseLoginMethodChoice(raw);
     if (choice && (choice !== 'pair' || pairingAvailable)) {
       return choice;
     }
@@ -1694,7 +1687,9 @@ async function handleLogin(args: string[]): Promise<void> {
   const api = new OnTrackApiClient(normalizeBaseUrl(getFlagValue(args, '--base-url')));
   // Security policy: password must never be passed on command line (history/process list leak).
   if (hasFlag(args, '--password') || hasFlag(args, '--sso-password')) {
-    throw new Error('Password must be entered interactively. Command-line password flags are not supported.');
+    throw new Error(
+      'Password must be entered interactively. Command-line password flags are not supported.',
+    );
   }
   // Parse mode flags. --auto is this-machine capture, --sso is terminal
   // username/password (hidden browser), --pair is the pairing relay.
@@ -1707,8 +1702,7 @@ async function handleLogin(args: string[]): Promise<void> {
   }
   // Product default for this-machine capture: pop up a visible browser on
   // machines with a display. Terminal / --sso stays hidden unless --show-browser.
-  const showBrowser =
-    showBrowserFlag || (!hideBrowserFlag && !isHeadlessServerEnvironment());
+  const showBrowser = showBrowserFlag || (!hideBrowserFlag && !isHeadlessServerEnvironment());
   const autoTimeoutSec = hasFlag(args, '--auto-timeout-sec')
     ? parseIntegerFlagValue(getFlagValue(args, '--auto-timeout-sec'), '--auto-timeout-sec')
     : 300;
@@ -1745,7 +1739,9 @@ async function handleLogin(args: string[]): Promise<void> {
   }
   const relayUrl = resolveRelayUrl(getFlagValue(args, '--relay-url'));
   if (pairFlag && !relayUrl) {
-    throw new Error('Pairing is disabled because the relay URL is empty; unset --pair or configure --relay-url/ONTRACK_RELAY_URL.');
+    throw new Error(
+      'Pairing is disabled because the relay URL is empty; unset --pair or configure --relay-url/ONTRACK_RELAY_URL.',
+    );
   }
   // Interactive terminals ask this-machine vs pairing vs terminal unless a
   // flag already chose. Non-interactive callers (scripts, e2e, CI) still
@@ -1786,7 +1782,9 @@ async function handleLogin(args: string[]): Promise<void> {
       console.log(
         `OnTrack uses ${safeTextForHumanDisplay(method.method, 'SSO')} for authentication.`,
       );
-      console.log('Expected final redirect format: https://ontrack.infotech.monash.edu/sign_in?authToken=...&username=...');
+      console.log(
+        'Expected final redirect format: https://ontrack.infotech.monash.edu/sign_in?authToken=...&username=...',
+      );
       const loginMode = resolveLoginMode({
         hasAuthToken: Boolean(authToken),
         hasUsername: Boolean(username),
@@ -1836,9 +1834,7 @@ async function handleLogin(args: string[]): Promise<void> {
       }
 
       let chosenMethod: LoginMethod =
-        resolvedMethod === 'choose'
-          ? defaultLoginMethod(Boolean(relayUrl))
-          : resolvedMethod;
+        resolvedMethod === 'choose' ? defaultLoginMethod(Boolean(relayUrl)) : resolvedMethod;
       if (resolvedMethod === 'choose' && shouldPromptLoginMethod()) {
         chosenMethod = await promptLoginMethod(Boolean(relayUrl));
       }
@@ -1851,7 +1847,9 @@ async function handleLogin(args: string[]): Promise<void> {
         // The sign_in?authToken=... URL only lives in the address bar for a
         // split second before the app routes away, so copying it after landing
         // is impossible. It stays in the browser history, which is reachable.
-        console.log('Complete login in your browser. After landing in OnTrack, open your browser history, find the entry starting with "sign_in?authToken=", and copy its URL.');
+        console.log(
+          'Complete login in your browser. After landing in OnTrack, open your browser history, find the entry starting with "sign_in?authToken=", and copy its URL.',
+        );
         const printManualTarget = (): void => {
           if (manualRedirectTo) {
             console.log(`Open this URL manually:\n${manualRedirectTo}`);
@@ -1902,15 +1900,12 @@ async function handleLogin(args: string[]): Promise<void> {
           completed: 'SSO flow completed.',
         };
 
-        const chooseMfaMethod = async (
-          options: MfaMethodOption[],
-        ): Promise<number> => {
+        const chooseMfaMethod = async (options: MfaMethodOption[]): Promise<number> => {
           if (options.length === 0) {
             return 1;
           }
 
-          const recommendedOption =
-            options.find((option) => option.recommended) ?? options[0];
+          const recommendedOption = options.find((option) => option.recommended) ?? options[0];
 
           const optionLines = options.map((option) => {
             const suffix = option.id === recommendedOption.id ? ' (Recommended)' : '';
@@ -1950,10 +1945,7 @@ async function handleLogin(args: string[]): Promise<void> {
         const requestMfaCode = async (methodLabel: string): Promise<string> => {
           renderTerminalPanel(
             'MFA CODE REQUIRED',
-            [
-              `Method: ${methodLabel}`,
-              'Enter the current code shown in your authenticator app.',
-            ],
+            [`Method: ${methodLabel}`, 'Enter the current code shown in your authenticator app.'],
             'info',
           );
           const code = (await prompt('Enter verification code: ')).trim();
@@ -1995,7 +1987,9 @@ async function handleLogin(args: string[]): Promise<void> {
                   ],
                   'success',
                 );
-                console.log(`[mfa] Number challenge on page: ${renderChallengeNumbersInline(numbers)}`);
+                console.log(
+                  `[mfa] Number challenge on page: ${renderChallengeNumbersInline(numbers)}`,
+                );
                 console.log('[mfa] Tap the matching number in Okta Verify.');
               },
             },
@@ -2011,10 +2005,12 @@ async function handleLogin(args: string[]): Promise<void> {
           credentialExpiresAt = captured.expiresAt;
           credentialContract = captured.contract;
           capturedRefreshCookie = captured.refreshCookie;
-          credentialSource =
-            captured.contract === 'access-token' ? 'access-token' : 'browser-sso';
+          credentialSource = captured.contract === 'access-token' ? 'access-token' : 'browser-sso';
           pairingHandled = true;
-          renderTerminalEvent(`Guided SSO captured credentials from ${captured.source}.`, 'success');
+          renderTerminalEvent(
+            `Guided SSO captured credentials from ${captured.source}.`,
+            'success',
+          );
         } catch (error) {
           const reason = classifySsoFallback(error);
           const detail = toRedactedError(error).message;
@@ -2119,7 +2115,9 @@ async function handleLogin(args: string[]): Promise<void> {
         // display); the CLI captures the one-time login token and exchanges it
         // itself.
         // Falls back to the manual redirect paste on failure.
-        console.log('Opening a browser window for SSO sign-in. Complete login there; credentials will be captured automatically.');
+        console.log(
+          'Opening a browser window for SSO sign-in. Complete login there; credentials will be captured automatically.',
+        );
         try {
           const captured = await captureSsoCredentials({
             ssoUrl: redirectTo,
@@ -2133,8 +2131,7 @@ async function handleLogin(args: string[]): Promise<void> {
           username = captured.username;
           credentialExpiresAt = captured.expiresAt;
           credentialContract = captured.contract;
-          credentialSource =
-            captured.contract === 'access-token' ? 'access-token' : 'browser-sso';
+          credentialSource = captured.contract === 'access-token' ? 'access-token' : 'browser-sso';
           console.log(`Captured credentials from ${captured.source}.`);
         } catch (captureError) {
           const detail = toRedactedError(captureError).message;
@@ -2147,12 +2144,16 @@ async function handleLogin(args: string[]): Promise<void> {
         await manualRedirectCapture();
       }
     } else {
-      throw new Error('This server does not advertise SSO, and interactive username/password login is not implemented in this CLI yet.');
+      throw new Error(
+        'This server does not advertise SSO, and interactive username/password login is not implemented in this CLI yet.',
+      );
     }
   }
 
   if (!authToken || !username) {
-    throw new Error('Unable to obtain login credentials. Retry login with --sso, --auto, --pair, or --redirect-url.');
+    throw new Error(
+      'Unable to obtain login credentials. Retry login with --sso, --auto, --pair, or --redirect-url.',
+    );
   }
 
   const session = await finalizeCapturedLogin(api, {
@@ -2208,7 +2209,9 @@ async function handleLogout(args: string[] = []): Promise<void> {
   }
   const { remoteSignOutFailed } = await signOutEverywhere();
   if (remoteSignOutFailed) {
-    console.error('[warn] Local session was cleared, but remote sign-out failed. Re-authenticate if needed.');
+    console.error(
+      '[warn] Local session was cleared, but remote sign-out failed. Re-authenticate if needed.',
+    );
   }
   if (hasFlag(args, '--json')) {
     printJson({ status: 'signed_out' });
@@ -2266,9 +2269,7 @@ async function handleProjects(args: string[]): Promise<void> {
   );
 }
 
-async function readAgentProjectsList(
-  session: SessionData,
-): Promise<AgentProjectsListOutput> {
+async function readAgentProjectsList(session: SessionData): Promise<AgentProjectsListOutput> {
   const api = createAuthenticatedApi(session);
   return buildAgentProjectsListOutput(await api.listProjectsForAgent(session));
 }
@@ -2339,15 +2340,9 @@ function readAgentFeedbackWatch(
   return createAgentFeedbackWatch({
     readProject: (projectId, sourceSignal) =>
       api.getProjectForAgent(session, projectId, sourceSignal),
-    readUnit: (unitId, sourceSignal) =>
-      api.getUnitForAgent(session, unitId, sourceSignal),
+    readUnit: (unitId, sourceSignal) => api.getUnitForAgent(session, unitId, sourceSignal),
     readFeedback: (projectId, taskDefinitionId, sourceSignal) =>
-      api.listTaskCommentsForAgent(
-        session,
-        projectId,
-        taskDefinitionId,
-        sourceSignal,
-      ),
+      api.listTaskCommentsForAgent(session, projectId, taskDefinitionId, sourceSignal),
   })(input, { signal });
 }
 
@@ -2370,9 +2365,7 @@ function agentFeedbackListInputFromSelector(
   return { project_id: selector.projectId, abbreviation: selector.abbr };
 }
 
-function parseAgentFeedbackListSelector(
-  args: string[],
-): ReturnType<typeof parseTaskSelectorArgs> {
+function parseAgentFeedbackListSelector(args: string[]): ReturnType<typeof parseTaskSelectorArgs> {
   try {
     return parseTaskSelectorArgs(args);
   } catch {
@@ -2446,7 +2439,9 @@ async function handleUnits(args: string[]): Promise<void> {
   }
 
   if (fallbackUsed) {
-    console.error('[info] /units is not accessible for this account; showing units derived from /projects.');
+    console.error(
+      '[info] /units is not accessible for this account; showing units derived from /projects.',
+    );
   }
 
   printTable(
@@ -2822,11 +2817,9 @@ function applyLimit<T>(items: T[], limit?: number): T[] {
 /** Frontend route/API discovery helper with optional real-session probe mode. */
 async function handleDiscover(args: string[]): Promise<void> {
   const probe = hasFlag(args, '--probe');
-  const hasProbeSelector = [
-    '--project-id',
-    '--unit-id',
-    '--task-definition-id',
-  ].some((flag) => hasFlag(args, flag));
+  const hasProbeSelector = ['--project-id', '--unit-id', '--task-definition-id'].some((flag) =>
+    hasFlag(args, flag),
+  );
   const limit = hasFlag(args, '--limit')
     ? parseIntegerFlagValue(getFlagValue(args, '--limit'), '--limit')
     : undefined;
@@ -2856,9 +2849,15 @@ async function handleDiscover(args: string[]): Promise<void> {
     // In probe mode --limit is a request budget, not an output truncation.
     // Keep the reported candidates aligned with the templates being evaluated.
     const apiTemplates = discovery.apiTemplates;
-    const probeItems = await probeDiscoveredApiTemplates(api, session, discovery.apiTemplates, probeContext, {
-      requestBudget: limit,
-    });
+    const probeItems = await probeDiscoveredApiTemplates(
+      api,
+      session,
+      discovery.apiTemplates,
+      probeContext,
+      {
+        requestBudget: limit,
+      },
+    );
 
     if (hasFlag(args, '--json')) {
       printJson({
@@ -2869,7 +2868,9 @@ async function handleDiscover(args: string[]): Promise<void> {
       return;
     }
 
-    console.log(`Discovered ${discovery.uiRoutes.length} route(s) and ${discovery.apiTemplates.length} API template(s) from ${discovery.assets.length} JS asset(s).`);
+    console.log(
+      `Discovered ${discovery.uiRoutes.length} route(s) and ${discovery.apiTemplates.length} API template(s) from ${discovery.assets.length} JS asset(s).`,
+    );
     printTable(
       discovery.assets.map((asset) => ({
         asset: asset.url,
@@ -2904,7 +2905,9 @@ async function handleDiscover(args: string[]): Promise<void> {
     return;
   }
 
-  console.log(`Discovered ${discovery.uiRoutes.length} route(s) and ${discovery.apiTemplates.length} API template(s) from ${discovery.assets.length} JS asset(s).`);
+  console.log(
+    `Discovered ${discovery.uiRoutes.length} route(s) and ${discovery.apiTemplates.length} API template(s) from ${discovery.assets.length} JS asset(s).`,
+  );
   printTable(
     discovery.assets.map((asset) => ({
       asset: asset.url,
@@ -2932,7 +2935,9 @@ async function handleInbox(args: string[]): Promise<void> {
   }
 
   if (fallbackUsed && !hasFlag(args, '--json')) {
-    console.error('[info] /units is not accessible for this account; using units derived from /projects.');
+    console.error(
+      '[info] /units is not accessible for this account; using units derived from /projects.',
+    );
   }
 
   const targetUnitIds = unitId !== undefined ? [unitId] : units.map((unit) => unit.id);
@@ -3100,8 +3105,7 @@ async function handleTaskPrerequisites(args: string[]): Promise<void> {
       const row = raw as Record<string, unknown>;
       return {
         taskDefinitionId: resolved.taskDefId,
-        prerequisiteTaskDefinitionId:
-          row.prerequisite_id ?? row.prerequisiteId ?? '-',
+        prerequisiteTaskDefinitionId: row.prerequisite_id ?? row.prerequisiteId ?? '-',
         requiredStatus: row.task_status ?? row.taskStatus ?? 'unknown',
       };
     }),
@@ -3143,10 +3147,7 @@ async function loadPlannerContext(
 /** Show effective personal/default plan dates and prerequisites. */
 async function handlePlanShow(args: string[]): Promise<void> {
   const session = await requireSession();
-  const projectId = parseIntegerFlagValue(
-    getFlagValue(args, '--project-id'),
-    '--project-id',
-  );
+  const projectId = parseIntegerFlagValue(getFlagValue(args, '--project-id'), '--project-id');
   if (getAgentOutputContext()) {
     printJson(
       await readAgentPlanShow(
@@ -3218,9 +3219,7 @@ async function readAgentPlanShow(
 }
 
 /** Safe planner read-back projection; excludes raw server mutation responses. */
-function plannerReadback(
-  plans: ReturnType<typeof buildPlannerViews>,
-): Array<{
+function plannerReadback(plans: ReturnType<typeof buildPlannerViews>): Array<{
   taskDefinitionId: number;
   start?: string;
   startSource: string;
@@ -3321,16 +3320,9 @@ async function handlePlanSetDates(args: string[]): Promise<void> {
     throw new Error('plan set-dates requires --start and --target in YYYY-MM-DD form.');
   }
 
-  const { projects, plans } = await loadPlannerContext(
-    api,
-    session,
-    selector.projectId,
-    true,
-  );
+  const { projects, plans } = await loadPlannerContext(api, session, selector.projectId, true);
   const resolved = resolveTaskSelector(projects, selector);
-  const plan = plans.find(
-    (item) => item.reference.taskDefinitionId === resolved.taskDefId,
-  );
+  const plan = plans.find((item) => item.reference.taskDefinitionId === resolved.taskDefId);
   if (!plan) {
     throw new Error(`Task definition ${resolved.taskDefId} has no planner view.`);
   }
@@ -3394,12 +3386,7 @@ async function handlePlanSetDates(args: string[]): Promise<void> {
       error,
     );
   }
-  const readback = await loadPlannerContext(
-    api,
-    session,
-    selector.projectId,
-    true,
-  ).catch((error) =>
+  const readback = await loadPlannerContext(api, session, selector.projectId, true).catch((error) =>
     recordUnknownWrite(
       claim,
       command,
@@ -3413,11 +3400,7 @@ async function handlePlanSetDates(args: string[]): Promise<void> {
   const observed = readback.plans.find(
     (item) => item.reference.taskDefinitionId === plan.reference.taskDefinitionId,
   );
-  if (
-    !observed ||
-    observed.start.value !== startDate ||
-    observed.target.value !== targetDate
-  ) {
+  if (!observed || observed.start.value !== startDate || observed.target.value !== targetDate) {
     await recordUnknownWrite(
       claim,
       command,
@@ -3460,10 +3443,7 @@ async function handlePlanSetDates(args: string[]): Promise<void> {
 async function handlePlanReset(args: string[]): Promise<void> {
   const session = await requireSession();
   const api = createAuthenticatedApi(session);
-  const projectId = parseIntegerFlagValue(
-    getFlagValue(args, '--project-id'),
-    '--project-id',
-  );
+  const projectId = parseIntegerFlagValue(getFlagValue(args, '--project-id'), '--project-id');
   const mutation = buildResetTargetDatesMutation(projectId);
   const confirmed = hasFlag(args, '--confirm');
   if (!confirmed) {
@@ -3511,12 +3491,7 @@ async function handlePlanReset(args: string[]): Promise<void> {
       error,
     );
   }
-  const afterContext = await loadPlannerContext(
-    api,
-    session,
-    projectId,
-    true,
-  ).catch((error) =>
+  const afterContext = await loadPlannerContext(api, session, projectId, true).catch((error) =>
     recordUnknownWrite(
       claim,
       command,
@@ -3532,10 +3507,7 @@ async function handlePlanReset(args: string[]): Promise<void> {
   const afterIds = after.map((item) => item.taskDefinitionId).sort((a, b) => a - b);
   const verified =
     JSON.stringify(beforeIds) === JSON.stringify(afterIds) &&
-    after.every(
-      (item) =>
-        item.startSource !== 'personal' && item.targetSource !== 'personal',
-    );
+    after.every((item) => item.startSource !== 'personal' && item.targetSource !== 'personal');
   if (!verified) {
     await recordUnknownWrite(
       claim,
@@ -3707,10 +3679,7 @@ async function handleFeedbackList(args: string[]): Promise<void> {
     const selector = parseAgentFeedbackListSelector(args);
     const input = agentFeedbackListInputFromSelector(selector);
     const session = await requireSession();
-    const output = await readAgentFeedbackList(
-      input,
-      session,
-    );
+    const output = await readAgentFeedbackList(input, session);
     printJson(output);
     return;
   }
@@ -3784,19 +3753,19 @@ async function handleFeedbackWatch(args: string[]): Promise<void> {
   const api = createAuthenticatedApi(session);
   const agentOutput = Boolean(getAgentOutputContext());
   const selector = parseTaskSelectorArgs(args);
-  const interval = hasFlag(args, "--interval")
-    ? parseIntegerFlagValue(getFlagValue(args, "--interval"), "--interval")
+  const interval = hasFlag(args, '--interval')
+    ? parseIntegerFlagValue(getFlagValue(args, '--interval'), '--interval')
     : 15;
-  const history = hasFlag(args, "--history")
-    ? parseIntegerFlagValue(getFlagValue(args, "--history"), "--history")
+  const history = hasFlag(args, '--history')
+    ? parseIntegerFlagValue(getFlagValue(args, '--history'), '--history')
     : 30;
-  const asJson = hasFlag(args, "--json");
+  const asJson = hasFlag(args, '--json');
 
   if (interval < 1) {
-    throw new Error("--interval must be at least 1 second.");
+    throw new Error('--interval must be at least 1 second.');
   }
   if (history < 0) {
-    throw new Error("--history must be >= 0.");
+    throw new Error('--history must be >= 0.');
   }
 
   let watchTarget: {
@@ -3837,33 +3806,28 @@ async function handleFeedbackWatch(args: string[]): Promise<void> {
       ? api.listTaskCommentsForAgent(session, projectId, taskDefinitionId)
       : api.listTaskComments(session, projectId, taskDefinitionId);
   const initialComments = sortFeedbackItems(await readComments());
-  const initialAgentFeedback = agentOutput
-    ? projectAgentFeedbackItems(initialComments)
-    : undefined;
+  const initialAgentFeedback = agentOutput ? projectAgentFeedbackItems(initialComments) : undefined;
   const baselineComments = history === 0 ? [] : initialComments.slice(-history);
   // Track seen comment identities so each newly observed comment is emitted once.
-  const seen = new Set(
-    initialComments.map((comment) => feedbackIdentity(comment)),
-  );
+  const seen = new Set(initialComments.map((comment) => feedbackIdentity(comment)));
   const startedAt = new Date().toISOString();
 
   if (agentOutput) {
     printWatchJson(
       validateAgentFeedbackWatchFrame({
-        type: "baseline",
+        type: 'baseline',
         at: startedAt,
         project_id: projectId,
         task_definition_id: taskDefinitionId,
         abbreviation,
         interval_seconds: interval,
         total_feedback: initialComments.length,
-        feedback:
-          history === 0 ? [] : (initialAgentFeedback ?? []).slice(-history),
+        feedback: history === 0 ? [] : (initialAgentFeedback ?? []).slice(-history),
       }),
     );
   } else if (asJson) {
     printWatchJson({
-      type: "baseline",
+      type: 'baseline',
       at: startedAt,
       projectId,
       task: abbreviation,
@@ -3873,10 +3837,10 @@ async function handleFeedbackWatch(args: string[]): Promise<void> {
     });
   } else {
     console.log(
-      `Feedback watch started for ${unitCode ?? "-"} ${abbreviation} (project ${projectId}). Polling every ${interval}s. Press Ctrl+C to stop.`,
+      `Feedback watch started for ${unitCode ?? '-'} ${abbreviation} (project ${projectId}). Polling every ${interval}s. Press Ctrl+C to stop.`,
     );
     if (baselineComments.length === 0) {
-      console.log("No baseline comments.");
+      console.log('No baseline comments.');
     } else {
       printTable(presentFeedbackRows(baselineComments));
     }
@@ -3897,7 +3861,7 @@ async function handleFeedbackWatch(args: string[]): Promise<void> {
           const message = toRedactedError(error).message;
           if (asJson) {
             printWatchJson({
-              type: "error",
+              type: 'error',
               at: new Date().toISOString(),
               message,
             });
@@ -3924,7 +3888,7 @@ async function handleFeedbackWatch(args: string[]): Promise<void> {
         if (agentOutput) {
           printWatchJson(
             validateAgentFeedbackWatchFrame({
-              type: "feedback",
+              type: 'feedback',
               at: new Date().toISOString(),
               project_id: projectId,
               task_definition_id: taskDefinitionId,
@@ -3934,7 +3898,7 @@ async function handleFeedbackWatch(args: string[]): Promise<void> {
           );
         } else if (asJson) {
           printWatchJson({
-            type: "comments",
+            type: 'comments',
             at: new Date().toISOString(),
             projectId,
             task: abbreviation,
@@ -3947,7 +3911,7 @@ async function handleFeedbackWatch(args: string[]): Promise<void> {
     });
   } finally {
     if (!asJson && !agentOutput) {
-      console.log("Feedback watch stopped.");
+      console.log('Feedback watch stopped.');
     }
   }
 }
@@ -3979,11 +3943,7 @@ async function handlePdfDownload(args: string[], type: 'task' | 'submission'): P
   for (const resolved of resolvedItems) {
     if (type === 'submission') {
       const details = parseSubmissionDetails(
-        await api.getSubmissionDetails(
-          session,
-          resolved.project.id,
-          resolved.taskDefId,
-        ),
+        await api.getSubmissionDetails(session, resolved.project.id, resolved.taskDefId),
       );
       if (details.pdfState === 'processing') {
         throw new Error(
@@ -4014,13 +3974,9 @@ async function handlePdfDownload(args: string[], type: 'task' | 'submission'): P
 
     // Persist with deterministic filename format for easy scripting and lookup.
     const filename = buildPdfFilename(resolved.unitCode, resolved.abbr, type);
-    const filePath = await writePdfFile(
-      download.buffer,
-      filename,
-      outDir,
-      process.cwd(),
-      { allowExternalDir },
-    );
+    const filePath = await writePdfFile(download.buffer, filename, outDir, process.cwd(), {
+      allowExternalDir,
+    });
     downloads.push({
       task: resolved.abbr,
       unit: resolved.unitCode ?? '-',
@@ -4163,9 +4119,7 @@ async function handleSubmissionUpload(
   } else if (output.comment.status === 'sent_with_submission') {
     console.log('Comment posted with the submission.');
   } else if (output.comment.status === 'failed') {
-    console.error(
-      '[warn] Submission was observed, but the optional comment was not posted.',
-    );
+    console.error('[warn] Submission was observed, but the optional comment was not posted.');
   } else if (output.comment.status === 'skipped_until_submission_observed') {
     console.error(
       '[warn] Optional comment was not posted because the submission could not yet be observed.',
@@ -4179,10 +4133,7 @@ async function handleSubmissionStatus(args: string[]): Promise<void> {
   const selector = parseTaskSelectorArgs(args);
   if (getAgentOutputContext()) {
     printJson(
-      await readAgentSubmissionStatus(
-        agentSubmissionStatusInputFromSelector(selector),
-        session,
-      ),
+      await readAgentSubmissionStatus(agentSubmissionStatusInputFromSelector(selector), session),
     );
     return;
   }
@@ -4193,11 +4144,7 @@ async function handleSubmissionStatus(args: string[]): Promise<void> {
   });
   const resolved = resolveTaskSelector(projects, selector);
   const details = parseSubmissionDetails(
-    await api.getSubmissionDetails(
-      session,
-      resolved.project.id,
-      resolved.taskDefId,
-    ),
+    await api.getSubmissionDetails(session, resolved.project.id, resolved.taskDefId),
   );
   const output = {
     projectId: resolved.project.id,
@@ -4283,13 +4230,7 @@ async function buildWatchSnapshot(
           },
         ),
       readComments: (snapshotProjectId, taskDefinitionId, useAgentTransport) =>
-        readWatchComments(
-          api,
-          session,
-          snapshotProjectId,
-          taskDefinitionId,
-          useAgentTransport,
-        ),
+        readWatchComments(api, session, snapshotProjectId, taskDefinitionId, useAgentTransport),
     },
     { projectId, unitId, agentOutput },
   );
@@ -4326,37 +4267,27 @@ async function handleWatch(args: string[]): Promise<void> {
   const session = await requireSession();
   const api = createAuthenticatedApi(session);
   const agentOutput = Boolean(getAgentOutputContext());
-  const unitId = parseOptionalInteger(args, "--unit-id");
-  const projectId = parseOptionalInteger(args, "--project-id");
-  const interval = hasFlag(args, "--interval")
-    ? parseIntegerFlagValue(getFlagValue(args, "--interval"), "--interval")
+  const unitId = parseOptionalInteger(args, '--unit-id');
+  const projectId = parseOptionalInteger(args, '--project-id');
+  const interval = hasFlag(args, '--interval')
+    ? parseIntegerFlagValue(getFlagValue(args, '--interval'), '--interval')
     : 60;
-  const asJson = hasFlag(args, "--json");
+  const asJson = hasFlag(args, '--json');
 
   if (interval < 1) {
-    throw new Error("--interval must be at least 1 second.");
+    throw new Error('--interval must be at least 1 second.');
   }
 
-  roleScopeHint(
-    session,
-    "watch",
-    unitId !== undefined || projectId !== undefined,
-  );
+  roleScopeHint(session, 'watch', unitId !== undefined || projectId !== undefined);
 
   // Baseline snapshot printed once; subsequent loops emit deltas only.
-  let baseline = await buildWatchSnapshot(
-    api,
-    session,
-    projectId,
-    unitId,
-    agentOutput,
-  );
+  let baseline = await buildWatchSnapshot(api, session, projectId, unitId, agentOutput);
   const startedAt = new Date().toISOString();
 
   if (agentOutput) {
     printWatchJson(
       validateAgentWatchFrame({
-        type: "baseline",
+        type: 'baseline',
         at: startedAt,
         interval_seconds: interval,
         tasks: [...agentWatchStateMap(baseline).values()],
@@ -4364,25 +4295,21 @@ async function handleWatch(args: string[]): Promise<void> {
     );
   } else if (asJson) {
     printWatchJson({
-      type: "baseline",
+      type: 'baseline',
       at: startedAt,
       intervalSec: interval,
       tasks: legacyWatchStates(baseline),
     });
   } else {
-    console.log(
-      `Watch started at ${startedAt}. Polling every ${interval}s. Press Ctrl+C to stop.`,
-    );
+    console.log(`Watch started at ${startedAt}. Polling every ${interval}s. Press Ctrl+C to stop.`);
     printTable(
       legacyWatchStates(baseline).map((task) => ({
-        task: task.abbr ?? "-",
-        status: task.status ?? "-",
+        task: task.abbr ?? '-',
+        status: task.status ?? '-',
         due: formatDate(task.dueDate),
         comments: task.commentCount,
-        lastCommentAt: task.lastCommentAt
-          ? formatDate(task.lastCommentAt)
-          : "-",
-        unit: task.unitCode ?? "-",
+        lastCommentAt: task.lastCommentAt ? formatDate(task.lastCommentAt) : '-',
+        unit: task.unitCode ?? '-',
         projectId: task.projectId,
       })),
     );
@@ -4397,13 +4324,7 @@ async function handleWatch(args: string[]): Promise<void> {
       poll: async () => {
         let currentSnapshot: WatchSnapshot[];
         try {
-          currentSnapshot = await buildWatchSnapshot(
-            api,
-            session,
-            projectId,
-            unitId,
-            agentOutput,
-          );
+          currentSnapshot = await buildWatchSnapshot(api, session, projectId, unitId, agentOutput);
         } catch (error) {
           rethrowWatchAuthFailure(error);
           if (agentOutput) {
@@ -4412,7 +4333,7 @@ async function handleWatch(args: string[]): Promise<void> {
           const message = toRedactedError(error).message;
           if (asJson) {
             printWatchJson({
-              type: "error",
+              type: 'error',
               at: new Date().toISOString(),
               message,
             });
@@ -4440,7 +4361,7 @@ async function handleWatch(args: string[]): Promise<void> {
           }
           if (asJson) {
             printWatchJson({
-              type: "events",
+              type: 'events',
               at: now,
               events,
             });
@@ -4458,7 +4379,7 @@ async function handleWatch(args: string[]): Promise<void> {
     });
   } finally {
     if (!asJson && !agentOutput) {
-      console.log("Watch stopped.");
+      console.log('Watch stopped.');
     }
   }
 }
@@ -4601,7 +4522,9 @@ async function handleTaskStatus(args: string[]): Promise<void> {
     return;
   }
   if (matched) {
-    console.log(`Updated ${resolved.abbr ?? `#${resolved.taskDefId}`} status to '${outcome.after}'.`);
+    console.log(
+      `Updated ${resolved.abbr ?? `#${resolved.taskDefId}`} status to '${outcome.after}'.`,
+    );
   } else {
     console.log(`Status is now '${outcome.after}' (server remapped the requested '${trigger}').`);
   }
@@ -4697,7 +4620,7 @@ async function readAgentTaskShow(
         ? []
         : [input.task_definition_id],
     taskIds: [],
-    abbrs: 'abbreviation' in input ? input.abbreviation ?? [] : [],
+    abbrs: 'abbreviation' in input ? (input.abbreviation ?? []) : [],
     allTasks: input.all_tasks,
   });
   if (resolved.length > MAX_AGENT_TASK_ITEMS) {
@@ -4738,10 +4661,7 @@ async function readAgentTaskShow(
       visibility: item.task.studentVisibility,
     })),
   };
-  if (
-    Buffer.byteLength(JSON.stringify(output), 'utf8') >
-    MAX_AGENT_TASK_OUTPUT_BYTES
-  ) {
+  if (Buffer.byteLength(JSON.stringify(output), 'utf8') > MAX_AGENT_TASK_OUTPUT_BYTES) {
     throw new AgentProtocolError({
       code: 'INVALID_ARGUMENT',
       summary: `task.show response exceeds ${MAX_AGENT_TASK_OUTPUT_BYTES} bytes; use a narrower selector.`,
@@ -4894,10 +4814,7 @@ async function writeNativeAgentStream(
   let exitCode = 0;
   process.once('SIGINT', onSigint);
   try {
-    for await (const envelope of engine.stream(
-      { command, input },
-      { signal: controller.signal },
-    )) {
+    for await (const envelope of engine.stream({ command, input }, { signal: controller.signal })) {
       console.log(JSON.stringify(envelope));
       exitCode ||= exitCodeForAgentEnvelope(envelope);
     }
@@ -4916,11 +4833,11 @@ async function handleNativeAgentCommand(args: string[]): Promise<void> {
       ? 'agent.list'
       : subcommand === 'describe'
         ? 'agent.describe'
-      : subcommand === 'call'
+        : subcommand === 'call'
           ? (rest[0] ?? 'agent.call')
           : subcommand === 'stream'
             ? (rest[0] ?? 'agent.stream')
-          : 'agent';
+            : 'agent';
   let envelope;
   let output: object | undefined;
 
@@ -4940,9 +4857,7 @@ async function handleNativeAgentCommand(args: string[]): Promise<void> {
       envelope = agentSuccessEnvelope({
         command,
         requestId,
-        data: full
-          ? { commands: engine.capabilities() }
-          : briefCommandIndex(engine.capabilities()),
+        data: full ? { commands: engine.capabilities() } : briefCommandIndex(engine.capabilities()),
       });
     } else if (subcommand === 'describe') {
       const requested = rest[0];

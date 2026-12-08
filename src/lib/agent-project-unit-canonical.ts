@@ -13,12 +13,7 @@ import {
   remoteContractFailure as remoteFailure,
   requiredContractPositiveInteger as requiredPositiveInteger,
 } from './agent-contract.js';
-import type {
-  ProjectSummary,
-  TaskDefinitionSummary,
-  TaskSummary,
-  UnitSummary,
-} from './types.js';
+import type { ProjectSummary, TaskDefinitionSummary, TaskSummary, UnitSummary } from './types.js';
 
 export interface AgentProjectUnitSource {
   readProject(projectId: number, signal?: AbortSignal): Promise<unknown>;
@@ -42,7 +37,8 @@ function canonicalTaskDefinition(raw: unknown): TaskDefinitionSummary {
     remoteFailure('OnTrack omitted task abbreviation.');
   }
   const name = aliasedValue(definition, ['name'], 'task name', (value, context) =>
-    safeText(value, 512, context));
+    safeText(value, 512, context),
+  );
   const targetGrade = aliasedValue(
     definition,
     ['targetGrade', 'target_grade'],
@@ -76,31 +72,21 @@ interface OptionalIdentity {
   value: number | null;
 }
 
-function embeddedTaskDefinitionIdentity(
-  instance: Record<string, unknown>,
-): OptionalIdentity {
+function embeddedTaskDefinitionIdentity(instance: Record<string, unknown>): OptionalIdentity {
   const nestedDefinition = own(instance, 'definition')
     ? recordValue(instance.definition, 'embedded task definition')
     : undefined;
   return {
     present: nestedDefinition ? own(nestedDefinition, 'id') : false,
     value: nestedDefinition
-      ? aliasedValue(
-          nestedDefinition,
-          ['id'],
-          'task definition id',
-          positiveInteger,
-        )
+      ? aliasedValue(nestedDefinition, ['id'], 'task definition id', positiveInteger)
       : null,
   };
 }
 
-function taskDefinitionIdFromInstance(
-  instance: Record<string, unknown>,
-): number {
+function taskDefinitionIdFromInstance(instance: Record<string, unknown>): number {
   const flat: OptionalIdentity = {
-    present: ['taskDefinitionId', 'task_definition_id'].some((key) =>
-      own(instance, key)),
+    present: ['taskDefinitionId', 'task_definition_id'].some((key) => own(instance, key)),
     value: aliasedValue(
       instance,
       ['taskDefinitionId', 'task_definition_id'],
@@ -115,11 +101,7 @@ function taskDefinitionIdFromInstance(
   ) {
     remoteFailure('OnTrack returned conflicting task definition identity aliases.');
   }
-  if (
-    flat.value !== null &&
-    nested.value !== null &&
-    flat.value !== nested.value
-  ) {
+  if (flat.value !== null && nested.value !== null && flat.value !== nested.value) {
     remoteFailure('OnTrack returned conflicting task definition identities.');
   }
   const definitionId = flat.value ?? nested.value;
@@ -134,7 +116,8 @@ function canonicalTaskInstance(raw: unknown): TaskSummary {
   const id = requiredPositiveInteger(instance, ['id'], 'task instance id');
   const definitionId = taskDefinitionIdFromInstance(instance);
   const status = aliasedValue(instance, ['status'], 'task status', (value, context) =>
-    safeText(value, AGENT_TASKS_LIST_MAX_STATUS_LENGTH, context));
+    safeText(value, AGENT_TASKS_LIST_MAX_STATUS_LENGTH, context),
+  );
   if (status === null) {
     remoteFailure('OnTrack omitted task status.');
   }
@@ -219,12 +202,9 @@ export function canonicalTaskCatalogueProject(
     'project target grade',
     nonNegativeInteger,
   );
-  const tasks = aliasedArray(
-    project,
-    ['tasks'],
-    'task instance list',
-    true,
-  ).map(canonicalTaskInstance);
+  const tasks = aliasedArray(project, ['tasks'], 'task instance list', true).map(
+    canonicalTaskInstance,
+  );
   assertUniqueTaskInstances(tasks);
   const tutorialEnrolments = canonicalTutorialEnrolments(project);
   return {
@@ -232,9 +212,7 @@ export function canonicalTaskCatalogueProject(
     unit: { id: unitId },
     tasks,
     ...(targetGrade === null ? {} : { targetGrade }),
-    ...(tutorialEnrolments === undefined
-      ? {}
-      : { tutorial_enrolments: tutorialEnrolments }),
+    ...(tutorialEnrolments === undefined ? {} : { tutorial_enrolments: tutorialEnrolments }),
   };
 }
 
@@ -252,9 +230,7 @@ function canonicalTutorialStream(raw: unknown): { abbreviation: string } {
   return { abbreviation };
 }
 
-function canonicalTutorial(
-  raw: unknown,
-): { id: number; tutorial_stream_abbr?: string } {
+function canonicalTutorial(raw: unknown): { id: number; tutorial_stream_abbr?: string } {
   const tutorial = recordValue(raw, 'tutorial');
   const stream = aliasedValue(
     tutorial,
@@ -287,11 +263,12 @@ function tutorialCollections(unit: Record<string, unknown>) {
     'tutorial streams',
     false,
   )?.map(canonicalTutorialStream);
-  const tutorials = aliasedArray(unit, ['tutorials'], 'tutorials', false)?.map(
-    canonicalTutorial,
-  );
+  const tutorials = aliasedArray(unit, ['tutorials'], 'tutorials', false)?.map(canonicalTutorial);
   if (tutorials !== undefined) {
-    assertUniqueNumbers(tutorials.map((tutorial) => tutorial.id), 'tutorial');
+    assertUniqueNumbers(
+      tutorials.map((tutorial) => tutorial.id),
+      'tutorial',
+    );
   }
   if (tutorialStreams !== undefined) {
     assertUniqueStrings(
@@ -302,19 +279,18 @@ function tutorialCollections(unit: Record<string, unknown>) {
   return { tutorials, tutorialStreams };
 }
 
-export function canonicalTaskCatalogueUnit(
-  rawUnit: unknown,
-  expectedUnitId: number,
-): UnitSummary {
+export function canonicalTaskCatalogueUnit(rawUnit: unknown, expectedUnitId: number): UnitSummary {
   const unit = recordValue(rawUnit, 'unit');
   const unitId = requiredPositiveInteger(unit, ['id'], 'unit id');
   if (unitId !== expectedUnitId) {
     remoteFailure('OnTrack returned an unexpected unit identity.');
   }
   const code = aliasedValue(unit, ['code'], 'unit code', (value, context) =>
-    safeText(value, 80, context));
+    safeText(value, 80, context),
+  );
   const name = aliasedValue(unit, ['name'], 'unit name', (value, context) =>
-    safeText(value, 512, context));
+    safeText(value, 512, context),
+  );
   const taskDefinitions = aliasedArray(
     unit,
     ['taskDefinitions', 'task_definitions'],
@@ -331,9 +307,7 @@ export function canonicalTaskCatalogueUnit(
     ...(code === null ? {} : { code }),
     ...(name === null ? {} : { name }),
     taskDefinitions,
-    ...(tutorialStreams === undefined
-      ? {}
-      : { tutorial_streams: tutorialStreams }),
+    ...(tutorialStreams === undefined ? {} : { tutorial_streams: tutorialStreams }),
     ...(tutorials === undefined ? {} : { tutorials }),
   };
 }
@@ -353,16 +327,11 @@ export function canonicalTutorialStatusProject(
   return {
     id: projectId,
     unit: { id: unitId },
-    ...(tutorialEnrolments === undefined
-      ? {}
-      : { tutorial_enrolments: tutorialEnrolments }),
+    ...(tutorialEnrolments === undefined ? {} : { tutorial_enrolments: tutorialEnrolments }),
   };
 }
 
-export function canonicalTutorialStatusUnit(
-  rawUnit: unknown,
-  expectedUnitId: number,
-): UnitSummary {
+export function canonicalTutorialStatusUnit(rawUnit: unknown, expectedUnitId: number): UnitSummary {
   const unit = recordValue(rawUnit, 'unit');
   const unitId = requiredPositiveInteger(unit, ['id'], 'unit id');
   if (unitId !== expectedUnitId) {
@@ -377,9 +346,7 @@ export function canonicalTutorialStatusUnit(
   );
   return {
     id: unitId,
-    ...(tutorialStreams === undefined
-      ? {}
-      : { tutorial_streams: tutorialStreams }),
+    ...(tutorialStreams === undefined ? {} : { tutorial_streams: tutorialStreams }),
     ...(tutorials === undefined ? {} : { tutorials }),
     ...(tutorialChangeAllowed === null
       ? {}

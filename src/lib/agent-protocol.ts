@@ -2,12 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 export const AGENT_SCHEMA_VERSION = 'ontrack.agent/v1' as const;
 
-export type AgentStatus =
-  | 'success'
-  | 'warning'
-  | 'error'
-  | 'auth_required'
-  | 'action_required';
+export type AgentStatus = 'success' | 'warning' | 'error' | 'auth_required' | 'action_required';
 
 export type AgentErrorCode =
   | 'INVALID_ARGUMENT'
@@ -71,9 +66,7 @@ const AGENT_COMMAND_PATH = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u;
 const AGENT_REQUEST_ID = /^req_[a-zA-Z0-9_-]{1,120}$/u;
 
 function sanitizeAgentToken(value: string | undefined, fallback: string): string {
-  const normalized = (value ?? fallback)
-    .replace(/[\u0000-\u001f\u007f]/gu, '?')
-    .trim();
+  const normalized = (value ?? fallback).replace(/[\u0000-\u001f\u007f]/gu, '?').trim();
   const bounded = (normalized || fallback).slice(0, MAX_AGENT_TOKEN_LENGTH);
   return SECRET_STRING_PATTERN.test(bounded) ? '[REDACTED]' : bounded;
 }
@@ -86,9 +79,7 @@ function sanitizeAgentCommand(value: string | undefined): string {
 }
 
 function sanitizeAgentRequestId(value: string | undefined): string {
-  return value && AGENT_REQUEST_ID.test(value)
-    ? value
-    : `req_${randomUUID()}`;
+  return value && AGENT_REQUEST_ID.test(value) ? value : `req_${randomUUID()}`;
 }
 
 function isCredentialKey(key: string): boolean {
@@ -246,10 +237,7 @@ export function agentSuccessEnvelope<T>(
     request_id: sanitizeAgentRequestId(options.requestId),
     command: sanitizeAgentCommand(options.command),
     status: options.status ?? 'success',
-    summary: sanitizeAgentToken(
-      options.summary,
-      'Command completed successfully.',
-    ),
+    summary: sanitizeAgentToken(options.summary, 'Command completed successfully.'),
     data: sanitizeAgentData(structuredClone(options.data)) as T,
     warnings: options.warnings
       ? options.warnings
@@ -317,9 +305,7 @@ function normalizeProtocolError(error: unknown): AgentProtocolError {
 }
 
 /** Create one immutable, versioned failure observation. */
-export function agentErrorEnvelope(
-  options: ErrorEnvelopeOptions,
-): AgentFailureEnvelope {
+export function agentErrorEnvelope(options: ErrorEnvelopeOptions): AgentFailureEnvelope {
   const error = normalizeProtocolError(options.error);
   return {
     schema_version: AGENT_SCHEMA_VERSION,
@@ -330,9 +316,7 @@ export function agentErrorEnvelope(
     error: {
       code: error.code,
       retryable: error.retryable,
-      ...(error.retryAfterMs !== undefined
-        ? { retry_after_ms: error.retryAfterMs }
-        : {}),
+      ...(error.retryAfterMs !== undefined ? { retry_after_ms: error.retryAfterMs } : {}),
     },
     next_actions: sanitizeAgentMetadata(structuredClone(error.nextActions)) as AgentNextAction[],
     artifacts: [],

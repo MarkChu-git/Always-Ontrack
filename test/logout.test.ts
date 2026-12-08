@@ -46,12 +46,7 @@ test('logout clears the local session and emits no remote error detail', async (
   const sessionDir = join(xdgConfigRoot, 'ontrack-cli');
   const sessionPath = join(sessionDir, 'session.json');
   const legacyBrowserStatePath = join(sessionDir, 'browser-state.json');
-  const managedBrowserStatePath = join(
-    configRoot,
-    '.config',
-    'ontrack-cli',
-    'browser-state.json',
-  );
+  const managedBrowserStatePath = join(configRoot, '.config', 'ontrack-cli', 'browser-state.json');
   const ssoProfileDir = join(configRoot, '.config', 'ontrack-cli', 'sso-browser-profile');
   const server = createServer((_, response) => {
     response.writeHead(400, { 'content-type': 'application/json' });
@@ -80,16 +75,8 @@ test('logout clears the local session and emits no remote error detail', async (
       recursive: true,
       mode: 0o700,
     });
-    await writeFile(
-      legacyBrowserStatePath,
-      JSON.stringify({ cookies: [], origins: [] }),
-      'utf8',
-    );
-    await writeFile(
-      managedBrowserStatePath,
-      JSON.stringify({ cookies: [], origins: [] }),
-      'utf8',
-    );
+    await writeFile(legacyBrowserStatePath, JSON.stringify({ cookies: [], origins: [] }), 'utf8');
+    await writeFile(managedBrowserStatePath, JSON.stringify({ cookies: [], origins: [] }), 'utf8');
     // The SSO browser profile holds the identity provider's session cookies.
     await mkdir(join(ssoProfileDir, 'Default'), { recursive: true, mode: 0o700 });
     await writeFile(join(ssoProfileDir, 'Default', 'Cookies'), 'idp-session', 'utf8');
@@ -147,11 +134,7 @@ test('logout never follows a legacy browser-state parent symlink outside home', 
   const externalStatePath = join(externalRoot, 'browser-state.json');
   const linkedDirectory = join(isolatedHome, 'legacy-state');
   try {
-    await writeFile(
-      externalStatePath,
-      JSON.stringify({ cookies: [], origins: [] }),
-      'utf8',
-    );
+    await writeFile(externalStatePath, JSON.stringify({ cookies: [], origins: [] }), 'utf8');
     await symlink(externalRoot, linkedDirectory);
 
     const result = await runLogout({

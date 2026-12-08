@@ -40,22 +40,31 @@ const storedState = fc
     rememberFlag: fc.boolean(),
     unrelated: fc.array(value, { maxLength: 2 }),
   })
-  .filter((parts) => Object.values(parts).some((part) => (Array.isArray(part) ? part.length > 0 : Boolean(part))))
+  .filter((parts) =>
+    Object.values(parts).some((part) => (Array.isArray(part) ? part.length > 0 : Boolean(part))),
+  )
   .map((parts) => ({
     holdsPageCredential: parts.storageToken !== undefined || parts.tokenCookie !== undefined,
     state: {
       cookies: [
         ...(parts.refreshPair
-          ? [cookie('refresh_token', parts.refreshPair, '/api/auth'), cookie('username', 'student1', '/api/auth')]
+          ? [
+              cookie('refresh_token', parts.refreshPair, '/api/auth'),
+              cookie('username', 'student1', '/api/auth'),
+            ]
           : []),
-        ...(parts.tokenCookie ? [cookie('auth_token', parts.tokenCookie), cookie('username', 'student1')] : []),
+        ...(parts.tokenCookie
+          ? [cookie('auth_token', parts.tokenCookie), cookie('username', 'student1')]
+          : []),
         ...parts.unrelated.map((text, index) => cookie(`pref_${index}`, text)),
       ],
       origins: [
         {
           origin: ORIGIN,
           localStorage: [
-            ...(parts.rememberFlag ? [{ name: 'remember_doubtfire_credentials_token', value: 'true' }] : []),
+            ...(parts.rememberFlag
+              ? [{ name: 'remember_doubtfire_credentials_token', value: 'true' }]
+              : []),
             ...(parts.storageToken
               ? [
                   { name: 'doubtfire_credentials_token', value: parts.storageToken },
@@ -68,13 +77,24 @@ const storedState = fc
     },
   }));
 
-type Failure = 'finds-nothing' | 'launch-throws' | 'context-throws' | 'page-throws' | 'navigation-throws';
+type Failure =
+  | 'finds-nothing'
+  | 'launch-throws'
+  | 'context-throws'
+  | 'page-throws'
+  | 'navigation-throws';
 
 test('BUG-037/BUG-017 a probe that captures nothing restores the state byte for byte, and launches only for a page credential', async () => {
   await fc.assert(
     fc.asyncProperty(
       storedState,
-      fc.constantFrom<Failure>('finds-nothing', 'launch-throws', 'context-throws', 'page-throws', 'navigation-throws'),
+      fc.constantFrom<Failure>(
+        'finds-nothing',
+        'launch-throws',
+        'context-throws',
+        'page-throws',
+        'navigation-throws',
+      ),
       async ({ state, holdsPageCredential }, failure) => {
         const root = await mkdtemp(join(homedir(), '.ontrack-regress-state-'));
         const storagePath = join(root, 'browser-state.json');
@@ -87,7 +107,8 @@ test('BUG-037/BUG-017 a probe that captures nothing restores the state byte for 
             on: () => page,
             url: () => 'about:blank',
             goto: async () => {
-              if (failure === 'navigation-throws') throw new Error('net::ERR_INTERNET_DISCONNECTED');
+              if (failure === 'navigation-throws')
+                throw new Error('net::ERR_INTERNET_DISCONNECTED');
               return null;
             },
             evaluate: async () => null,
@@ -125,7 +146,10 @@ test('BUG-037/BUG-017 a probe that captures nothing restores the state byte for 
             (error: unknown) => ({ error }),
           );
 
-          assert.ok(!('credentials' in outcome) || outcome.credentials === null, 'a fake page handed back a credential');
+          assert.ok(
+            !('credentials' in outcome) || outcome.credentials === null,
+            'a fake page handed back a credential',
+          );
           assert.equal(launches > 0, holdsPageCredential, `browser launches: ${launches}`);
           // #41: one transient failure used to retire the file, and the refresh cookie with it.
           assert.equal(await readFile(storagePath, 'utf8'), before);

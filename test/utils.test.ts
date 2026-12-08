@@ -18,27 +18,24 @@ import {
 
 test('external opener accepts only safe HTTP(S) URLs and never uses a shell command', () => {
   assert.deepEqual(
-    resolveExternalOpenCommand(
-      'https://ontrack.infotech.monash.edu/sign_in?next=%2Fhome',
-      'win32',
-    ),
+    resolveExternalOpenCommand('https://ontrack.infotech.monash.edu/sign_in?next=%2Fhome', 'win32'),
     {
       command: 'rundll32.exe',
-      args: ['url.dll,FileProtocolHandler', 'https://ontrack.infotech.monash.edu/sign_in?next=%2Fhome'],
+      args: [
+        'url.dll,FileProtocolHandler',
+        'https://ontrack.infotech.monash.edu/sign_in?next=%2Fhome',
+      ],
     },
   );
-  assert.deepEqual(
-    resolveExternalOpenCommand('https://example.test/path', 'darwin'),
-    { command: 'open', args: ['https://example.test/path'] },
-  );
-  assert.deepEqual(
-    resolveExternalOpenCommand('https://example.test/path', 'linux'),
-    { command: 'xdg-open', args: ['https://example.test/path'] },
-  );
-  assert.throws(
-    () => resolveExternalOpenCommand('javascript:alert(1)', 'linux'),
-    /HTTP\(S\)/,
-  );
+  assert.deepEqual(resolveExternalOpenCommand('https://example.test/path', 'darwin'), {
+    command: 'open',
+    args: ['https://example.test/path'],
+  });
+  assert.deepEqual(resolveExternalOpenCommand('https://example.test/path', 'linux'), {
+    command: 'xdg-open',
+    args: ['https://example.test/path'],
+  });
+  assert.throws(() => resolveExternalOpenCommand('javascript:alert(1)', 'linux'), /HTTP\(S\)/);
   assert.throws(
     () => resolveExternalOpenCommand('https://example.test/%0aopen', 'linux'),
     /control characters/,
@@ -47,9 +44,7 @@ test('external opener accepts only safe HTTP(S) URLs and never uses a shell comm
 
 test('human URL display removes query and fragment data', () => {
   assert.equal(
-    safeUrlForHumanDisplay(
-      'https://identity.example/sso/start?token=secret&state=opaque#callback',
-    ),
+    safeUrlForHumanDisplay('https://identity.example/sso/start?token=secret&state=opaque#callback'),
     'https://identity.example/sso/start',
   );
 });
@@ -80,18 +75,9 @@ test('manual URL display preserves the full validated SSO query', () => {
 
 test('manual URL display rejects unsafe or unbounded URLs', () => {
   assert.equal(safeUrlForManualDisplay('javascript:alert(1)'), null);
-  assert.equal(
-    safeUrlForManualDisplay('https://user:secret@identity.example/sso'),
-    null,
-  );
-  assert.equal(
-    safeUrlForManualDisplay('https://identity.example/%0aescape'),
-    null,
-  );
-  assert.equal(
-    safeUrlForManualDisplay(`https://identity.example/${'a'.repeat(4096)}`),
-    null,
-  );
+  assert.equal(safeUrlForManualDisplay('https://user:secret@identity.example/sso'), null);
+  assert.equal(safeUrlForManualDisplay('https://identity.example/%0aescape'), null);
+  assert.equal(safeUrlForManualDisplay(`https://identity.example/${'a'.repeat(4096)}`), null);
 });
 
 test('human text display rejects terminal controls and bounds labels', () => {
@@ -106,23 +92,20 @@ test('human text display rejects terminal controls and bounds labels', () => {
 });
 
 test('human display helpers fail closed for malformed runtime payload types', () => {
-  assert.equal(
-    safeTextForHumanDisplay({} as unknown as string, 'unknown'),
-    'unknown',
-  );
-  assert.equal(
-    safeUrlForManualDisplay(123 as unknown as string),
-    null,
-  );
-  assert.equal(
-    safeUrlForHumanDisplay(123 as unknown as string),
-    '(unavailable)',
-  );
+  assert.equal(safeTextForHumanDisplay({} as unknown as string, 'unknown'), 'unknown');
+  assert.equal(safeUrlForManualDisplay(123 as unknown as string), null);
+  assert.equal(safeUrlForHumanDisplay(123 as unknown as string), '(unavailable)');
 });
 
 test('normalizeBaseUrl converts site URLs to /api', () => {
-  assert.equal(normalizeBaseUrl('https://ontrack.infotech.monash.edu/home'), 'https://ontrack.infotech.monash.edu/api');
-  assert.equal(normalizeBaseUrl('https://ontrack.infotech.monash.edu/api'), 'https://ontrack.infotech.monash.edu/api');
+  assert.equal(
+    normalizeBaseUrl('https://ontrack.infotech.monash.edu/home'),
+    'https://ontrack.infotech.monash.edu/api',
+  );
+  assert.equal(
+    normalizeBaseUrl('https://ontrack.infotech.monash.edu/api'),
+    'https://ontrack.infotech.monash.edu/api',
+  );
 });
 
 test('normalizeBaseUrl rejects embedded credentials and insecure remote origins', () => {
@@ -130,14 +113,8 @@ test('normalizeBaseUrl rejects embedded credentials and insecure remote origins'
     () => normalizeBaseUrl('https://student:secret@ontrack.example'),
     /must not include embedded credentials/,
   );
-  assert.throws(
-    () => normalizeBaseUrl('http://ontrack.example'),
-    /must use HTTPS/,
-  );
-  assert.equal(
-    normalizeBaseUrl('http://127.0.0.1:3000'),
-    'http://127.0.0.1:3000/api',
-  );
+  assert.throws(() => normalizeBaseUrl('http://ontrack.example'), /must use HTTPS/);
+  assert.equal(normalizeBaseUrl('http://127.0.0.1:3000'), 'http://127.0.0.1:3000/api');
 });
 
 test('parseSsoRedirectUrl extracts auth token and username', () => {
@@ -153,7 +130,10 @@ test('parseSsoRedirectUrl extracts auth token and username', () => {
 
 /** In-memory prompt streams; `terminal` makes readline treat them as a TTY. */
 function promptStreams(terminal = false) {
-  const input = Object.assign(new PassThrough(), terminal ? { isTTY: true, setRawMode: () => {} } : {});
+  const input = Object.assign(
+    new PassThrough(),
+    terminal ? { isTTY: true, setRawMode: () => {} } : {},
+  );
   const output = Object.assign(new PassThrough(), terminal ? { isTTY: true } : {});
   output.resume();
   return { stdin: input, stdout: output };
@@ -186,7 +166,10 @@ test('prompt takes an unterminated last line as the answer', async () => {
 async function readlineRejectsOnCtrlC(): Promise<boolean> {
   const { stdin, stdout } = promptStreams(true);
   const rl = createInterface({ input: stdin, output: stdout });
-  const rejected = rl.question('probe: ').then(() => false, () => true);
+  const rejected = rl.question('probe: ').then(
+    () => false,
+    () => true,
+  );
   stdin.write('\x03');
   const outcome = await Promise.race([
     rejected,
@@ -196,7 +179,7 @@ async function readlineRejectsOnCtrlC(): Promise<boolean> {
   return outcome;
 }
 
-test('a terminal Ctrl+C keeps readline\'s own abort, or reads as input closed', async () => {
+test("a terminal Ctrl+C keeps readline's own abort, or reads as input closed", async () => {
   // Bun 1.4 readline rejects with AbortError, which prompt must not mask; Bun
   // 1.3 only closes the interface, which prompt must report rather than hang.
   const runtimeAborts = await readlineRejectsOnCtrlC();
@@ -208,11 +191,17 @@ test('a terminal Ctrl+C keeps readline\'s own abort, or reads as input closed', 
 
 test('shouldMaskPromptInput only masks on tty streams', () => {
   assert.equal(
-    shouldMaskPromptInput({ isTTY: true } as NodeJS.ReadStream, { isTTY: true } as NodeJS.WriteStream),
+    shouldMaskPromptInput(
+      { isTTY: true } as NodeJS.ReadStream,
+      { isTTY: true } as NodeJS.WriteStream,
+    ),
     true,
   );
   assert.equal(
-    shouldMaskPromptInput({ isTTY: true } as NodeJS.ReadStream, { isTTY: false } as NodeJS.WriteStream),
+    shouldMaskPromptInput(
+      { isTTY: true } as NodeJS.ReadStream,
+      { isTTY: false } as NodeJS.WriteStream,
+    ),
     false,
   );
 });

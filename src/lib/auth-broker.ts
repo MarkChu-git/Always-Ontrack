@@ -22,11 +22,7 @@ import {
   withSessionRefreshLock,
 } from './session.js';
 import { normalizeBaseUrl } from './utils.js';
-import type {
-  AuthMethodResponse,
-  RefreshCookieMaterial,
-  SessionData,
-} from './types.js';
+import type { AuthMethodResponse, RefreshCookieMaterial, SessionData } from './types.js';
 import {
   persistRefreshCookieBestEffort,
   reportAuthDiagnosticToStderr,
@@ -46,10 +42,7 @@ export interface OnTrackAuthBrokerDependencies {
   getAuthMethod(baseUrl: string): Promise<AuthMethodResponse>;
   captureStoredSession(options: AutoLoginOptions): Promise<LoginCredentials | null>;
   captureInteractiveSession(options: AutoLoginOptions): Promise<LoginCredentials>;
-  exchangeLegacyCredential(
-    baseUrl: string,
-    captured: LoginCredentials,
-  ): Promise<CapturedSignIn>;
+  exchangeLegacyCredential(baseUrl: string, captured: LoginCredentials): Promise<CapturedSignIn>;
   readStoredRefreshCookie(baseUrl: string): RefreshCookieMaterial | null;
   httpRefreshAccessToken(
     baseUrl: string,
@@ -92,8 +85,7 @@ function defaultDependencies(): OnTrackAuthBrokerDependencies {
     saveSession: (session) => saveSession(session),
     withRefreshLock: (operation) => withSessionRefreshLock(operation),
     getAuthMethod: (baseUrl) => new OnTrackApiClient(baseUrl).getAuthMethod(),
-    captureStoredSession: (options) =>
-      captureCredentialsFromStoredBrowserSession(options),
+    captureStoredSession: (options) => captureCredentialsFromStoredBrowserSession(options),
     captureInteractiveSession: (options) => captureSsoCredentials(options),
     exchangeLegacyCredential: (baseUrl, captured) =>
       new OnTrackApiClient(baseUrl).signInWithCookieCapture({
@@ -242,9 +234,7 @@ async function captureSession(
     const captured = interactive
       ? await dependencies.captureInteractiveSession(captureOptions)
       : await dependencies.captureStoredSession(captureOptions);
-    return captured
-      ? await sessionFromCapture(targetBaseUrl, captured, dependencies)
-      : null;
+    return captured ? await sessionFromCapture(targetBaseUrl, captured, dependencies) : null;
   } catch {
     return null;
   }

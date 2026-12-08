@@ -40,7 +40,10 @@ test('a licence expression is allowed only when one of its choices is fully allo
 
 test('the licence walk covers transitive production packages and skips development ones', async () => {
   await withTemp(async (root) => {
-    await writePackage(root, { dependencies: { direct: '1.0.0' }, devDependencies: { tooling: '1.0.0' } });
+    await writePackage(root, {
+      dependencies: { direct: '1.0.0' },
+      devDependencies: { tooling: '1.0.0' },
+    });
     await writePackage(join(root, 'node_modules/direct'), {
       name: 'direct',
       version: '1.0.0',
@@ -53,7 +56,11 @@ test('the licence walk covers transitive production packages and skips developme
       version: '2.0.0',
       license: 'GPL-3.0-only',
     });
-    await writePackage(join(root, 'node_modules/tooling'), { name: 'tooling', version: '1.0.0', license: 'GPL-3.0-only' });
+    await writePackage(join(root, 'node_modules/tooling'), {
+      name: 'tooling',
+      version: '1.0.0',
+      license: 'GPL-3.0-only',
+    });
 
     assert.deepEqual(collectProductionLicenses(root), [
       { name: 'direct', version: '1.0.0', license: 'MIT' },
@@ -72,8 +79,14 @@ test('a missing required production package is an error, a missing optional one 
 test('a package without a licence string is reported as undeclared', async () => {
   await withTemp(async (root) => {
     await writePackage(root, { dependencies: { legacy: '1.0.0' } });
-    await writePackage(join(root, 'node_modules/legacy'), { name: 'legacy', version: '1.0.0', license: { type: 'MIT' } });
-    assert.deepEqual(collectProductionLicenses(root), [{ name: 'legacy', version: '1.0.0', license: 'UNDECLARED' }]);
+    await writePackage(join(root, 'node_modules/legacy'), {
+      name: 'legacy',
+      version: '1.0.0',
+      license: { type: 'MIT' },
+    });
+    assert.deepEqual(collectProductionLicenses(root), [
+      { name: 'legacy', version: '1.0.0', license: 'UNDECLARED' },
+    ]);
   });
 });
 
@@ -133,7 +146,10 @@ test('two trees differ exactly where a file changed, appeared or vanished', asyn
     await writeFile(join(root, 'a/only-a.js'), '');
     const first = hashTree(join(root, 'a'));
     assert.deepEqual([...first.keys()], ['cli.js', join('lib', 'x.js'), 'only-a.js']);
-    assert.deepEqual(diffTrees(first, hashTree(join(root, 'b'))), [join('lib', 'x.js'), 'only-a.js']);
+    assert.deepEqual(diffTrees(first, hashTree(join(root, 'b'))), [
+      join('lib', 'x.js'),
+      'only-a.js',
+    ]);
     assert.deepEqual(diffTrees(first, hashTree(join(root, 'a'))), []);
   });
 });
@@ -142,7 +158,11 @@ test('the packed size check needs exactly one tarball and compares it with the b
   await withTemp(async (root) => {
     assert.throws(() => checkPackedSize(root), /found 0/);
     await writeFile(join(root, 'ontrack-cli-1.0.0.tgz'), 'x'.repeat(10));
-    assert.deepEqual(checkPackedSize(root, 10), { file: 'ontrack-cli-1.0.0.tgz', bytes: 10, ok: true });
+    assert.deepEqual(checkPackedSize(root, 10), {
+      file: 'ontrack-cli-1.0.0.tgz',
+      bytes: 10,
+      ok: true,
+    });
     assert.equal(checkPackedSize(root, 9).ok, false);
     assert.equal(checkPackedSize(root).ok, true);
     await writeFile(join(root, 'second.tgz'), '');

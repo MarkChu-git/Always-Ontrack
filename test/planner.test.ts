@@ -84,9 +84,7 @@ test('buildPlannerViews keeps personal, grade, unit, and feedback date semantics
     editable: false,
     interpretation: 'unit_local_calendar_date',
   });
-  assert.deepEqual(plans[0].prerequisites, [
-    { taskDefinitionId: 400, requiredStatus: 'complete' },
-  ]);
+  assert.deepEqual(plans[0].prerequisites, [{ taskDefinitionId: 400, requiredStatus: 'complete' }]);
 });
 
 test('buildPlannerViews leaves feedback deadline missing instead of deriving it', () => {

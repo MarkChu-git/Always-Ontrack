@@ -57,7 +57,8 @@ export const MUTANTS: Mutant[] = [
     bug: 'BUG-018',
     file: 'src/lib/login-finalize.ts',
     find: "  if (captured.contract === 'legacy-auth') {\n    session = await sessionFromExchange(api, material, savedAt, reportDiagnostic);",
-    replace: "  if (captured.contract !== 'access-token') {\n    session = await sessionFromExchange(api, material, savedAt, reportDiagnostic);",
+    replace:
+      "  if (captured.contract !== 'access-token') {\n    session = await sessionFromExchange(api, material, savedAt, reportDiagnostic);",
     test: `${T}/login-finalize.property.test.ts`,
   },
   {
@@ -105,8 +106,9 @@ export const MUTANTS: Mutant[] = [
   {
     bug: 'BUG-019',
     file: 'src/lib/auth-broker.ts',
-    find: "  if (!dependencies.readStoredRefreshCookie(targetBaseUrl)) return null;\n  try {\n    return await dependencies.withRefreshLock(async () => {\n      const renewed = await renewFromStoredCookie(targetBaseUrl, dependencies);",
-    replace: "  try {\n    return await dependencies.withRefreshLock(async () => {\n      const renewed = await renewFromStoredCookie(targetBaseUrl, dependencies);",
+    find: '  if (!dependencies.readStoredRefreshCookie(targetBaseUrl)) return null;\n  try {\n    return await dependencies.withRefreshLock(async () => {\n      const renewed = await renewFromStoredCookie(targetBaseUrl, dependencies);',
+    replace:
+      '  try {\n    return await dependencies.withRefreshLock(async () => {\n      const renewed = await renewFromStoredCookie(targetBaseUrl, dependencies);',
     test: `${T}/auth-broker.property.test.ts`,
   },
   {
@@ -204,7 +206,8 @@ export const MUTANTS: Mutant[] = [
     bug: 'BUG-081',
     file: '.github/workflows/typescript-portability.yml',
     find: 'run: bun install --frozen-lockfile --ignore-scripts',
-    replace: 'run: bun install --frozen-lockfile --ignore-scripts && node dist/cli.js auth-method --help',
+    replace:
+      'run: bun install --frozen-lockfile --ignore-scripts && node dist/cli.js auth-method --help',
     test: `${T}/workflows.property.test.ts`,
   },
   {
@@ -226,17 +229,28 @@ function main(): void {
     const original = readFileSync(path, 'utf8');
     const occurrences = original.split(mutant.find).length - 1;
     if (occurrences !== 1) {
-      console.log(`STALE    ${mutant.bug}  the fix text occurs ${occurrences} times in ${mutant.file}`);
+      console.log(
+        `STALE    ${mutant.bug}  the fix text occurs ${occurrences} times in ${mutant.file}`,
+      );
       survivors.push(mutant.bug);
       continue;
     }
     const restore = (): void => writeFileSync(path, original);
     process.once('SIGINT', restore);
     try {
-      writeFileSync(path, original.replace(mutant.find, () => mutant.replace));
-      const run = spawnSync('bun', ['test', mutant.test], { cwd: root, encoding: 'utf8', timeout: 180_000 });
+      writeFileSync(
+        path,
+        original.replace(mutant.find, () => mutant.replace),
+      );
+      const run = spawnSync('bun', ['test', mutant.test], {
+        cwd: root,
+        encoding: 'utf8',
+        timeout: 180_000,
+      });
       const killed = run.status !== 0;
-      console.log(`${killed ? 'KILLED  ' : 'SURVIVED'} ${mutant.bug}  ${mutant.file} -> ${mutant.test}`);
+      console.log(
+        `${killed ? 'KILLED  ' : 'SURVIVED'} ${mutant.bug}  ${mutant.file} -> ${mutant.test}`,
+      );
       if (!killed) survivors.push(mutant.bug);
     } finally {
       restore();

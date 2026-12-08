@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import type { z } from 'zod';
 import {
   agentFeedbackListOutputSchema,
   agentFeedbackWatchFrameSchema,
@@ -6,13 +6,13 @@ import {
   type AgentFeedbackListOutput,
   type AgentFeedbackWatchInput,
   type AgentTasksListOutput,
-} from "./agent-commands.js";
+} from './agent-commands.js';
 import {
   AgentProtocolError,
   agentSuccessEnvelope,
   assertAgentEnvelopeByteLimit,
   sanitizeAgentData,
-} from "./agent-protocol.js";
+} from './agent-protocol.js';
 import {
   contractAliasedValue as aliasedValue,
   contractBoolean as booleanValue,
@@ -23,9 +23,9 @@ import {
   contractSafeText as safeText,
   hasOwnField as own,
   remoteContractFailure as remoteFailure,
-} from "./agent-contract.js";
-import { createAgentTasksList } from "./agent-tasks.js";
-import type { AgentProjectUnitSource } from "./agent-project-unit-canonical.js";
+} from './agent-contract.js';
+import { createAgentTasksList } from './agent-tasks.js';
+import type { AgentProjectUnitSource } from './agent-project-unit-canonical.js';
 import { redactSensitiveText } from './utils.js';
 
 const MAX_AGENT_FEEDBACK_ITEMS = 200;
@@ -38,27 +38,21 @@ type AgentFeedbackWatchItem = Omit<AgentFeedbackItem, 'feedback_id'> & {
   readonly feedback_id: number;
 };
 type AgentFeedbackTask = AgentTasksListOutput['tasks'][number];
-export type AgentFeedbackWatchFrame = z.output<
-  typeof agentFeedbackWatchFrameSchema
->;
+export type AgentFeedbackWatchFrame = z.output<typeof agentFeedbackWatchFrameSchema>;
 
 export type AgentFeedbackTarget = Pick<
   AgentFeedbackTask,
-  | "project_id"
-  | "unit_id"
-  | "unit_code"
-  | "task_definition_id"
-  | "task_instance_id"
-  | "abbreviation"
-  | "instantiated"
+  | 'project_id'
+  | 'unit_id'
+  | 'unit_code'
+  | 'task_definition_id'
+  | 'task_instance_id'
+  | 'abbreviation'
+  | 'instantiated'
 >;
 
 export interface AgentFeedbackListSource extends AgentProjectUnitSource {
-  readFeedback(
-    projectId: number,
-    taskDefinitionId: number,
-    signal?: AbortSignal,
-  ): Promise<unknown>;
+  readFeedback(projectId: number, taskDefinitionId: number, signal?: AbortSignal): Promise<unknown>;
 }
 
 interface AgentFeedbackReadContext {
@@ -104,55 +98,44 @@ function feedbackText(item: Record<string, unknown>): string | null {
 }
 
 function feedbackItem(raw: unknown): AgentFeedbackItem {
-  const item = recordValue(raw, "feedback item");
+  const item = recordValue(raw, 'feedback item');
   const text = feedbackText(item);
   const kind =
-    aliasedValue(item, ["type"], "feedback type", (value, context) =>
+    aliasedValue(item, ['type'], 'feedback type', (value, context) =>
       safeText(value, 80, context),
-    ) ?? (text === null ? "event" : "message");
+    ) ?? (text === null ? 'event' : 'message');
   return {
     feedback_id: feedbackId(item),
     kind,
     text,
     created_at: aliasedValue(
       item,
-      ["createdAt", "created_at"],
-      "feedback creation timestamp",
+      ['createdAt', 'created_at'],
+      'feedback creation timestamp',
       rfc3339Timestamp,
     ),
     updated_at: aliasedValue(
       item,
-      ["updatedAt", "updated_at"],
-      "feedback update timestamp",
+      ['updatedAt', 'updated_at'],
+      'feedback update timestamp',
       rfc3339Timestamp,
     ),
-    is_new: aliasedValue(
-      item,
-      ["isNew", "is_new"],
-      "feedback new flag",
-      booleanValue,
-    ),
+    is_new: aliasedValue(item, ['isNew', 'is_new'], 'feedback new flag', booleanValue),
   };
 }
 
 /** Project bounded feedback records without exposing people or unknown remote fields. */
-export function projectAgentFeedbackItems(
-  rawFeedback: unknown,
-): AgentFeedbackItem[] {
+export function projectAgentFeedbackItems(rawFeedback: unknown): AgentFeedbackItem[] {
   if (!Array.isArray(rawFeedback)) {
-    remoteFailure("OnTrack returned an unexpected feedback response shape.");
+    remoteFailure('OnTrack returned an unexpected feedback response shape.');
   }
   if (rawFeedback.length > MAX_AGENT_FEEDBACK_ITEMS) {
-    remoteFailure(
-      `OnTrack returned more than ${MAX_AGENT_FEEDBACK_ITEMS} feedback items.`,
-    );
+    remoteFailure(`OnTrack returned more than ${MAX_AGENT_FEEDBACK_ITEMS} feedback items.`);
   }
   const feedback = rawFeedback.map(feedbackItem);
-  const ids = feedback
-    .map((item) => item.feedback_id)
-    .filter((id): id is number => id !== null);
+  const ids = feedback.map((item) => item.feedback_id).filter((id): id is number => id !== null);
   if (new Set(ids).size !== ids.length) {
-    remoteFailure("OnTrack returned duplicate feedback identities.");
+    remoteFailure('OnTrack returned duplicate feedback identities.');
   }
   return feedback;
 }
@@ -171,9 +154,10 @@ function selectFeedbackTask(
 ): AgentFeedbackTask {
   const definitionId = taskDefinitionId(input);
   const abbreviation = taskAbbreviation(input);
-  const matches = definitionId === undefined
-    ? tasks.filter((task) => task.abbreviation === abbreviation)
-    : tasks.filter((task) => task.task_definition_id === definitionId);
+  const matches =
+    definitionId === undefined
+      ? tasks.filter((task) => task.abbreviation === abbreviation)
+      : tasks.filter((task) => task.task_definition_id === definitionId);
   if (matches.length === 0) {
     notFound('The requested task is not visible in the requested project.');
   }
@@ -184,7 +168,11 @@ function selectFeedbackTask(
   if (!task) {
     throw new Error('Expected one feedback task after selector validation.');
   }
-  if (definitionId !== undefined && abbreviation !== undefined && task.abbreviation !== abbreviation) {
+  if (
+    definitionId !== undefined &&
+    abbreviation !== undefined &&
+    task.abbreviation !== abbreviation
+  ) {
     invalidArgument('The supplied abbreviation does not match the requested task definition.');
   }
   return task;
@@ -220,19 +208,16 @@ function validateOutput(output: AgentFeedbackListOutput): AgentFeedbackListOutpu
 }
 
 /** Validate and size-bound every runtime feedback.watch frame before emission. */
-export function validateAgentFeedbackWatchFrame(
-  value: unknown,
-): AgentFeedbackWatchFrame {
+export function validateAgentFeedbackWatchFrame(value: unknown): AgentFeedbackWatchFrame {
   const parsed = agentFeedbackWatchFrameSchema.safeParse(value);
   if (!parsed.success) {
-    remoteFailure("OnTrack returned an invalid Agent feedback watch frame.");
+    remoteFailure('OnTrack returned an invalid Agent feedback watch frame.');
   }
   return assertAgentEnvelopeByteLimit({
-    command: "feedback.watch",
+    command: 'feedback.watch',
     data: parsed.data,
     maxBytes: MAX_AGENT_FEEDBACK_OUTPUT_BYTES,
-    failureSummary:
-      "OnTrack returned feedback stream data exceeding the output safety limit.",
+    failureSummary: 'OnTrack returned feedback stream data exceeding the output safety limit.',
   });
 }
 
@@ -243,18 +228,14 @@ function feedbackWatchIdentity(item: AgentFeedbackItem): string {
   return `id:${item.feedback_id}`;
 }
 
-function requireFeedbackWatchItem(
-  item: AgentFeedbackItem,
-): AgentFeedbackWatchItem {
+function requireFeedbackWatchItem(item: AgentFeedbackItem): AgentFeedbackWatchItem {
   if (item.feedback_id === null) {
     remoteFailure('OnTrack omitted a feedback id required for streaming.');
   }
   return { ...item, feedback_id: item.feedback_id };
 }
 
-function sortAgentFeedbackItems(
-  feedback: readonly AgentFeedbackItem[],
-): AgentFeedbackItem[] {
+function sortAgentFeedbackItems(feedback: readonly AgentFeedbackItem[]): AgentFeedbackItem[] {
   return [...feedback].sort((left, right) => {
     const leftTime = left.created_at ? Date.parse(left.created_at) : Number.NaN;
     const rightTime = right.created_at ? Date.parse(right.created_at) : Number.NaN;
@@ -274,10 +255,7 @@ function sortAgentFeedbackItems(
   });
 }
 
-function waitForAgentFeedbackPoll(
-  intervalSeconds: number,
-  signal: AbortSignal,
-): Promise<void> {
+function waitForAgentFeedbackPoll(intervalSeconds: number, signal: AbortSignal): Promise<void> {
   if (signal.aborted) return Promise.resolve();
   return new Promise((resolve) => {
     const finish = (): void => {
@@ -351,11 +329,7 @@ export function createAgentFeedbackWatch(
 
     const initial = sortAgentFeedbackItems(
       projectAgentFeedbackItems(
-        await source.readFeedback(
-          target.project_id,
-          target.task_definition_id,
-          context.signal,
-        ),
+        await source.readFeedback(target.project_id, target.task_definition_id, context.signal),
       ),
     ).map(requireFeedbackWatchItem);
     if (context.signal.aborted) return;
@@ -378,11 +352,7 @@ export function createAgentFeedbackWatch(
 
       const current = sortAgentFeedbackItems(
         projectAgentFeedbackItems(
-          await source.readFeedback(
-            target.project_id,
-            target.task_definition_id,
-            context.signal,
-          ),
+          await source.readFeedback(target.project_id, target.task_definition_id, context.signal),
         ),
       ).map(requireFeedbackWatchItem);
       const fresh = current.filter((item) => {

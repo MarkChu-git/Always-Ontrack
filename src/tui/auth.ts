@@ -31,17 +31,9 @@ import {
 import { ssoRedirectUrl } from '../lib/auth';
 import type { LoginMethod } from '../lib/login-method';
 import { finalizeCapturedLogin } from '../lib/login-finalize';
-import {
-  pairForCredentials,
-  PairLoginTimeoutError,
-  resolveRelayUrl,
-} from '../lib/pair-login';
+import { pairForCredentials, PairLoginTimeoutError, resolveRelayUrl } from '../lib/pair-login';
 import { signOutEverywhere, type SignOutResult } from '../lib/sign-out';
-import {
-  isHeadlessServerEnvironment,
-  normalizeBaseUrl,
-  redactSensitiveText,
-} from '../lib/utils';
+import { isHeadlessServerEnvironment, normalizeBaseUrl, redactSensitiveText } from '../lib/utils';
 
 export type { LoginMethod, MfaMethodOption, SsoStep };
 
@@ -81,22 +73,14 @@ export interface LoginFailure {
 }
 
 export function isLoginFailure(error: unknown): error is LoginFailure {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'reason' in error &&
-    'message' in error
-  );
+  return typeof error === 'object' && error !== null && 'reason' in error && 'message' in error;
 }
 
 /**
  * Drives one login attempt. Resolves with the signed-in username once the
  * session is persisted; rejects with a LoginFailure otherwise.
  */
-export type LoginRunner = (
-  hooks: LoginHooks,
-  request: LoginRequest,
-) => Promise<string>;
+export type LoginRunner = (hooks: LoginHooks, request: LoginRequest) => Promise<string>;
 
 /**
  * Production runner: pairing, this-machine capture, or terminal guided SSO.
@@ -131,10 +115,8 @@ export const runChosenLogin: LoginRunner = async (hooks, request) => {
           });
         },
       });
-      const session = await finalizeCapturedLogin(
-        api,
-        material,
-        (diagnostic) => hooks.onDiagnostic?.(diagnostic),
+      const session = await finalizeCapturedLogin(api, material, (diagnostic) =>
+        hooks.onDiagnostic?.(diagnostic),
       );
       return session.username;
     }
@@ -190,23 +172,16 @@ export const runChosenLogin: LoginRunner = async (hooks, request) => {
     return session.username;
   } catch (error) {
     const failure: LoginFailure = {
-      reason:
-        error instanceof PairLoginTimeoutError
-          ? 'timeout'
-          : classifySsoFallback(error),
+      reason: error instanceof PairLoginTimeoutError ? 'timeout' : classifySsoFallback(error),
       step: error instanceof SsoFallbackError ? error.step : undefined,
-      message: redactSensitiveText(
-        error instanceof Error ? error.message : String(error),
-      ),
+      message: redactSensitiveText(error instanceof Error ? error.message : String(error)),
     };
     throw failure;
   }
 };
 
 /** Sign out through the same shared orchestration as `ontrack logout`. */
-export async function logoutOnTrack(
-  reportDiagnostic?: AuthDiagnosticSink,
-): Promise<SignOutResult> {
+export async function logoutOnTrack(reportDiagnostic?: AuthDiagnosticSink): Promise<SignOutResult> {
   return signOutEverywhere(reportDiagnostic);
 }
 

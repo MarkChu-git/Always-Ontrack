@@ -19,7 +19,10 @@ async function round(run: () => Promise<CliResult>, expected: string): Promise<n
   const started = performance.now();
   for (let call = 0; call < CALLS; call += 1) {
     const result = await run();
-    if (result.exitCode !== 0 || result.stdout.replace(/"request_id":\s*"[^"]+"/, '') !== expected) {
+    if (
+      result.exitCode !== 0 ||
+      result.stdout.replace(/"request_id":\s*"[^"]+"/, '') !== expected
+    ) {
       throw new Error(`unexpected CLI result (exit ${result.exitCode})`);
     }
   }

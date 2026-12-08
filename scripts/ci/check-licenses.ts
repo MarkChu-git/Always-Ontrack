@@ -49,7 +49,10 @@ function locate(name: string, from: string): string | undefined {
 }
 
 /** True when an SPDX expression can be satisfied with allowed licences only. */
-export function isAllowedLicense(expression: string, allowed: readonly string[] = ALLOWED_LICENSES): boolean {
+export function isAllowedLicense(
+  expression: string,
+  allowed: readonly string[] = ALLOWED_LICENSES,
+): boolean {
   const text = expression.trim().replace(/^\((.*)\)$/u, '$1');
   if (text === '') return false;
   return text
@@ -93,13 +96,16 @@ if (import.meta.main) {
   const findings = collectProductionLicenses(resolve(import.meta.dir, '../..'));
   const refused = findings.filter((finding) => !isAllowedLicense(finding.license));
   const counts = new Map<string, number>();
-  for (const finding of findings) counts.set(finding.license, (counts.get(finding.license) ?? 0) + 1);
+  for (const finding of findings)
+    counts.set(finding.license, (counts.get(finding.license) ?? 0) + 1);
   console.log(
     `${findings.length} production packages: ${[...counts].map(([license, count]) => `${license} ×${count}`).join(', ')}`,
   );
   if (refused.length > 0) {
     for (const finding of refused) {
-      console.error(`Licence not on the allowlist: ${finding.name}@${finding.version} (${finding.license})`);
+      console.error(
+        `Licence not on the allowlist: ${finding.name}@${finding.version} (${finding.license})`,
+      );
     }
     process.exit(1);
   }

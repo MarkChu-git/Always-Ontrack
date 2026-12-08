@@ -78,9 +78,7 @@ export async function applyStudentStatusTrigger(
   }
 
   const after =
-    typeof response.status === 'string' && response.status.trim()
-      ? response.status.trim()
-      : null;
+    typeof response.status === 'string' && response.status.trim() ? response.status.trim() : null;
   if (!after) {
     return {
       kind: 'unknown',

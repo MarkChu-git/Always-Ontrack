@@ -48,10 +48,7 @@ async function assertTuiSmokeFailure(
   try {
     await mkdir(configRoot);
     await writeFile(cliPath, source);
-    await assert.rejects(
-      () => verifyInstalledTui(cliPath, root, configRoot, options),
-      expected,
-    );
+    await assert.rejects(() => verifyInstalledTui(cliPath, root, configRoot, options), expected);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -119,7 +116,10 @@ test('validateTarEntries rejects source, tests, secrets, and path traversal', ()
     'package/../outside.txt',
     'other/package.json',
   ]) {
-    assert.throws(() => validateTarEntries([...validEntries, prohibitedEntry]), /not allowed|unsafe/);
+    assert.throws(
+      () => validateTarEntries([...validEntries, prohibitedEntry]),
+      /not allowed|unsafe/,
+    );
   }
 });
 
@@ -178,7 +178,10 @@ async function writePackageArchive(
   await writeFile(join(packageRoot, 'dist', 'cli.js'), options.cliSource ?? packedCliSource);
   await chmod(join(packageRoot, 'dist', 'cli.js'), 0o755);
 
-  const tar = Bun.spawn(['tar', '-czf', archivePath, '-C', root, 'package'], { stdout: 'pipe', stderr: 'pipe' });
+  const tar = Bun.spawn(['tar', '-czf', archivePath, '-C', root, 'package'], {
+    stdout: 'pipe',
+    stderr: 'pipe',
+  });
   assert.equal(await tar.exited, 0, await new Response(tar.stderr).text());
   return archivePath;
 }
@@ -252,10 +255,7 @@ test('verifyPackageTarball rejects symlink entries before extraction', async () 
     });
     assert.equal(await tar.exited, 0, await new Response(tar.stderr).text());
 
-    await assert.rejects(
-      () => verifyPackageTarball(archivePath),
-      /unsupported tar entry type/i,
-    );
+    await assert.rejects(() => verifyPackageTarball(archivePath), /unsupported tar entry type/i);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -88,22 +88,13 @@ function unitPayload(): Record<string, unknown> {
 
 type StatusPutBehavior = 'match' | 'noop' | 'remap' | 'forbidden';
 
-function statusHandler(
-  behavior: StatusPutBehavior,
-  putBodies: Array<Record<string, unknown>>,
-) {
+function statusHandler(behavior: StatusPutBehavior, putBodies: Array<Record<string, unknown>>) {
   return (request: IncomingMessage, response: ServerResponse): void => {
-    if (
-      request.method === 'PUT' &&
-      request.url === '/api/projects/101/task_def_id/501'
-    ) {
+    if (request.method === 'PUT' && request.url === '/api/projects/101/task_def_id/501') {
       const chunks: Buffer[] = [];
       request.on('data', (chunk: Buffer) => chunks.push(chunk));
       request.on('end', () => {
-        const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as Record<
-          string,
-          unknown
-        >;
+        const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as Record<string, unknown>;
         putBodies.push(body);
         if (behavior === 'forbidden') {
           sendJson(
@@ -142,14 +133,7 @@ function statusHandler(
   };
 }
 
-const baseArgs = [
-  'task',
-  'set-status',
-  '--project-id',
-  '101',
-  '--task-definition-id',
-  '501',
-];
+const baseArgs = ['task', 'set-status', '--project-id', '101', '--task-definition-id', '501'];
 
 test('task set-status is a dry-run by default and one exact PUT with --confirm', async () => {
   const putBodies: Array<Record<string, unknown>> = [];
@@ -193,10 +177,7 @@ test('task set-status normalizes server aliases to the canonical trigger', async
 test('task set-status refuses tutor-only statuses before any request', async () => {
   const putBodies: Array<Record<string, unknown>> = [];
   await withFixtureServer(statusHandler('match', putBodies), async (configRoot) => {
-    const refused = await runCli(
-      [...baseArgs, '--status', 'complete', '--confirm'],
-      configRoot,
-    );
+    const refused = await runCli([...baseArgs, '--status', 'complete', '--confirm'], configRoot);
     assert.notEqual(refused.exitCode, 0);
     assert.equal(putBodies.length, 0);
     assert.match(refused.stderr, /only be set by your tutor/);
@@ -206,10 +187,7 @@ test('task set-status refuses tutor-only statuses before any request', async () 
 test('task set-status reports a silent server refusal as a conflict', async () => {
   const putBodies: Array<Record<string, unknown>> = [];
   await withFixtureServer(statusHandler('noop', putBodies), async (configRoot) => {
-    const human = await runCli(
-      [...baseArgs, '--status', 'need_help', '--confirm'],
-      configRoot,
-    );
+    const human = await runCli([...baseArgs, '--status', 'need_help', '--confirm'], configRoot);
     assert.notEqual(human.exitCode, 0);
     assert.equal(putBodies.length, 1);
     assert.match(human.stderr, /left the status at 'working_on_it'/);

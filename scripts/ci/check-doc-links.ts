@@ -58,13 +58,16 @@ export function findBrokenLinks(root: string, files: readonly string[]): BrokenL
     const lines = withoutCode(readFileSync(join(root, file), 'utf8'));
     lines.forEach((line, index) => {
       const targets = [
-        ...[...line.matchAll(/\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/gu)].map((found) => found[1]!),
+        ...[...line.matchAll(/\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/gu)].map(
+          (found) => found[1]!,
+        ),
         ...[...line.matchAll(/(?:src|href)="([^"]+)"/gu)].map((found) => found[1]!),
       ];
       for (const target of targets) {
         if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/iu.test(target)) continue;
         const [path = '', fragment] = target.split('#', 2);
-        const resolved = path === '' ? join(root, file) : resolve(root, dirname(file), decodeURIComponent(path));
+        const resolved =
+          path === '' ? join(root, file) : resolve(root, dirname(file), decodeURIComponent(path));
         const report = (reason: string): void => {
           broken.push({ file, line: index + 1, target, reason });
         };

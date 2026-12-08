@@ -103,10 +103,7 @@ test('broker never starts interactive capture unless explicitly allowed', async 
 });
 
 test('broker status is lifecycle-only and never includes credential values', async () => {
-  const broker = createOnTrackAuthBroker(
-    { baseUrl: expiredSession.baseUrl },
-    dependencies(),
-  );
+  const broker = createOnTrackAuthBroker({ baseUrl: expiredSession.baseUrl }, dependencies());
   const status = await broker.status();
   assert.deepEqual(status, {
     status: 'expired',
@@ -205,7 +202,11 @@ test('broker says the next sign-in is due when the refresh cookie runs out', asy
       dependencies({ readStoredRefreshCookie: () => cookie }),
     ).signInDueAt();
   assert.equal(
-    await dueWith({ username: 'student1', refreshToken: 'r', expiresAt: '2026-08-07T00:30:00.000Z' }),
+    await dueWith({
+      username: 'student1',
+      refreshToken: 'r',
+      expiresAt: '2026-08-07T00:30:00.000Z',
+    }),
     '2026-08-07T00:30:00.000Z',
   );
   // A cookie that names no expiry renews without a known end.

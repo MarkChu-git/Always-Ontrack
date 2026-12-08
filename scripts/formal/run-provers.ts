@@ -32,14 +32,19 @@ interface Prover {
 const PROVERS: Record<string, Prover> = {
   lean: {
     command: (process.env.LEAN ?? 'lean').split(' '),
-    files: ['formal/lean/SubmissionLifecycle.lean', 'formal/lean/RangedDownload.lean', 'formal/lean/IsoDate.lean'],
+    files: [
+      'formal/lean/SubmissionLifecycle.lean',
+      'formal/lean/RangedDownload.lean',
+      'formal/lean/IsoDate.lean',
+    ],
     escapeHatch: /\b(sorry|admit|axiom|native_decide)\b/,
     mutants: [
       {
         name: 'an unknown upload outcome may be dispatched again',
         file: 'formal/lean/SubmissionLifecycle.lean',
         find: '  | uploading, uploadOutcomeUnknown => some unknown\n',
-        replace: '  | uploading, uploadOutcomeUnknown => some unknown\n  | unknown, uploadStarted => some uploading\n',
+        replace:
+          '  | uploading, uploadOutcomeUnknown => some unknown\n  | unknown, uploadStarted => some uploading\n',
       },
       {
         name: 'a cancelled attempt may still be dispatched',
@@ -82,7 +87,8 @@ const PROVERS: Record<string, Prover> = {
         name: 'a 403 counts as a rejection',
         file: 'formal/fstar/CredentialExchange.fst',
         find: 'let definite_rejection (status: nat) : bool = status = 401 || status = 419',
-        replace: 'let definite_rejection (status: nat) : bool = status = 401 || status = 419 || status = 403',
+        replace:
+          'let definite_rejection (status: nat) : bool = status = 401 || status = 419 || status = 403',
       },
       {
         name: 'a rejected minted token falls back to the exchange',
@@ -101,7 +107,9 @@ function accepts(command: string[], path: string): boolean {
     timeout: 600_000,
   });
   // Lean prints errors but F* and Lean both exit non-zero on a failed proof.
-  return run.status === 0 && !/\berror\b/i.test(`${run.stdout}${run.stderr}`.replace(/0 errors?/g, ''));
+  return (
+    run.status === 0 && !/\berror\b/i.test(`${run.stdout}${run.stderr}`.replace(/0 errors?/g, ''))
+  );
 }
 
 const wanted = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
@@ -130,7 +138,10 @@ for (const [name, prover] of Object.entries(PROVERS)) {
     const scratch = mkdtempSync(join(tmpdir(), `ontrack-${name}-mutant-`));
     try {
       const copy = join(scratch, basename(mutant.file));
-      writeFileSync(copy, text.replace(mutant.find, () => mutant.replace));
+      writeFileSync(
+        copy,
+        text.replace(mutant.find, () => mutant.replace),
+      );
       const survived = accepts(prover.command, copy);
       console.log(`${survived ? 'SURVIVED' : 'KILLED  '} ${mutant.name}  (${mutant.file})`);
       if (survived) failures += 1;

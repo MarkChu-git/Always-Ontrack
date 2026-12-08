@@ -67,7 +67,9 @@ export function takeOutputShapeFlags(args: readonly string[]): {
       index += 1;
       fields = (value ?? '').split(',').map((name) => name.trim());
       if (fields.length > MAX_FIELDS || fields.some((name) => !FIELD_NAME.test(name))) {
-        throw invalid('--fields requires a comma-separated list of field names, for example id,status.');
+        throw invalid(
+          '--fields requires a comma-separated list of field names, for example id,status.',
+        );
       }
       if (new Set(fields).size !== fields.length) {
         throw invalid('--fields names a field more than once.');
@@ -103,9 +105,7 @@ function findCollection(data: Row): { key: string; rows: Row[] } | undefined {
   const lists = Object.entries(data).filter(
     ([, value]) => Array.isArray(value) && value.every(isRow),
   );
-  return lists.length === 1
-    ? { key: lists[0]![0], rows: lists[0]![1] as Row[] }
-    : undefined;
+  return lists.length === 1 ? { key: lists[0]![0], rows: lists[0]![1] as Row[] } : undefined;
 }
 
 function pick(row: Row, fields: readonly string[]): Row {
@@ -130,15 +130,20 @@ export function shapeCanFail(shape: AgentOutputShape): boolean {
 }
 
 /** What a command's output schema says it returns: a list member and its row fields, or plain fields. */
-export function describeOutputFields(outputSchema: Readonly<Record<string, unknown>>): {
-  readonly collection?: string;
-  readonly fields: readonly string[];
-} | undefined {
+export function describeOutputFields(outputSchema: Readonly<Record<string, unknown>>):
+  | {
+      readonly collection?: string;
+      readonly fields: readonly string[];
+    }
+  | undefined {
   const properties = outputSchema.properties;
   if (outputSchema.type !== 'object' || !isRow(properties)) return undefined;
   const lists = Object.entries(properties).filter(
     ([, member]) =>
-      isRow(member) && member.type === 'array' && isRow(member.items) && isRow(member.items.properties),
+      isRow(member) &&
+      member.type === 'array' &&
+      isRow(member.items) &&
+      isRow(member.items.properties),
   );
   if (lists.length === 1) {
     const [collection, member] = lists[0]!;
@@ -162,7 +167,9 @@ export function assertShapeFitsOutput(
   // A selection the schema cannot rule out is checked against the result. For
   // a write that would report a refusal after the write had happened.
   if (risk === 'write') {
-    throw invalid('--fields, --limit and --offset apply to read commands. Use --compact for a write.');
+    throw invalid(
+      '--fields, --limit and --offset apply to read commands. Use --compact for a write.',
+    );
   }
   const described = describeOutputFields(outputSchema);
   if (!described) return;
@@ -210,7 +217,10 @@ export function shapeAgentEnvelope(
     const available = [...new Set(collection.rows.flatMap((row) => Object.keys(row)))];
     if (fields && collection.rows.length > 0) assertKnownFields(fields, available);
     const start = Math.min(offset ?? 0, collection.rows.length);
-    const end = limit === undefined ? collection.rows.length : Math.min(start + limit, collection.rows.length);
+    const end =
+      limit === undefined
+        ? collection.rows.length
+        : Math.min(start + limit, collection.rows.length);
     const columns = fields ?? available;
     const rows = collection.rows.slice(start, end);
     const { [collection.key]: _rows, ...other } = data;
@@ -238,7 +248,9 @@ export function shapeAgentEnvelope(
 }
 
 /** Drop the envelope members that say nothing: empty lists and the stock summary. */
-function slimEnvelope(envelope: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
+function slimEnvelope(
+  envelope: Readonly<Record<string, unknown>>,
+): Readonly<Record<string, unknown>> {
   const slim: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(envelope)) {
     if (Array.isArray(value) && value.length === 0) continue;
@@ -261,7 +273,9 @@ interface ManifestLike {
  * the input names it needs. Schemas stay behind `agent describe <path>`.
  * Policy values that are the safe default are left out.
  */
-export function briefCommandIndex(manifests: readonly ManifestLike[]): Readonly<Record<string, unknown>> {
+export function briefCommandIndex(
+  manifests: readonly ManifestLike[],
+): Readonly<Record<string, unknown>> {
   return {
     commands: manifests.map((manifest) => {
       const properties = isRow(manifest.input_schema.properties)

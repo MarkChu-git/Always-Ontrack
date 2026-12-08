@@ -1,10 +1,5 @@
 import { once } from 'node:events';
-import {
-  createServer,
-  type IncomingMessage,
-  type Server,
-  type ServerResponse,
-} from 'node:http';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 export interface MockRequest {
@@ -103,7 +98,9 @@ export async function startMockOnTrack(
       const route = Object.hasOwn(routes, key) ? routes[key] : null;
       const reply: MockReply | null =
         typeof route === 'function'
-          ? await (route as (request: MockRequest) => MockReply | null | Promise<MockReply | null>)(request)
+          ? await (route as (request: MockRequest) => MockReply | null | Promise<MockReply | null>)(
+              request,
+            )
           : route === null
             ? null
             : { json: route };

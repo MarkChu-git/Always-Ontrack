@@ -16,7 +16,11 @@ export function hashTree(directory: string): Map<string, string> {
     )) {
       const path = join(current, entry.name);
       if (entry.isDirectory()) walk(path);
-      else hashes.set(relative(directory, path), createHash('sha256').update(readFileSync(path)).digest('hex'));
+      else
+        hashes.set(
+          relative(directory, path),
+          createHash('sha256').update(readFileSync(path)).digest('hex'),
+        );
     }
   };
   walk(directory);
@@ -24,14 +28,21 @@ export function hashTree(directory: string): Map<string, string> {
 }
 
 /** Paths whose content differs, or that exist on one side only. */
-export function diffTrees(first: ReadonlyMap<string, string>, second: ReadonlyMap<string, string>): string[] {
+export function diffTrees(
+  first: ReadonlyMap<string, string>,
+  second: ReadonlyMap<string, string>,
+): string[] {
   return [...new Set([...first.keys(), ...second.keys()])]
     .filter((path) => first.get(path) !== second.get(path))
     .sort();
 }
 
 async function build(root: string): Promise<Map<string, string>> {
-  const child = Bun.spawn(['bun', 'run', 'build'], { cwd: root, stdout: 'ignore', stderr: 'inherit' });
+  const child = Bun.spawn(['bun', 'run', 'build'], {
+    cwd: root,
+    stdout: 'ignore',
+    stderr: 'inherit',
+  });
   if ((await child.exited) !== 0) throw new Error('bun run build failed.');
   return hashTree(join(root, 'dist'));
 }

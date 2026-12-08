@@ -164,7 +164,8 @@ export function createAuthRuntime(adapter: AuthRuntimeAdapter): AuthRuntime {
     }
 
     let pending: Promise<AuthRuntimeResult>;
-    pending = adapter.withRefreshLock(async (): Promise<AuthRuntimeResult> => {
+    pending = adapter
+      .withRefreshLock(async (): Promise<AuthRuntimeResult> => {
         // A different process could have refreshed while this process waited for the lock.
         const insideLock = await adapter.loadSession();
         if (

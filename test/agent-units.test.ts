@@ -77,8 +77,7 @@ test('project-scoped Agent unit summary rejects a caller unit hint outside the p
 
   await assert.rejects(
     () => showUnit({ project_id: 1001, unit_id: 2999 }),
-    (error: unknown) =>
-      error instanceof AgentProtocolError && error.code === 'INVALID_ARGUMENT',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'INVALID_ARGUMENT',
   );
   assert.equal(unitReads, 0);
 });
@@ -188,7 +187,6 @@ test('project-scoped Agent unit summary accepts 200 compact definitions and reje
   });
   await assert.rejects(
     () => oversized({ project_id: 1001 }),
-    (error: unknown) =>
-      error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
+    (error: unknown) => error instanceof AgentProtocolError && error.code === 'REMOTE_UNAVAILABLE',
   );
 });
