@@ -3,6 +3,8 @@ declare const Bun: any;
 declare const https: any;
 declare const spawn: any;
 declare const api: any;
+// Any assignment is refused, so the case needs no literal that turns checking off.
+declare const tlsSetting: string;
 declare const session: { authToken: string; username: string; refreshToken: string };
 
 // ruleid: no-bun-spawn-sync
@@ -13,7 +15,7 @@ Bun.spawn(['git', 'status']);
 // ruleid: no-disabled-tls-verification
 new https.Agent({ keepAlive: true, rejectUnauthorized: false });
 // ruleid: no-disabled-tls-verification
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+process.env.NODE_TLS_REJECT_UNAUTHORIZED = tlsSetting;
 // ok: no-disabled-tls-verification
 new https.Agent({ keepAlive: true, rejectUnauthorized: true });
 // ruleid: no-shell-commands
