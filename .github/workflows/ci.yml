@@ -332,9 +332,16 @@ jobs:
 
       - name: Run the installed CLI
         run: |
-          ontrack --version
+          ontrack --help > /dev/null
+          ontrack capabilities > capabilities.json
           ontrack agent list > index.json
-          bun -e "const index = await Bun.file('index.json').json(); if (index.status !== 'success' || index.data.commands.length < 10) process.exit(1);"
+          bun -e "
+            const capabilities = await Bun.file('capabilities.json').json();
+            const index = await Bun.file('index.json').json();
+            const [tarball] = require('node:fs').readdirSync('artifacts');
+            if (tarball !== 'ontrack-cli-' + capabilities.cli_version + '.tgz') throw new Error('installed ' + capabilities.cli_version + ' from ' + tarball);
+            if (index.status !== 'success' || index.data.commands.length < 10) throw new Error('agent list returned no index');
+          "
 
   gate:
     # The ruleset requires this check by name. A skipped job reports success,
