@@ -10,3 +10,10 @@ affiliated with the Doubtfire project.
 
 `cover-light.jpg` and `cover-dark.jpg` are rendered from `cover.html` at
 1280x640, scale 2 (append `?dark` for the dark one).
+
+## Wordmark
+
+`wordmark-light.svg` and `wordmark-dark.svg` are outlines of "AlwaysOntrack"
+set in [Outfit](https://github.com/Outfitio/Outfit-Fonts) (SIL Open Font
+License 1.1), weights 400 and 700. The files contain paths only, so no font
+needs to be installed to render them.

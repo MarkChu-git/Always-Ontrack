@@ -9,7 +9,12 @@
   <img src="./assets/brand/logo.svg" alt="" width="96" />
 </p>
 
-<h1 align="center">Always Ontrack</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/brand/wordmark-dark.svg" />
+    <img src="./assets/brand/wordmark-light.svg" alt="Always Ontrack" width="300" />
+  </picture>
+</h1>
 
 <p align="center">
   An agent-first CLI and TUI for Monash OnTrack / Doubtfire
