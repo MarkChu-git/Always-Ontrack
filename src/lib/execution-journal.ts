@@ -1,13 +1,24 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
-import { AgentProtocolError, sanitizeAgentData } from './agent-protocol.js';
+import { createHash, randomUUID } from "node:crypto";
+import {
+  chmod,
+  mkdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { homedir } from "node:os";
+import { basename, dirname, join } from "node:path";
+import { AgentProtocolError, sanitizeAgentData } from "./agent-protocol.js";
 
-export type ExecutionState = 'in_progress' | 'succeeded' | 'rejected' | 'outcome_unknown';
+export type ExecutionState =
+  | "in_progress"
+  | "succeeded"
+  | "rejected"
+  | "outcome_unknown";
 
 interface ExecutionRecord {
-  readonly schema_version: 'ontrack.execution/v1';
+  readonly schema_version: "ontrack.execution/v1";
   readonly operation_id: string;
   readonly command: string;
   readonly fingerprint: string;
@@ -34,25 +45,25 @@ function configRoot(): string {
   if (process.env.XDG_CONFIG_HOME) {
     return process.env.XDG_CONFIG_HOME;
   }
-  if (process.platform === 'win32' && process.env.APPDATA) {
+  if (process.platform === "win32" && process.env.APPDATA) {
     return process.env.APPDATA;
   }
-  return join(homedir(), '.config');
+  return join(homedir(), ".config");
 }
 
 function journalRoot(options: ExecutionJournalOptions): string {
-  return options.rootPath ?? join(configRoot(), 'ontrack-cli', 'executions');
+  return options.rootPath ?? join(configRoot(), "ontrack-cli", "executions");
 }
 
 function digest(value: string): string {
-  return createHash('sha256').update(value).digest('hex');
+  return createHash("sha256").update(value).digest("hex");
 }
 
 function stableValue(value: unknown): unknown {
   if (Array.isArray(value)) {
     return value.map((item) => stableValue(item));
   }
-  if (value && typeof value === 'object') {
+  if (value && typeof value === "object") {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
         .sort(([left], [right]) => left.localeCompare(right))
@@ -72,7 +83,7 @@ export function executionFingerprint(
 export function validateIdempotencyKey(value: string): string {
   if (!IDEMPOTENCY_KEY_PATTERN.test(value)) {
     throw new AgentProtocolError({
-      code: 'INVALID_ARGUMENT',
+      code: "INVALID_ARGUMENT",
       summary:
         '--idempotency-key must be 1-128 characters using letters, numbers, ".", "_", ":" or "-".',
     });
@@ -88,15 +99,21 @@ function lockPath(key: string, options: ExecutionJournalOptions): string {
   return join(journalRoot(options), `${digest(key)}.lock`);
 }
 
-async function atomicWrite(path: string, record: ExecutionRecord): Promise<void> {
-  const temporaryPath = join(dirname(path), `.${basename(path)}.tmp-${randomUUID()}`);
+async function atomicWrite(
+  path: string,
+  record: ExecutionRecord,
+): Promise<void> {
+  const temporaryPath = join(
+    dirname(path),
+    `.${basename(path)}.tmp-${randomUUID()}`,
+  );
   try {
     // Journal roots are trusted local operator config; filenames are SHA-256 digests.
     // codeql[js/path-injection]
     await writeFile(temporaryPath, JSON.stringify(record, null, 2), {
-      encoding: 'utf8',
+      encoding: "utf8",
       mode: 0o600,
-      flag: 'wx',
+      flag: "wx",
     });
     // codeql[js/path-injection]
     await chmod(temporaryPath, 0o600);
@@ -119,9 +136,13 @@ async function readRecord(
   try {
     // recordPath uses a SHA-256 filename under the trusted private journal root.
     // codeql[js/path-injection]
-    raw = await readFile(recordPath(key, options), 'utf8');
+    raw = await readFile(recordPath(key, options), "utf8");
   } catch (error) {
-    if (error && typeof error === 'object' && (error as NodeJS.ErrnoException).code === 'ENOENT') {
+    if (
+      error &&
+      typeof error === "object" &&
+      (error as NodeJS.ErrnoException).code === "ENOENT"
+    ) {
       return null;
     }
     throw error;
@@ -129,22 +150,25 @@ async function readRecord(
   try {
     const parsed = JSON.parse(raw) as Partial<ExecutionRecord>;
     if (
-      parsed.schema_version !== 'ontrack.execution/v1' ||
-      typeof parsed.operation_id !== 'string' ||
-      typeof parsed.command !== 'string' ||
-      typeof parsed.fingerprint !== 'string' ||
-      !['in_progress', 'succeeded', 'rejected', 'outcome_unknown'].includes(String(parsed.state)) ||
-      typeof parsed.created_at !== 'string' ||
-      typeof parsed.updated_at !== 'string'
+      parsed.schema_version !== "ontrack.execution/v1" ||
+      typeof parsed.operation_id !== "string" ||
+      typeof parsed.command !== "string" ||
+      typeof parsed.fingerprint !== "string" ||
+      !["in_progress", "succeeded", "rejected", "outcome_unknown"].includes(
+        String(parsed.state),
+      ) ||
+      typeof parsed.created_at !== "string" ||
+      typeof parsed.updated_at !== "string"
     ) {
-      throw new Error('Invalid execution record.');
+      throw new Error("Invalid execution record.");
     }
     return parsed as ExecutionRecord;
   } catch (error) {
     throw new AgentProtocolError({
-      code: 'IDEMPOTENCY_OUTCOME_UNKNOWN',
-      status: 'action_required',
-      summary: 'The local execution record is unreadable; verify remote state before retrying.',
+      code: "IDEMPOTENCY_OUTCOME_UNKNOWN",
+      status: "action_required",
+      summary:
+        "The local execution record is unreadable; verify remote state before retrying.",
       cause: error,
     });
   }
@@ -171,10 +195,10 @@ export async function withExecutionJournalLock<T>(
       try {
         // owner.json is a fixed child name of the newly-created private lock directory.
         // codeql[js/path-injection]
-        await writeFile(join(path, 'owner.json'), JSON.stringify(owner), {
-          encoding: 'utf8',
+        await writeFile(join(path, "owner.json"), JSON.stringify(owner), {
+          encoding: "utf8",
           mode: 0o600,
-          flag: 'wx',
+          flag: "wx",
         });
       } catch (error) {
         // Only the directory created by this invocation is removed.
@@ -186,16 +210,16 @@ export async function withExecutionJournalLock<T>(
     } catch (error) {
       if (
         !error ||
-        typeof error !== 'object' ||
-        (error as NodeJS.ErrnoException).code !== 'EEXIST'
+        typeof error !== "object" ||
+        (error as NodeJS.ErrnoException).code !== "EEXIST"
       ) {
         throw error;
       }
       throw new AgentProtocolError({
-        code: 'CONFLICT',
-        status: 'action_required',
+        code: "CONFLICT",
+        status: "action_required",
         summary:
-          'An execution lock already exists; verify the remote operation and local journal before retrying.',
+          "An execution lock already exists; verify the remote operation and local journal before retrying.",
       });
     }
   }
@@ -204,10 +228,9 @@ export async function withExecutionJournalLock<T>(
     try {
       // owner.json is a fixed child name and its nonce must match before release.
       // codeql[js/path-injection]
-      const stored = JSON.parse(await readFile(join(path, 'owner.json'), 'utf8')) as {
-        id?: unknown;
-        pid?: unknown;
-      };
+      const stored = JSON.parse(
+        await readFile(join(path, "owner.json"), "utf8"),
+      ) as { id?: unknown; pid?: unknown };
       return stored.id === owner.id && stored.pid === owner.pid;
     } catch {
       return false;
@@ -235,13 +258,16 @@ export async function claimExecution(
   return withExecutionJournalLock(key, options, async () => {
     const existing = await readRecord(key, options);
     if (existing) {
-      if (existing.command !== command || existing.fingerprint !== fingerprint) {
+      if (
+        existing.command !== command ||
+        existing.fingerprint !== fingerprint
+      ) {
         throw new AgentProtocolError({
-          code: 'CONFLICT',
-          summary: 'This idempotency key is already bound to different input.',
+          code: "CONFLICT",
+          summary: "This idempotency key is already bound to different input.",
         });
       }
-      if (existing.state === 'succeeded') {
+      if (existing.state === "succeeded") {
         return {
           operationId: existing.operation_id,
           idempotencyKey: key,
@@ -249,22 +275,22 @@ export async function claimExecution(
           result: structuredClone(existing.result),
         };
       }
-      if (existing.state === 'rejected') {
+      if (existing.state === "rejected") {
         // The server produced an explicit rejection, so a new dispatch is safe.
       } else {
         throw new AgentProtocolError({
-          code: 'IDEMPOTENCY_OUTCOME_UNKNOWN',
-          status: 'action_required',
+          code: "IDEMPOTENCY_OUTCOME_UNKNOWN",
+          status: "action_required",
           summary:
-            existing.state === 'in_progress'
-              ? 'A prior process started this operation; its outcome must be verified before retrying.'
-              : 'The prior operation outcome is unknown and must be verified before retrying.',
+            existing.state === "in_progress"
+              ? "A prior process started this operation; its outcome must be verified before retrying."
+              : "The prior operation outcome is unknown and must be verified before retrying.",
           nextActions: [
             {
               action: command
-                .replace(/\.upload_new_files$/u, '.status')
-                .replace(/\.upload$/u, '.status')
-                .replace(/^plan\..+$/u, 'plan.show'),
+                .replace(/\.upload_new_files$/u, ".status")
+                .replace(/\.upload$/u, ".status")
+                .replace(/^plan\..+$/u, "plan.show"),
             },
           ],
         });
@@ -273,11 +299,11 @@ export async function claimExecution(
 
     const now = new Date().toISOString();
     const record: ExecutionRecord = {
-      schema_version: 'ontrack.execution/v1',
+      schema_version: "ontrack.execution/v1",
       operation_id: existing?.operation_id ?? `op_${randomUUID()}`,
       command,
       fingerprint,
-      state: 'in_progress',
+      state: "in_progress",
       created_at: existing?.created_at ?? now,
       updated_at: now,
     };
@@ -294,7 +320,7 @@ export async function updateExecution(
   claim: ExecutionClaim,
   command: string,
   input: Readonly<Record<string, unknown>>,
-  state: Exclude<ExecutionState, 'in_progress'>,
+  state: Exclude<ExecutionState, "in_progress">,
   result?: unknown,
   options: ExecutionJournalOptions = {},
 ): Promise<void> {
@@ -308,8 +334,8 @@ export async function updateExecution(
       existing.fingerprint !== fingerprint
     ) {
       throw new AgentProtocolError({
-        code: 'CONFLICT',
-        summary: 'The local execution record changed unexpectedly.',
+        code: "CONFLICT",
+        summary: "The local execution record changed unexpectedly.",
       });
     }
     await atomicWrite(recordPath(claim.idempotencyKey, options), {

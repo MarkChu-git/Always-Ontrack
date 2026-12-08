@@ -65,6 +65,12 @@ export default defineConfig({
       'src/lib/session.ts',
       'src/lib/submission-lifecycle.ts',
       'src/lib/utils.ts',
+      // Code scanning identifies an alert by the lines around it. These files
+      // carry alerts that were already reviewed; reformatting them would bring
+      // every one back as new.
+      'src/lib/auto-login.ts',
+      'src/lib/execution-journal.ts',
+      'scripts/check-coverage.ts',
       '**/*.md',
     ],
     sortPackageJson: false,
