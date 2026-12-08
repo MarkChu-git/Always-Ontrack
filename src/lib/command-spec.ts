@@ -302,6 +302,16 @@ export const AGENT_COMMAND_SPECS: readonly AgentCommandSpec[] = [
   spec({
     path: 'tutorials.status',
     description: 'Read the safe tutorial enrolment and stream status.',
+    fields: {
+      project_id: integerField('--project-id', true, {
+        minimum: 1,
+        maximum: Number.MAX_SAFE_INTEGER,
+      }),
+      unit_id: integerField('--unit-id', false, {
+        minimum: 1,
+        maximum: Number.MAX_SAFE_INTEGER,
+      }),
+    },
     inputSchema: z.toJSONSchema(agentTutorialsStatusInputSchema) as Readonly<
       Record<string, unknown>
     >,
