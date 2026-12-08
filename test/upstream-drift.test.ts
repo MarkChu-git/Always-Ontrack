@@ -318,7 +318,10 @@ test('the refresh cookie pair uses the upstream cookie names', async () => {
     globalThis.fetch = realFetch;
   }
   for (const name of snapshot.auth.refreshCookieNames) {
-    assert.match(seen[0] ?? '', new RegExp(`\\b${name}=`));
+    assert.ok(
+      (seen[0] ?? '').split('; ').some((pair) => pair.startsWith(`${name}=`)),
+      name,
+    );
   }
 });
 
