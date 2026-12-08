@@ -44,6 +44,8 @@
     "build:reproducible": "bun scripts/ci/check-reproducible-build.ts",
     "package:size": "bun scripts/ci/check-package-size.ts",
     "tree:clean": "bun scripts/ci/check-clean-tree.ts",
+    "contract:check": "bun scripts/ci/check-agent-contract.ts",
+    "contract:accept": "bun scripts/ci/check-agent-contract.ts --accept",
     "test:regressions": "bun test test/regressions",
     "test:regressions:deep": "bun test test/regressions --timeout 600000",
     "test:e2e": "bun test test/e2e",

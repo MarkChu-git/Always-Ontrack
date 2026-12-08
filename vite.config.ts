@@ -56,6 +56,8 @@ export default defineConfig({
       '.github/**',
       'tools/**',
       'skills-lock.json',
+      // Written by `bun run contract:accept`.
+      'contracts/**',
       // Verified by LemmaScript: the generated proofs and their mutants are
       // tied to these sources line by line (scripts/formal/run-lemmascript.ts).
       'src/lib/command-input.ts',
