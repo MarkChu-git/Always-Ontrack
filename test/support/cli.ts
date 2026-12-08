@@ -9,7 +9,6 @@
  * still spawn the real entry point, so the shipped executable stays covered.
  */
 import { spawn } from 'node:child_process';
-import { appendFileSync } from 'node:fs';
 import * as os from 'node:os';
 import { resolve } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -43,7 +42,6 @@ export interface CliRunOptions {
 }
 
 const CLI_ENTRY = resolve(import.meta.dir, '../../src/cli.ts');
-const RECORD_PATH = process.env.ONTRACK_TEST_CLI_RECORD;
 
 export const CLI_TEST_MODE: 'in-process' | 'subprocess' =
   process.env.ONTRACK_TEST_CLI === 'subprocess' ? 'subprocess' : 'in-process';
@@ -59,12 +57,6 @@ function cliEnv(options: CliRunOptions): Record<string, string | undefined> {
     NO_COLOR: '1',
     ...options.env,
   };
-}
-
-function record(mode: string, args: readonly string[], result: CliResult): void {
-  if (RECORD_PATH) {
-    appendFileSync(RECORD_PATH, `${JSON.stringify({ mode, args, ...result })}\n`);
-  }
 }
 
 /** Spawn the real `src/cli.ts` entry point. */
@@ -108,7 +100,6 @@ export function runCliSubprocess(
     child.once('close', (code) => {
       clearTimeout(killTimer);
       const result = { stdout, stderr, exitCode: code ?? 1 };
-      record('subprocess', args, result);
       resolveResult(result);
     });
   });
@@ -244,8 +235,5 @@ export function runCli(args: readonly string[], options: CliRunOptions): Promise
   }
   const result = queue.then(() => runInProcess(args, options));
   queue = result.catch(() => {});
-  return result.then((value) => {
-    record('in-process', args, value);
-    return value;
-  });
+  return result;
 }
