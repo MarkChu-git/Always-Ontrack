@@ -5,6 +5,10 @@
   </picture>
 </p>
 
+<p align="center">
+  <img src="./assets/brand/logo.svg" alt="" width="96" />
+</p>
+
 <h1 align="center">Always Ontrack</h1>
 
 <p align="center">
