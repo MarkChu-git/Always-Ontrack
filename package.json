@@ -34,6 +34,8 @@
     "package:verify": "bun scripts/pack-and-verify.ts",
     "audit:check": "bun scripts/check-audit.ts",
     "typecheck": "tsc --noEmit",
+    "test:regressions": "bun test test/regressions",
+    "test:mutants": "bun scripts/regressions/mutants.ts",
     "bench": "bun scripts/bench/cli-invocation.ts",
     "upstream:check": "bun scripts/upstream/extract-entities.ts --check",
     "smoke:real": "bun run build && bun scripts/smoke-real.mjs",
@@ -64,6 +66,7 @@
   "devDependencies": {
     "@types/node": "^26.6.3",
     "@types/react": "^19.3.0",
+    "fast-check": "4.11.0",
     "typescript": "7.0.2"
   },
   "keywords": [
