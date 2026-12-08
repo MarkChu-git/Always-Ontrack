@@ -13,6 +13,7 @@ import {
 } from '../scripts/ci/check-licenses.js';
 import { MAX_PACKED_BYTES, checkPackedSize } from '../scripts/ci/check-package-size.js';
 import { diffTrees, hashTree } from '../scripts/ci/check-reproducible-build.js';
+import { missingFromSbom, sbomComponents } from '../scripts/ci/check-sbom.js';
 
 async function withTemp<T>(run: (root: string) => Promise<T>): Promise<T> {
   const root = await mkdtemp(join(tmpdir(), 'ontrack-ci-checks-'));
@@ -174,4 +175,31 @@ test('the packed size check needs exactly one tarball and compares it with the b
 test('a changed checkout lists each path that git reports', () => {
   assert.deepEqual(dirtyPaths(''), []);
   assert.deepEqual(dirtyPaths(' M src/cli.ts\n?? new file.txt\n'), ['src/cli.ts', 'new file.txt']);
+});
+
+test('a bill of materials must list every production package at its installed version', () => {
+  const document = {
+    bomFormat: 'CycloneDX',
+    components: [
+      { name: 'zod', version: '4.6.7' },
+      { group: '@opentui', name: 'core', version: '0.5.14' },
+      { name: '@opentui/react', version: '0.5.14' },
+      { name: 'unversioned' },
+    ],
+  };
+  assert.deepEqual(
+    [...sbomComponents(document)],
+    ['zod@4.6.7', '@opentui/core@0.5.14', '@opentui/react@0.5.14'],
+  );
+  assert.deepEqual(
+    missingFromSbom(document, [
+      { name: 'zod', version: '4.6.7' },
+      { name: '@opentui/core', version: '0.5.14' },
+      { name: 'zod', version: '4.0.0' },
+      { name: 'react', version: '19.3.0' },
+    ]),
+    ['zod@4.0.0', 'react@19.3.0'],
+  );
+  assert.throws(() => sbomComponents({ components: [] }), /Not a CycloneDX document/);
+  assert.throws(() => sbomComponents({ bomFormat: 'CycloneDX' }), /Not a CycloneDX document/);
 });

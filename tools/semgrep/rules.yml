@@ -1,0 +1,96 @@
+# Rules specific to this repository. Each one records a decision or a bug this
+# project has already paid for. Test cases live beside this file in rules.ts:
+# a line marked `ruleid:` must be reported and a line marked `ok:` must not.
+# `semgrep --test tools/semgrep` runs them; path filters do not apply there.
+rules:
+  - id: no-bun-spawn-sync
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      Bun.spawnSync is banned. On Bun 1.3.14 a child started with Bun.spawn
+      soon after a Bun.spawnSync can have its exit dropped, and the caller
+      then waits forever (this hung CI). Use Bun.spawn and await `exited`.
+    pattern: Bun.spawnSync(...)
+
+  - id: no-dynamic-code
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      eval and new Function run text as code. Nothing in this CLI needs that,
+      and server responses must never reach it.
+    paths:
+      include: [/src/]
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+
+  - id: no-shell-commands
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      Start a process with an argument list (spawn / execFile / Bun.spawn),
+      never through a shell: a server-provided name in a shell string is
+      command injection.
+    paths:
+      include: [/src/]
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: $CP.exec(...)
+              - pattern: $CP.execSync(...)
+          - metavariable-regex:
+              metavariable: $CP
+              regex: ^(childProcess|child_process|cp)$
+      - pattern: |
+          import { ..., exec, ... } from 'node:child_process'
+      - pattern: |
+          import { ..., execSync, ... } from 'node:child_process'
+      - pattern: '{..., shell: true, ...}'
+
+  - id: no-disabled-tls-verification
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      TLS verification must stay on: the session token travels on this
+      connection.
+    pattern-either:
+      - pattern: '{..., rejectUnauthorized: false, ...}'
+      - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = $X
+      - pattern: process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = $X
+
+  - id: no-credential-in-output
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      A credential must not be written to the terminal or a log. Print that it
+      exists, or pass the text through the redactor.
+    paths:
+      include: [/src/]
+    patterns:
+      - pattern-either:
+          - pattern: console.$METHOD(..., $OBJ.$SECRET, ...)
+          - pattern: console.$METHOD(..., `...${$OBJ.$SECRET}...`, ...)
+          - pattern: process.$STREAM.write(..., $OBJ.$SECRET, ...)
+          - pattern: process.$STREAM.write(`...${$OBJ.$SECRET}...`, ...)
+      - metavariable-regex:
+          metavariable: $SECRET
+          regex: ^(authToken|auth_token|refreshToken|refresh_token|password|passcode)$
+
+  - id: fetch-only-through-the-client
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      Network requests go through the API client (src/lib/api.ts), which
+      applies the timeout, the retry policy and the error mapping. A new
+      direct fetch needs a reason and an entry in this rule's exclude list.
+    paths:
+      include: [/src/]
+      exclude:
+        - /src/lib/api.ts
+        # Public, unauthenticated discovery of the server's own assets.
+        - /src/lib/discovery.ts
+        # Version probe of a local browser process.
+        - /src/lib/lightpanda-provider.ts
+    pattern-either:
+      - pattern: fetch(...)
+      - pattern: globalThis.fetch(...)

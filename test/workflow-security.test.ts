@@ -452,3 +452,43 @@ test('the packed tarball is installed and run on every supported operating syste
   assert.match(install, /bun install -g "\$PWD"\/artifacts\/\*\.tgz/);
   assert.match(install, /ontrack agent list/);
 });
+
+test('the Security scans gate always runs and needs every scanner', async () => {
+  const workflow = await readFile(new URL('security.yml', workflowRoot), 'utf8');
+  const gate = jobBlock(workflow, 'gate');
+  const scanners = jobIds(workflow).filter((job) => job !== 'gate');
+  assert.deepEqual(scanners, ['secrets', 'vulnerabilities', 'trivy', 'semgrep', 'sbom']);
+  assert.match(gate, new RegExp(`needs: \\[${scanners.join(', ')}\\]\n`));
+  assert.match(gate, /if: always\(\)/);
+  assert.match(gate, /name: Security scans\n/);
+});
+
+test('every scanner binary is pinned to a version and a SHA-256', async () => {
+  const installer = await readFile(
+    new URL('../scripts/ci/install-security-tools.sh', import.meta.url),
+    'utf8',
+  );
+  const downloads = installer.match(/fetch "https:[^"]+" \\\n\s+"[^"]+"/g) ?? [];
+  assert.equal(downloads.length, 4);
+  for (const download of downloads) {
+    assert.match(download, /releases\/download\/v\d+\.\d+\.\d+\//, download);
+    assert.match(download, /"[0-9a-f]{64}"$/, download);
+  }
+  const workflow = await readFile(new URL('security.yml', workflowRoot), 'utf8');
+  // Semgrep and its community rules are pinned in the workflow itself.
+  assert.match(workflow, /pipx install semgrep==\d+\.\d+\.\d+\n/);
+  assert.match(workflow, /SEMGREP_RULES_COMMIT: [0-9a-f]{40}\n/);
+  assert.doesNotMatch(workflow, /--config (?:p\/|auto)/);
+});
+
+test('the secret scan reads every commit', async () => {
+  const workflow = await readFile(new URL('security.yml', workflowRoot), 'utf8');
+  assert.match(jobBlock(workflow, 'secrets'), /fetch-depth: 0\n/);
+});
+
+test('Scorecard runs only on the default branch with no default token permissions', async () => {
+  const workflow = await readFile(new URL('scorecard.yml', workflowRoot), 'utf8');
+  assert.match(workflow, /\npermissions: \{\}\n/);
+  assert.doesNotMatch(workflow, /pull_request/);
+  assert.match(workflow, /publish_results: true/);
+});

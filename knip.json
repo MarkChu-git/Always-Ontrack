@@ -1,5 +1,6 @@
 {
   "$schema": "./node_modules/knip/schema.json",
   "ignoreBinaries": ["uv", "graphify", "gitnexus"],
-  "include": ["files", "dependencies", "devDependencies", "unlisted", "unresolved", "binaries"]
+  "include": ["files", "dependencies", "devDependencies", "unlisted", "unresolved", "binaries"],
+  "ignore": ["tools/semgrep/rules.ts"]
 }
