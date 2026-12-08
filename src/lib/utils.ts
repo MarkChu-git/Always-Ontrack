@@ -668,7 +668,7 @@ export function isHeadlessServerEnvironment(
     }
   }
 
-  return !Boolean(streams.stdin.isTTY && streams.stdout.isTTY);
+  return !(streams.stdin.isTTY && streams.stdout.isTTY);
 }
 
 export type LoginMode = 'manual' | 'auto';

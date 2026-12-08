@@ -34,6 +34,16 @@
     "package:verify": "bun scripts/pack-and-verify.ts",
     "audit:check": "bun scripts/check-audit.ts",
     "typecheck": "tsc --noEmit",
+    "lint": "vp lint --deny-warnings",
+    "fmt": "vp fmt",
+    "fmt:check": "vp fmt --check",
+    "lint:unused": "knip --no-progress",
+    "lint:architecture": "bun scripts/ci/check-architecture.ts",
+    "lint:licenses": "bun scripts/ci/check-licenses.ts",
+    "lint:docs": "bun scripts/ci/check-doc-links.ts",
+    "build:reproducible": "bun scripts/ci/check-reproducible-build.ts",
+    "package:size": "bun scripts/ci/check-package-size.ts",
+    "tree:clean": "bun scripts/ci/check-clean-tree.ts",
     "test:regressions": "bun test test/regressions",
     "test:regressions:deep": "bun test test/regressions --timeout 600000",
     "test:e2e": "bun test test/e2e",
@@ -75,8 +85,11 @@
   "devDependencies": {
     "@types/node": "^26.6.3",
     "@types/react": "^19.3.0",
+    "dependency-cruiser": "18.9.0",
     "fast-check": "4.11.0",
-    "typescript": "7.0.2"
+    "knip": "6.49.0",
+    "typescript": "7.0.2",
+    "vite-plus": "1.8.0"
   },
   "keywords": [
     "ontrack",

@@ -23,7 +23,8 @@ export interface MockReply {
 }
 
 /** A canned JSON payload, or a function of the request; `null` answers 404. */
-export type MockRoute = unknown | ((request: MockRequest) => MockReply | null | Promise<MockReply | null>);
+/** A JSON body, or a function of the request: `(request) => MockReply | null`, possibly async. */
+export type MockRoute = unknown;
 
 export interface MockOnTrack {
   server: Server;
@@ -102,7 +103,7 @@ export async function startMockOnTrack(
       const route = Object.hasOwn(routes, key) ? routes[key] : null;
       const reply: MockReply | null =
         typeof route === 'function'
-          ? await (route as (request: MockRequest) => MockReply | null)(request)
+          ? await (route as (request: MockRequest) => MockReply | null | Promise<MockReply | null>)(request)
           : route === null
             ? null
             : { json: route };

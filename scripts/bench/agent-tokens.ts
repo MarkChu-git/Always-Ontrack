@@ -119,7 +119,9 @@ if (import.meta.main) {
   const row = (label: string, was: number, now: number): string =>
     `${label.padEnd(20)} ${String(was).padStart(8)} ${String(now).padStart(8)} ${`${(100 * (1 - now / was)).toFixed(0)}%`.padStart(6)} ${String(Math.round(was / 4)).padStart(9)} ${String(Math.round(now / 4)).padStart(9)}`;
   console.log(`${'step'.padEnd(20)} ${'before B'.padStart(8)} ${'after B'.padStart(8)} ${'saved'.padStart(6)} ${'~tok was'.padStart(9)} ${'~tok now'.padStart(9)}`);
-  before.forEach((step, index) => console.log(row(step.label, step.bytes, after[index]!.bytes)));
+  before.forEach((step, index) => {
+    console.log(row(step.label, step.bytes, after[index]!.bytes));
+  });
   console.log(row('whole session', total(before), total(after)));
   process.exit(0);
 }

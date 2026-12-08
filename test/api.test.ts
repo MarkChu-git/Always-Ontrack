@@ -1145,7 +1145,7 @@ test('updateTaskStatus PUTs the trigger and returns the resulting entity status'
   mockFetch(async (input, init) => {
     requestedUrl = String(input);
     assert.equal(init?.method, 'PUT');
-    assert.equal((init?.headers as Record<string, string>)['Auth-Token'], 'token-123');
+    assert.equal((init?.headers as Record<string, string> | undefined)?.['Auth-Token'], 'token-123');
     requestedBody = JSON.parse(String(init?.body));
     return new Response(JSON.stringify({ status: 'need_help' }), {
       status: 200,

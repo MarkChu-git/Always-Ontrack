@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join, } from 'node:path';
 import { test } from 'bun:test';
 import { runCli as runSharedCli, type CliResult } from './support/cli.ts';
 import { sendJson, startMockServer } from './support/mock-ontrack.ts';

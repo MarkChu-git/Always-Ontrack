@@ -44,3 +44,4 @@ npm-debug.log*
 
 # Files fetched by scripts/smoke-real.mjs against a live OnTrack session.
 /downloads-smoke
+.depcruise/

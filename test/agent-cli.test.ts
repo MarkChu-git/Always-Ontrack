@@ -1538,7 +1538,7 @@ test("agent call plan.show replays definition-first planner fixtures and matches
     const beyondData = JSON.parse(beyond.stdout).data as Record<string, unknown>;
     assert.equal(beyondData.count, 2);
     assert.equal(
-      ((beyondData.tasks as Array<Record<string, unknown>>)[1] ?? {}).visibility,
+      (beyondData.tasks as Array<Record<string, unknown>>)[1]?.visibility,
       "beyond_target",
     );
 
@@ -1550,7 +1550,7 @@ test("agent call plan.show replays definition-first planner fixtures and matches
     const legacyPlans = JSON.parse(legacy.stdout) as Array<Record<string, unknown>>;
     assert.equal(legacyPlans.length, 1);
     assert.equal(
-      (legacyPlans[0]?.reference as Record<string, unknown>).taskDefinitionId,
+      (legacyPlans[0]?.reference as Record<string, unknown> | undefined)?.taskDefinitionId,
       3001,
     );
     assert.equal("task_definition_id" in (legacyPlans[0] ?? {}), false);

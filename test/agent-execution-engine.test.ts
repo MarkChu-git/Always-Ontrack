@@ -153,6 +153,8 @@ test('engine ends a stream silently when its cancellation signal is aborted', as
       },
       input: z.object({}).strict(),
       output: z.object({ value: z.string() }).strict(),
+      // A stream that ends by cancellation yields nothing.
+      // oxlint-disable-next-line require-yield
       stream: async function* (_input, context) {
         started();
         await new Promise<void>((resolve) => {

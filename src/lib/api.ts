@@ -417,7 +417,7 @@ async function readRangedDownload(
   firstResponse: Response,
 ): Promise<DownloadResult> {
   const firstRange = parseContentRange(firstResponse.headers.get('content-range'));
-  if (!firstRange || firstRange.start !== 0) {
+  if (firstRange?.start !== 0) {
     throw new Error('Remote returned a partial download without a valid Content-Range header.');
   }
   if (firstRange.total > MAX_DOWNLOAD_BYTES) {

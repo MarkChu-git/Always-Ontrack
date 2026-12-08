@@ -213,7 +213,7 @@ function isStaticExpressionBoundary(character: string | undefined): boolean {
 /** Reconstruct a path assembled only from quoted strings and identifier members. */
 function readConcatenatedPath(source: string, start: number): ParsedString | null {
   const first = readQuotedString(source, start);
-  if (!first || !first.value.startsWith('/')) {
+  if (!first?.value.startsWith('/')) {
     return null;
   }
 
@@ -423,10 +423,10 @@ function contextKeyForParameter(
   }
 
   const prefix = template.slice(0, parameterOffset);
-  if (/\/projects\/$/.test(prefix)) {
+  if (prefix.endsWith('/projects/')) {
     return 'projectId';
   }
-  if (/\/units\/$/.test(prefix)) {
+  if (prefix.endsWith('/units/')) {
     return 'unitId';
   }
   if (/\/(?:task_def_id|task_definitions)\/$/.test(prefix)) {

@@ -711,7 +711,7 @@ async function promptTaskSelectorFromTaskList(options: {
     return null;
   }
 
-  let tasks = (selectedProject.tasks || []).filter((task) =>
+  const tasks = (selectedProject.tasks || []).filter((task) =>
     Boolean(getTaskAbbreviation(task) || getTaskDefinitionId(task)),
   );
   const unitCode = selectedProject.unit?.code ?? '-';
@@ -1477,7 +1477,7 @@ const TUTOR_ONLY_STATUSES: ReadonlySet<string> = new Set([
 /** Parse and validate the requested student status transition. */
 function parseStudentStatusTrigger(raw: string | undefined): StudentStatusTrigger {
   const validList = STUDENT_STATUS_TRIGGERS.join(', ');
-  if (!raw || !raw.trim()) {
+  if (!raw?.trim()) {
     throw new Error(`task set-status requires --status (${validList}).`);
   }
   const value = raw.trim().toLowerCase();

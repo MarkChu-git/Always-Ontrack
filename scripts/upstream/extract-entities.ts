@@ -207,7 +207,7 @@ export function extractRoutes(source: string, file: string, wanted: readonly str
       return;
     }
     if (!inParams) return;
-    const param = line.match(/^\s*(requires|optional) :(\w+)(?:, type: ([\w:\[\]]+))?/);
+    const param = line.match(/^\s*(requires|optional) :(\w+)(?:, type: ([\w:[\]]+))?/);
     if (param) {
       params.push({ name: param[2], type: param[3] ?? null, required: param[1] === 'requires' });
     }
@@ -268,7 +268,7 @@ function extractAuth(apiRoot: string): UpstreamSnapshot['auth'] {
   return {
     accessTokenExpirySeconds: rubySeconds(must(config.match(/DF_ACCESS_TOKEN_EXPIRY_SECONDS', (.*?)\)/), 'access token expiry')[1]),
     refreshTokenExpirySeconds: rubySeconds(must(config.match(/DF_REFRESH_TOKEN_EXPIRY_SECONDS', (.*?)\)/), 'refresh token expiry')[1]),
-    failureStatuses: [...new Set([...authenticated.matchAll(/error!\(.*?, (\d{3})\)/g)].map((found) => Number(found[1])))].sort(),
+    failureStatuses: [...new Set([...authenticated.matchAll(/error!\(.*?, (\d{3})\)/g)].map((found) => Number(found[1])))].sort((a, b) => a - b),
     refreshCookieNames: [...new Set([...refreshCookie.matchAll(/cookies\[:(\w+)\] = \{/g)].map((found) => found[1]))].sort(),
     refreshCookiePath: must(refreshCookie.match(/path: '([^']+)'/), 'refresh cookie path')[1],
   };

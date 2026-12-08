@@ -85,7 +85,7 @@ const TRUST_VALUES = new Set<ContractTrust>([
 const RISK_VALUES = new Set<ContractRisk>(['read-only', 'identity-sensitive', 'write', 'unknown']);
 const SAFE_ENUM_FIELDS = new Set(['method', 'risk', 'role', 'source', 'status', 'trust', 'type']);
 const SENSITIVE_STRING_PATTERN =
-  /(?:bearer\s+[a-z0-9._~+\/-]+|basic\s+[a-z0-9+\/=._~-]{8,}|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|(?:\+?\d(?:[\s().-]*\d){9,})|-----begin(?: [a-z0-9]+)* private key-----|(?:gh[pousr]|github_pat)_[a-z0-9_]{20,}|sk-[a-z0-9_-]{16,}|xox[baprs]-[a-z0-9-]{10,}|akia[0-9a-z]{16}|eyj[a-z0-9_-]{8,}\.[a-z0-9_-]{8,}\.[a-z0-9_-]{8,})/i;
+  /(?:bearer\s+[a-z0-9._~+/-]+|basic\s+[a-z0-9+/=._~-]{8,}|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|(?:\+?\d(?:[\s().-]*\d){9,})|-----begin(?: [a-z0-9]+)* private key-----|(?:gh[pousr]|github_pat)_[a-z0-9_]{20,}|sk-[a-z0-9_-]{16,}|xox[baprs]-[a-z0-9-]{10,}|akia[0-9a-z]{16}|eyj[a-z0-9_-]{8,}\.[a-z0-9_-]{8,}\.[a-z0-9_-]{8,})/i;
 const PERSON_IDENTITY_CONTAINERS = new Set([
   'account',
   'accounts',
@@ -424,9 +424,9 @@ function collectUnsafePayload(
     return;
   }
   if (Array.isArray(value)) {
-    value.forEach((item, index) =>
-      collectUnsafePayload(item, `${path}[${index}]`, errors, parentKey, identityContext),
-    );
+    value.forEach((item, index) => {
+      collectUnsafePayload(item, `${path}[${index}]`, errors, parentKey, identityContext);
+    });
     return;
   }
   if (isRecord(value)) {
@@ -499,9 +499,9 @@ function collectUnsafeShapeEnums(
     return;
   }
   if (shape.type === 'array') {
-    shape.items.forEach((item, index) =>
-      collectUnsafeShapeEnums(item, `${path}.items[${index}]`, errors),
-    );
+    shape.items.forEach((item, index) => {
+      collectUnsafeShapeEnums(item, `${path}.items[${index}]`, errors);
+    });
     return;
   }
   if (shape.enum) {

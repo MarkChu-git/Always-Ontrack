@@ -162,7 +162,7 @@ test('decryptFromBrowser rejects malformed envelopes and payloads', async () => 
     authToken: 'token-123',
     username: 'student1',
   });
-  const tampered: RelayEnvelope = { ...good, ct: good.ct.slice(0, -4) + 'AAAA' };
+  const tampered: RelayEnvelope = { ...good, ct: `${good.ct.slice(0, -4)}AAAA` };
   assert.equal(await decryptFromBrowser(session.privateKey, tampered), null);
 });
 

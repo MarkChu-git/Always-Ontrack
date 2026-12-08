@@ -68,7 +68,7 @@ function nonEmptyStringValue(value: unknown): string | undefined {
 }
 
 function hasOwnField(row: Record<string, unknown>, field: string): boolean {
-  return Object.prototype.hasOwnProperty.call(row, field);
+  return Object.hasOwn(row, field);
 }
 
 /** Read paired prerequisite IDs without treating malformed aliases as absent. */

@@ -78,7 +78,7 @@ const RULES: ReadonlyArray<readonly [string, (spec: AgentCommandSpec) => void]> 
     for (const [name, field] of Object.entries(spec.input_fields)) {
       if (field.minimum !== undefined && field.maximum !== undefined) assert.ok(field.minimum <= field.maximum, name);
       if (field.minimum !== undefined || field.maximum !== undefined) assert.equal(field.type, 'integer', name);
-      if (/_id$/.test(name) && field.minimum !== undefined) assert.equal(field.minimum, 1, name);
+      if (name.endsWith('_id') && field.minimum !== undefined) assert.equal(field.minimum, 1, name);
     }
   }],
   ['it declares an output schema', (spec) => assert.ok(Object.keys(spec.output_schema).length > 0)],

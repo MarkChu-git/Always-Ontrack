@@ -140,7 +140,7 @@ test('a paired credential is kept when verification cannot reach the server', as
 
 test('a paired credential OnTrack rejects is retried through the /auth exchange', async () => {
   const calls = mockFetch((url) =>
-    /\/api\/projects$/.test(url)
+    url.endsWith('/api/projects')
       ? jsonResponse({ error: 'unauthorized' }, 401)
       : exchangeResponse(),
   );

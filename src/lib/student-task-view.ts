@@ -452,7 +452,7 @@ export function buildStudentTaskRows(
   options: BuildStudentTaskViewOptions = {},
 ): StudentTaskRow[] {
   return buildStudentTaskViews(projects, options).map((view) => ({
-    ...(view.instance ?? {}),
+    ...view.instance,
     taskDefinitionId: view.reference.taskDefinitionId,
     task_definition_id: view.reference.taskDefinitionId,
     taskInstanceId: view.taskInstanceId,
