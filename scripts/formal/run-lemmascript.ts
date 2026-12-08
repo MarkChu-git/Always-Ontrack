@@ -5,7 +5,7 @@
  *
  *   bun scripts/formal/run-lemmascript.ts [--no-mutants]
  *
- * Needs `dafny` (4.11) on PATH. LSC overrides the pinned `lsc` command.
+ * Needs `dafny` (4.11) on PATH.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -14,13 +14,7 @@ import { join } from 'node:path';
 // The newest release older than the repository's seven-day minimum release age.
 const LEMMASCRIPT_VERSION = '0.6.16';
 const root = join(import.meta.dir, '..', '..');
-const lsc = process.env.LSC?.split(' ') ?? [
-  'npx',
-  '--yes',
-  '-p',
-  `lemmascript@${LEMMASCRIPT_VERSION}`,
-  'lsc',
-];
+const lsc = ['npx', '--yes', '-p', `lemmascript@${LEMMASCRIPT_VERSION}`, 'lsc'];
 
 const FILES = [
   'src/lib/command-input.ts',
