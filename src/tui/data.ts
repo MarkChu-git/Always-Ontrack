@@ -15,7 +15,7 @@ import {
   loadProjectsWithTaskMetadata,
 } from '../lib/project-catalogue';
 import { buildStudentTaskViews, type StudentTaskView } from '../lib/student-task-view';
-import type { UnitSummary } from '../lib/types';
+import type { SessionData, UnitSummary } from '../lib/types';
 import { redactSensitiveText, normalizeBaseUrl } from '../lib/utils';
 import { toWhoAmIView, type WhoAmIView } from '../lib/whoami';
 import type { TaskStatus, TuiTask, UploadSlot } from './tasks';
@@ -138,6 +138,21 @@ function uploadSlots(view: StudentTaskView): UploadSlot[] {
         : key;
     return [{ key, name }];
   });
+}
+
+/** The saved session once the broker confirms it is fresh, without ever prompting. */
+export async function readySession(
+  reportDiagnostic: AuthDiagnosticSink,
+): Promise<SessionData | null> {
+  const broker = createOnTrackAuthBroker(
+    { baseUrl: normalizeBaseUrl() },
+    { reportDiagnostic },
+  );
+  const auth = await broker.ensure({
+    minTtlSeconds: DEFAULT_AUTH_MIN_TTL_SECONDS,
+    interaction: 'never',
+  });
+  return auth.status === 'ready' ? broker.currentSession() : null;
 }
 
 export function createOnTrackTaskLoader(

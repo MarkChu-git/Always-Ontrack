@@ -3,6 +3,7 @@ import { AgentProtocolError } from './agent-protocol.js';
 import {
   contractAliasedArray as aliasedArray,
   contractAliasedValue as aliasedValue,
+  contractBoolean as booleanValue,
   contractNonNegativeInteger as nonNegativeInteger,
   contractPositiveInteger as positiveInteger,
   contractProjectUnit,
@@ -22,13 +23,6 @@ import type {
 export interface AgentProjectUnitSource {
   readProject(projectId: number, signal?: AbortSignal): Promise<unknown>;
   readUnit(unitId: number, signal?: AbortSignal): Promise<unknown>;
-}
-
-function booleanValue(value: unknown, context: string): boolean {
-  if (typeof value !== 'boolean') {
-    remoteFailure(`OnTrack returned an invalid ${context}.`);
-  }
-  return value;
 }
 
 function invalidArgument(summary: string): never {

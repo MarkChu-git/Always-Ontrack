@@ -7,7 +7,7 @@ import {
   agentPlanDateSchema,
   agentRfc3339TimestampSchema,
 } from './agent-commands.js';
-import type { PlanDateKind, PlanDateSource, PlanDateValue } from './planner.js';
+import type { PlanDateKind, PlanDateValue } from './planner.js';
 import {
   AGENT_SAFE_TEXT_PATTERN,
   contractNonNegativeInteger as nonNegativeInteger,
@@ -25,7 +25,6 @@ const MAX_AGENT_WATCH_EVENTS = 800;
 const MAX_AGENT_STREAM_FRAME_BYTES = 512 * 1024;
 
 export type AgentWatchDateKind = PlanDateKind;
-export type AgentWatchDateSource = PlanDateSource;
 export type AgentWatchDate = Omit<PlanDateValue, 'value'> & {
   readonly value: string | null;
 };

@@ -1,4 +1,10 @@
-import type { StudentTaskReference, StudentTaskView } from './student-task-view.js';
+import {
+  integerValue,
+  recordValue,
+  stringValue,
+  type StudentTaskReference,
+  type StudentTaskView,
+} from './student-task-view.js';
 
 export type PlanDateSource = 'personal' | 'grade_default' | 'unit_default' | 'missing';
 export type PlanDateKind = 'start' | 'target' | 'feedback_deadline';
@@ -50,20 +56,6 @@ export interface PlannerMutation {
     target_start_date: string;
     target_due_date: string;
   };
-}
-
-function recordValue(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === 'object' && value !== null
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
-
-function integerValue(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isInteger(value) ? value : undefined;
-}
-
-function stringValue(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
 function dateFrom(

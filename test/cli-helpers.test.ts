@@ -1,6 +1,5 @@
 import { test } from 'bun:test';
 import assert from 'node:assert/strict';
-import { resolve } from 'node:path';
 import type { FeedbackItem, ProjectSummary } from '../src/lib/types.js';
 import {
   buildPdfFilename,
@@ -14,7 +13,6 @@ import {
   parseTaskBatchSelectorArgs,
   parseTaskSelectorArgs,
   parseUploadFileSpecs,
-  resolveDownloadDir,
   resolveTaskBatchSelector,
   resolveTaskSelector,
   sortFeedbackItems,
@@ -244,15 +242,12 @@ test('resolveTaskSelector derives an uninstantiated task from unit definitions',
   assert.equal(resolved.abbr, 'P1');
 });
 
-test('buildPdfFilename and resolveDownloadDir follow defaults', () => {
+test('buildPdfFilename follows defaults', () => {
   const filename = buildPdfFilename('FIT2004', 'T1', 'task');
   assert.equal(filename, 'FIT2004_T1_task.pdf');
 
   const sanitized = buildPdfFilename('FIT 2004', 'Task 1', 'submission');
   assert.equal(sanitized, 'FIT_2004_Task_1_submission.pdf');
-
-  const outDir = resolveDownloadDir(undefined, '/tmp/workspace');
-  assert.equal(outDir, resolve('/tmp/workspace/downloads'));
 });
 
 test('buildTaskResourceFilename follows the OnTrack student download naming contract', () => {

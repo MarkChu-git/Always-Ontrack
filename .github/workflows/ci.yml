@@ -2,7 +2,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [master]
+    # claude/** bases are stacked pull requests: each one targets the branch
+    # below it, and still needs the full CI before it reaches master.
+    branches: [master, 'claude/**']
   push:
     branches: [master]
   merge_group:

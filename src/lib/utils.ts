@@ -1,7 +1,6 @@
 import { createInterface } from 'node:readline/promises';
 import { stdin as input, stdout as output } from 'node:process';
 import { spawn } from 'node:child_process';
-import { resolve } from 'node:path';
 import type {
   FeedbackItem,
   ProjectSummary,
@@ -1165,8 +1164,6 @@ export function isStaffLikeRole(role?: string): boolean {
   return ['tutor', 'convenor', 'admin', 'auditor'].includes(normalized);
 }
 
-export const DEFAULT_DOWNLOAD_DIR = './downloads';
-
 /** Check a cumulative byte budget without overflowing an intermediate sum. */
 export function exceedsByteBudget(
   usedBytes: number,
@@ -1210,12 +1207,6 @@ export function buildTaskResourceFilename(
   const safeTask = sanitizeFilenamePart(abbr, 'task').slice(0, 80);
   const safeExt = /^\.[A-Za-z0-9]{1,10}$/.test(extension) ? extension : '.zip';
   return `${safeUnit}-${safeTask}-TaskResources${safeExt}`;
-}
-
-/** Resolve download directory from user override or default location. */
-export function resolveDownloadDir(outDir?: string, cwd: string = process.cwd()): string {
-  const target = outDir?.trim() ? outDir : DEFAULT_DOWNLOAD_DIR;
-  return resolve(cwd, target);
 }
 
 /** Ensure output directory exists, then persist binary PDF bytes to disk. */

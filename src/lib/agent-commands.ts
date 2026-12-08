@@ -49,7 +49,6 @@ export const agentProjectsListOutputSchema = z
     projects: z.array(agentProjectDirectoryItemSchema).max(200),
   })
   .strict();
-export type AgentProjectsListInput = z.output<typeof agentProjectsListInputSchema>;
 export type AgentProjectsListOutput = z.output<typeof agentProjectsListOutputSchema>;
 
 export const agentUnitShowInputSchema = z
