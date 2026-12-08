@@ -46,7 +46,10 @@ function parseLineHit(line: string): number | undefined {
   return Number.isFinite(hit) && hit >= 0 ? hit : undefined;
 }
 
-export function parseLcov(lcov: string, excludedPaths: string[] = []): CoverageSummary {
+export function parseLcov(
+  lcov: string,
+  excludedPaths: string[] = [],
+): CoverageSummary {
   const exclusions = new Set(excludedPaths);
   let coveredLines = 0;
   let totalLines = 0;
@@ -181,7 +184,9 @@ export function parseCoverageThresholds(value: unknown): CoverageThresholds {
         !entry.endsWith('.ts'),
     )
   ) {
-    throw new Error('coverage exclude entries must be exact repository-relative TypeScript paths');
+    throw new Error(
+      'coverage exclude entries must be exact repository-relative TypeScript paths',
+    );
   }
   return {
     lines: assertThreshold(thresholds.lines, 'lines'),
@@ -190,10 +195,7 @@ export function parseCoverageThresholds(value: unknown): CoverageThresholds {
   };
 }
 
-export function evaluateCoverage(
-  summary: CoverageSummary,
-  thresholds: CoverageThresholds,
-): CoverageEvaluation {
+export function evaluateCoverage(summary: CoverageSummary, thresholds: CoverageThresholds): CoverageEvaluation {
   const failures = (['lines', 'functions'] as const)
     .filter((metric) => summary[metric].percentage < thresholds[metric])
     .map(
@@ -207,25 +209,14 @@ export function evaluateCoverage(
 export async function checkCoverage(
   lcovPath: string,
   thresholdPath: string,
-): Promise<{
-  summary: CoverageSummary;
-  thresholds: CoverageThresholds;
-  evaluation: CoverageEvaluation;
-}> {
-  const [lcov, rawThresholds] = await Promise.all([
-    readFile(lcovPath, 'utf8'),
-    readFile(thresholdPath, 'utf8'),
-  ]);
+): Promise<{ summary: CoverageSummary; thresholds: CoverageThresholds; evaluation: CoverageEvaluation }> {
+  const [lcov, rawThresholds] = await Promise.all([readFile(lcovPath, 'utf8'), readFile(thresholdPath, 'utf8')]);
   const thresholds = parseCoverageThresholds(JSON.parse(rawThresholds) as unknown);
   const summary = parseLcov(lcov, thresholds.exclude ?? []);
   return { summary, thresholds, evaluation: evaluateCoverage(summary, thresholds) };
 }
 
-function formatMetric(
-  name: keyof CoverageSummary,
-  metric: CoverageMetric,
-  threshold: number,
-): string {
+function formatMetric(name: keyof CoverageSummary, metric: CoverageMetric, threshold: number): string {
   return `${name}: ${metric.percentage.toFixed(2)}% (${metric.covered}/${metric.total}), required ${threshold.toFixed(2)}%`;
 }
 
