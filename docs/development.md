@@ -36,6 +36,10 @@ system and architecture that built it. CI builds one per system and keeps it as
 a workflow artifact for three days; releases and npm still ship `dist/` only.
 Bun 1.5 marks ahead-of-time compilation as experimental.
 
+Unlike `dist/cli.js`, which Bun runs, the executable does not read `.env` or
+`bunfig.toml` from the current directory. Set `ONTRACK_*` variables in the
+environment.
+
 ### Run tests
 
 ```bash
@@ -118,7 +122,7 @@ Validation tiers. CI and the release workflow run these same scripts:
 
 ```bash
 bun run verify:fast   # after each change: both typechecks and the test suite
-bun run verify        # before a release: every CI gate except GitNexus, the audit and the workflow scanners
+bun run verify        # before a release: skill lock, types, tests, coverage, TUI, build and package
 bun run verify:graph  # GitNexus graph checks; needs the global GitNexus 1.6.9
 bun run audit:check   # full dependency audit; --base <commit> fails only on new advisories
 ```
@@ -153,7 +157,7 @@ are 80% lines and 80% functions.
 
 Lightpanda is an explicit, local-only, credential-free experiment. It is enabled only when all
 of the following are true: `ONTRACK_BROWSER=lightpanda`,
-`ONTRACK_EXPERIMENTAL_LIGHTPANDA=1`, an absolute
+`ONTRACK_EXPERIMENTAL_LIGHTPANDA=1`, and an absolute
 `ONTRACK_LIGHTPANDA_PATH`. The provider starts a local
 Lightpanda process with a minimal environment and an OS-assigned loopback CDP
 endpoint. It validates both the reviewed executable and the returned endpoint

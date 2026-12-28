@@ -39,6 +39,7 @@ OnTrack CLI 是用 Bun 1.5.0 构建、发布到 npm 的 TypeScript CLI。从 2.5
 | `verify:fast` | `typecheck`、`typecheck:tui`、`bun test` | 开发者每次改动后 |
 | `verify` | `skills:check`、`typecheck`、`typecheck:tui`、`test:coverage`、`test:tui`、`build`、`smoke:dist`、`package:verify` | 发布前在本机运行；release job |
 | `smoke:dist` | `scripts/smoke-dist.ts`：检查构建产物的 `--help`、TUI bundle 是否存在、`schema auth.method` 与 `capabilities` 的 agent-json 输出 | CI 的 `package` job；`verify` |
+| `build:native`、`smoke:native` | 用 `bun compile` 把 `dist/cli.js` 编译成 `native/` 下的可执行文件；把它复制到空目录，检查 Agent 输出与 TUI | CI 的 `native` job |
 | `package:verify` | `scripts/pack-and-verify.ts`：运行 `bun pm pack --ignore-scripts` 后用 `verify-package.ts` 校验。设置了 `PACKAGE_OUTPUT_DIR` 就把 tgz 留在该目录（必须在包根目录之内，CI 与 release 用 `artifacts`），否则用临时目录并在结束后删除 | CI 的 `package` job；`verify`；release |
 | `verify:graph` | `gitnexus:analyze`、`gitnexus:status`、`gitnexus:check`、`gitnexus:mcp:check` | CI 的 `graph` job；release |
 | `audit:check` | `scripts/check-audit.ts`，见 §5 | CI 的 `audit` job；release |
@@ -58,6 +59,7 @@ OnTrack CLI 是用 Bun 1.5.0 构建、发布到 npm 的 TypeScript CLI。从 2.5
 | `test` | 安装 Node 与依赖 → `typecheck` 与 `typecheck:tui` → `test:coverage` → 上传 coverage | 关键路径；coverage 在失败时也上传（`if: always()`） |
 | `tui` | 安装依赖 → `test:tui` | |
 | `package` | 安装 Node 与依赖 → `build` → `smoke:dist` → `package:verify`（`PACKAGE_OUTPUT_DIR=artifacts`）→ 上传 tgz | tgz 只在成功时上传，并设置 `if-no-files-found: error` |
+| `native` | 在 Ubuntu、macOS、Windows 上各自安装 Node 与依赖 → `build:native` → `smoke:native` → 上传可执行文件 | `bun compile` 不能交叉编译；只在冒烟成功后上传 |
 | `graph` | 安装 Node 与依赖 → 全局 GitNexus 1.6.9 → `verify:graph` | 唯一使用 Bun 缓存的 job；需要完整 git 历史 |
 | `audit` | `audit:check`：PR 与 merge queue 用 `--base`，其它事件做全量审计 | 需要完整 git 历史，才能取出 base commit 的 lockfile；不需要安装依赖 |
 | `hygiene` | `skills:check` → 安装锁定版本的 actionlint 与 zizmor → `actionlint` → `zizmor` → `shellcheck` | 不需要安装依赖；见 §6 |
@@ -122,7 +124,7 @@ OnTrack CLI 是用 Bun 1.5.0 构建、发布到 npm 的 TypeScript CLI。从 2.5
 
 - PR 与 master 的 CI 没有任何 secret、写权限或 `id-token: write`，也不使用 `pull_request_target`。
 - 写权限只出现在 release 的三个 job：`create-draft-release`（contents、id-token、attestations）、`publish-npm`（id-token，`release` Environment）、`verify-registry-and-publish-release`（contents，`release` Environment）。
-- artifact 保留期：CI 的 coverage 与 tgz 为 14 天，release 的 tgz 为 30 天；GitHub Release asset 是长期记录。不上传 `node_modules`、Bun home、cookie、session、浏览器 profile、下载的文件或 `.env`。
+- artifact 保留期：CI 的 coverage 与 tgz 为 14 天，原生可执行文件为 3 天，release 的 tgz 为 30 天；GitHub Release asset 是长期记录。不上传 `node_modules`、Bun home、cookie、session、浏览器 profile、下载的文件或 `.env`。
 - 真实 OnTrack 账号只用于维护者在本机运行的只读 `smoke:real`，从不进入 GitHub Actions。
 
 ## 10. 失败时怎么处理

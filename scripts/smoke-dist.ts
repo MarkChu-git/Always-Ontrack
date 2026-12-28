@@ -53,8 +53,10 @@ async function runCli(
   command: readonly string[],
   args: readonly string[],
   env: Record<string, string>,
+  cwd?: string,
 ): Promise<string> {
   const child = Bun.spawn([...command, ...args], {
+    cwd,
     env,
     stdout: 'pipe',
     stderr: 'pipe',
@@ -65,22 +67,24 @@ async function runCli(
     new Response(child.stderr).text(),
   ]);
   if (exitCode !== 0) {
-    throw new Error(
-      `dist smoke "${args.join(' ')}" exited with code ${exitCode}: ${stderr.trim()}`,
-    );
+    throw new Error(`CLI smoke "${args.join(' ')}" exited with code ${exitCode}: ${stderr.trim()}`);
   }
   return stdout;
 }
 
 /** Run the offline checks against one CLI command line; resolves to the names of the passed checks. */
-export async function smokeCli(command: readonly string[], home: string): Promise<string[]> {
+export async function smokeCli(
+  command: readonly string[],
+  home: string,
+  cwd?: string,
+): Promise<string[]> {
   const env = distSmokeEnvironment(home);
   const passed: string[] = [];
   for (const check of cliChecks) {
     // One CLI process at a time keeps a failure's stderr readable.
-    const stdout = await runCli(command, check.args, env);
+    const stdout = await runCli(command, check.args, env, cwd);
     if (check.accepts && !check.accepts(stdout)) {
-      throw new Error(`dist smoke "${check.name}" printed unexpected output`);
+      throw new Error(`CLI smoke "${check.name}" printed unexpected output`);
     }
     passed.push(check.name);
   }

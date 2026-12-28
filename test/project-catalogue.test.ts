@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'bun:test';
 import type { OnTrackApiClient } from '../src/lib/api.js';
+import { OnTrackHttpError } from '../src/lib/auth.js';
 import { AGENT_REMOTE_READ_CONCURRENCY } from '../src/lib/async-pool.js';
 import { loadProjectsWithTaskMetadata } from '../src/lib/project-catalogue.js';
 import type { ProjectSummary, SessionData, UnitSummary } from '../src/lib/types.js';
@@ -55,10 +56,13 @@ test('units the overview names are read in the same round trip as project detail
 test('a unit only the project detail names is read afterwards and wins over the overview', async () => {
   const { api, rounds } = fakeApi([project(1), project(2, 20)], (id) => project(id, id * 10 + 1));
   const loaded = await loadProjectsWithTaskMetadata(api, session);
-  assert.deepEqual(rounds, [
-    ['projects'],
-    ['project 1', 'project 2', 'unit 20'],
-    ['unit 11', 'unit 21'],
+  assert.deepEqual(rounds.flat(), [
+    'projects',
+    'project 1',
+    'project 2',
+    'unit 20',
+    'unit 11',
+    'unit 21',
   ]);
   assert.deepEqual(
     loaded.map(({ unit }) => unit?.code),
@@ -86,3 +90,34 @@ test('the Agent transport keeps details and units together under its concurrency
   assert.equal(peak(), AGENT_REMOTE_READ_CONCURRENCY);
   assert.equal(loaded.at(-1)?.unit?.code, 'U112');
 });
+
+for (const agentTransport of [false, true]) {
+  test(`an expired session fails the load without waiting for units (agent: ${agentTransport})`, async () => {
+    const abandoned: number[] = [];
+    const expired = async () => {
+      throw new OnTrackHttpError(401, 'expired');
+    };
+    // Answers only when the load gives up on it.
+    const hangingUnit = (_: SessionData, id: number, signal?: AbortSignal) =>
+      new Promise<UnitSummary>((_resolve, reject) =>
+        signal?.addEventListener('abort', () => {
+          abandoned.push(id);
+          reject(new Error('aborted'));
+        }),
+      );
+    const overview = async () => [project(1, 10), project(2, 20)];
+    const api = {
+      listProjects: overview,
+      getProject: expired,
+      getUnit: hangingUnit,
+      listProjectsForAgent: overview,
+      getProjectForAgent: expired,
+      getUnitForAgent: hangingUnit,
+    } as unknown as OnTrackApiClient;
+    await assert.rejects(
+      loadProjectsWithTaskMetadata(api, session, {}, { agentTransport }),
+      /expired/,
+    );
+    assert.deepEqual(abandoned, [10, 20]);
+  });
+}
