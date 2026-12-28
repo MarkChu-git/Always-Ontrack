@@ -41,8 +41,39 @@ and so does your agent.
 | **See your work** | `projects`, `units`, `tasks`, `inbox`, `task show`, and a full-screen TUI when you run `ontrack` with no arguments. |
 | **Follow feedback** | `feedback list`, `feedback watch`, `watch`. |
 | **Move files** | `pdf task`, `pdf submission`, `task resources`, `submission upload`, `submission upload-new-files`. Uploads are a dry run until `--confirm`. |
-| **Drive it from an agent** | A versioned `ontrack.agent/v1` protocol with discoverable schemas, bounded output and idempotent writes. |
+| **Drive it from an agent** | [Paste one message](#use-it-with-your-coding-agent) and your agent installs it. JSON in, JSON out, and nothing is submitted until it is confirmed. |
 | **Diagnose** | `doctor`, `discover`, `discover --probe`. |
+
+## Use it with your coding agent
+
+Paste this into Claude Code, Codex, Cursor or any agent that can run commands:
+
+```text
+Install ontrack-cli, the command line for Monash OnTrack, and set it up for me.
+1. Run `bun --version`. If Bun is missing or older than 1.5.0, install or update it.
+2. Run `bun add --global ontrack-cli`, then check that `ontrack --help` works.
+3. Ask me to run `ontrack login` in my own terminal, and wait until I say it is
+   done. Never ask me for my password or MFA code.
+4. Run `ontrack agent list` to see what you can call, then list my projects.
+Do not submit files or change a task's status unless I ask you to.
+Guide: https://github.com/MarkChu-git/Always-Ontrack/blob/master/docs/agent-usage.md
+```
+
+Then just ask: "What's due this week?", "What did my tutor say about D4?",
+"Download the task sheet for P3."
+
+Your agent sends JSON and gets JSON back:
+
+```bash
+ontrack agent list                  # what it can call
+ontrack agent describe task.show    # how to call one command
+ontrack agent call projects.list --input-json '{}'
+ontrack agent call tasks.list --input-json '{"project_id":87}' \
+  --fields abbreviation,status,due_date --limit 20 --compact
+```
+
+The last line of flags keeps the output short, so it costs fewer tokens. Every
+command, with an example: [docs/agent-usage.md](docs/agent-usage.md).
 
 ## Installation
 
@@ -112,100 +143,6 @@ The shortest stable path from install to useful output.
 Running `ontrack` with no arguments opens the full-screen TUI in an interactive
 terminal. Use `ontrack welcome` for the legacy numbered launcher. End-to-end
 recipes: [docs/workflows.md](docs/workflows.md).
-
-## Agent-first usage
-
-### Native caller-first interface
-
-New Agent integrations should use the explicit caller-first surface. It accepts
-one bounded JSON object and never translates that object into human CLI flags.
-`agent call` emits exactly one `ontrack.agent/v1` envelope; `agent stream` emits
-one NDJSON envelope per bounded frame:
-
-```bash
-ontrack agent list
-ontrack agent describe task.show
-ontrack agent call auth.status --input-json '{}'
-ontrack agent call projects.list --input-json '{}'
-ontrack agent call unit.show --input-json '{"project_id":87}'
-ontrack agent call tutorials.status --input-json '{"project_id":87}'
-ontrack agent call tasks.list --input-json '{"project_id":87}'
-ontrack agent call task.show \
-  --input-json '{"project_id":87,"abbreviation":["D4"]}'
-ontrack agent call task.prerequisites \
-  --input-json '{"project_id":87,"abbreviation":"D4"}'
-ontrack agent call feedback.list \
-  --input-json '{"project_id":87,"abbreviation":"D4"}'
-ontrack agent stream feedback.watch \
-  --input-json '{"project_id":87,"abbreviation":"D4","interval_seconds":15,"history":30}'
-ontrack agent call plan.show \
-  --input-json '{"project_id":87,"include_beyond_target":false}'
-ontrack agent call submission.status \
-  --input-json '{"project_id":87,"abbreviation":"D4"}'
-ontrack agent call task.resources \
-  --input-json '{"project_id":87,"abbreviation":["D4"],"out_dir":"downloads"}'
-ontrack agent call pdf.task \
-  --input-json '{"project_id":87,"abbreviation":"D4","out_dir":"downloads"}'
-ontrack agent call pdf.submission \
-  --input-json '{"project_id":87,"abbreviation":"D4","out_dir":"downloads"}'
-```
-
-Start with `projects.list`, then use its `project_id` to inspect the matching
-`unit.show`, `tutorials.status`, and `tasks.list` projections before selecting a
-Task Definition for a task-specific read. Use `--input -` for bounded,
-non-interactive stdin.
-
-#### Native command inventory
-
-| Command | Safe projection or operation |
-| --- | --- |
-| `auth.status` | Local authentication lifecycle metadata |
-| `projects.list` | PII-minimized project directory |
-| `unit.show` | Project-scoped Student Unit View |
-| `tutorials.status` | Tutorial stream and change-policy status |
-| `tasks.list` | Project-scoped Student Task View catalogue |
-| `task.show` | Definition-first task detail |
-| `task.prerequisites` | One task's prerequisite status |
-| `feedback.list` | One task's bounded, person-free feedback timeline |
-| `feedback.watch` | Cancellable bounded feedback delta stream |
-| `task.resources` | Definition-first resource artifacts and metadata |
-| `pdf.task` | One Task Definition's task-sheet PDF artifact |
-| `pdf.submission` | One ready submission PDF artifact |
-| `plan.show` | Definition-first plan and date-source view |
-| `submission.status` | Definition-first submission lifecycle status |
-
-Every command returns a bounded, PII-minimized projection. Task-scoped reads
-use the definition-first Student Task View, so a project with an empty `tasks`
-array can still expose tasks from its unit task-definition catalogue; downloads
-validate artifacts before writing them; malformed or conflicting input aliases
-fail closed. The existing `--output agent-json` commands remain a compatibility
-Adapter for the broader command set, and bare `--json` keeps its legacy raw shape.
-
-### Discover the protocol
-
-Native callers should discover their executable surface instead of scraping help text:
-
-```bash
-ontrack agent list                    # index: inputs and row fields, no schemas
-ontrack agent describe pdf.submission # one command's full schemas
-ontrack agent list --full             # every schema at once (about 37 KB)
-```
-
-Ask only for what you will read. These flags work on every `agent call`:
-
-```bash
-# appended to the tasks.list call above
-  --fields abbreviation,status,due_date --limit 20 --compact
-```
-
-`--fields` keeps the named fields, `--limit` and `--offset` page the rows, and
-`--compact` returns rows as `{"columns":[...],"rows":[[...]]}` and leaves out
-empty envelope members. A typical session against a 40-task unit drops from
-about 77 KB of output to about 8 KB (`bun run bench:tokens`).
-
-Per-command behavior, the `ontrack.agent/v1` envelope and next actions,
-structured input, authentication, watch streams, and safe writes with
-idempotency keys: [docs/agent-usage.md](docs/agent-usage.md).
 
 ## Authentication
 

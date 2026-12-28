@@ -40,8 +40,38 @@ DDL 和导师的反馈都在 OnTrack 里。现在打开终端就能看到，也�
 | **查看学习数据** | `projects`、`units`、`tasks`、`inbox`、`task show`；不带参数运行 `ontrack` 进入全屏 TUI。 |
 | **跟踪反馈** | `feedback list`、`feedback watch`、`watch`。 |
 | **文件收发** | `pdf task`、`pdf submission`、`task resources`、`submission upload`、`submission upload-new-files`。上传默认只做预检，加 `--confirm` 才真正发送。 |
-| **交给 Agent 驱动** | 版本化的 `ontrack.agent/v1` 协议：Schema 可发现、输出有界、写操作幂等。 |
+| **交给 Agent 驱动** | [发一段话](#交给你的-coding-agent)，Agent 就会自己装好。输入输出都是 JSON，不确认就不会提交任何东西。 |
 | **排障** | `doctor`、`discover`、`discover --probe`。 |
+
+## 交给你的 coding agent
+
+把下面这段发给 Claude Code、Codex、Cursor，或任何能运行命令的 Agent：
+
+```text
+帮我安装并设置 ontrack-cli，它是 Monash OnTrack 的命令行工具。
+1. 运行 `bun --version`。没有 Bun 或版本低于 1.5.0，就先安装或升级。
+2. 运行 `bun add --global ontrack-cli`，再确认 `ontrack --help` 能用。
+3. 让我自己在终端运行 `ontrack login`，等我说登录好了再继续。
+   不要向我要密码或 MFA 验证码。
+4. 运行 `ontrack agent list` 看看你能调用什么，然后列出我的课程。
+除非我要求，不要提交文件，也不要修改任务状态。
+用法：https://github.com/MarkChu-git/Always-Ontrack/blob/master/docs/agent-usage.md
+```
+
+装好后直接问就行：“这周有什么要交？”“导师对 D4 说了什么？”“把 P3 的任务说明下载下来。”
+
+Agent 发 JSON，也收到 JSON：
+
+```bash
+ontrack agent list                  # 能调用什么
+ontrack agent describe task.show    # 某个命令怎么调用
+ontrack agent call projects.list --input-json '{}'
+ontrack agent call tasks.list --input-json '{"project_id":87}' \
+  --fields abbreviation,status,due_date --limit 20 --compact
+```
+
+最后一行的参数让输出更短，更省 token。全部命令和示例见
+[docs/agent-usage.md](docs/agent-usage.md)（英文）。
 
 ## 安装
 
@@ -108,96 +138,6 @@ bun dist/cli.js auth-method   # 或: bun run dev -- auth-method
 在交互式终端中不带参数运行 `ontrack` 会打开全屏 TUI。使用
 `ontrack welcome` 可进入旧的编号启动器。端到端流程见
 [docs/workflows.md](docs/workflows.md)（英文）。
-
-## Agent-first 使用方式
-
-### 原生 caller-first 接口
-
-新的 Agent 集成应使用显式的 caller-first 接口。它接收一个有大小上限的
-JSON object，不会把 JSON 转译成人类 CLI flag。`agent call` 在 stdout 输出恰好一个
-`ontrack.agent/v1` envelope；`agent stream` 对每个有边界 frame 输出一行 NDJSON envelope：
-
-```bash
-ontrack agent list
-ontrack agent describe task.show
-ontrack agent call auth.status --input-json '{}'
-ontrack agent call projects.list --input-json '{}'
-ontrack agent call unit.show --input-json '{"project_id":87}'
-ontrack agent call tutorials.status --input-json '{"project_id":87}'
-ontrack agent call tasks.list --input-json '{"project_id":87}'
-ontrack agent call task.show \
-  --input-json '{"project_id":87,"abbreviation":["D4"]}'
-ontrack agent call task.prerequisites \
-  --input-json '{"project_id":87,"abbreviation":"D4"}'
-ontrack agent call feedback.list \
-  --input-json '{"project_id":87,"abbreviation":"D4"}'
-ontrack agent stream feedback.watch \
-  --input-json '{"project_id":87,"abbreviation":"D4","interval_seconds":15,"history":30}'
-ontrack agent call plan.show \
-  --input-json '{"project_id":87,"include_beyond_target":false}'
-ontrack agent call submission.status \
-  --input-json '{"project_id":87,"abbreviation":"D4"}'
-ontrack agent call task.resources \
-  --input-json '{"project_id":87,"abbreviation":["D4"],"out_dir":"downloads"}'
-ontrack agent call pdf.task \
-  --input-json '{"project_id":87,"abbreviation":"D4","out_dir":"downloads"}'
-ontrack agent call pdf.submission \
-  --input-json '{"project_id":87,"abbreviation":"D4","out_dir":"downloads"}'
-```
-
-应先调用 `projects.list`，再使用返回的 `project_id` 读取同一项目的 `unit.show`、
-`tutorials.status` 与 `tasks.list` 投影，最后选择一个 Task Definition 进行任务级
-读取。也可以使用 `--input -` 读取有大小上限的非交互 stdin。
-
-#### 原生命令目录
-
-| 命令 | 安全投影或操作 |
-| --- | --- |
-| `auth.status` | 本地认证生命周期元数据 |
-| `projects.list` | PII 最小化的项目目录 |
-| `unit.show` | project-scoped Student Unit View |
-| `tutorials.status` | tutorial stream 与变更策略状态 |
-| `tasks.list` | project-scoped Student Task View catalogue |
-| `task.show` | definition-first 的任务详情 |
-| `task.prerequisites` | 单个任务的 prerequisite 状态 |
-| `feedback.list` | 单个任务有边界、无人员信息的 feedback timeline |
-| `feedback.watch` | 可取消且有边界的 feedback 增量流 |
-| `task.resources` | definition-first 的资源 artifact 与元数据 |
-| `pdf.task` | 单个 Task Definition 的 task-sheet PDF artifact |
-| `pdf.submission` | 单个已就绪 submission PDF 的 artifact |
-| `plan.show` | definition-first 的计划与日期来源视图 |
-| `submission.status` | definition-first 的 submission 生命周期状态 |
-
-每个命令都返回有边界、经 PII 最小化的投影。任务级读取使用 definition-first 的
-Student Task View，即使项目的 `tasks` 数组为空，也能从 unit 的 task-definition
-catalogue 发现任务；下载命令在写入前校验 artifact；畸形或相互冲突的输入 alias 一律
-fail closed。更广泛的旧命令仍通过 `--output agent-json` compatibility Adapter 提供，
-裸 `--json` 继续保持原有 raw shape。
-
-### 发现协议
-
-原生调用方应发现可执行接口，而不是解析帮助文本：
-
-```bash
-ontrack agent list                    # 索引：输入名和行字段，不含 schema
-ontrack agent describe pdf.submission # 单个命令的完整 schema
-ontrack agent list --full             # 一次给出全部 schema（约 37 KB）
-```
-
-只取要读的内容。以下参数对所有 `agent call` 生效：
-
-```bash
-# 追加在上面的 tasks.list 调用之后
-  --fields abbreviation,status,due_date --limit 20 --compact
-```
-
-`--fields` 只保留指定字段，`--limit` 与 `--offset` 对行分页，`--compact` 把行输出为
-`{"columns":[...],"rows":[[...]]}` 并省略空的 envelope 成员。对一个 40 个任务的 unit，
-一次典型会话的输出从约 77 KB 降到约 8 KB（`bun run bench:tokens`）。
-
-各命令的具体行为、`ontrack.agent/v1` envelope 与 next actions、结构化输入、鉴权、watch
-流以及基于幂等键的安全写操作详见
-[docs/agent-usage.md](docs/agent-usage.md)（英文）。
 
 ## 认证
 
