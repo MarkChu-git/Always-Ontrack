@@ -2,27 +2,68 @@
 
 ← [README](../README.md)
 
-Deep reference for the Agent protocol surface. The
-[README](../README.md#agent-first-usage) holds the copy-paste example block and
-the native command inventory table; this file explains the envelope,
-per-command behavior, structured input, authentication, watch streams, and
-safe writes.
+Everything an agent can call, what each command returns, and how sign-in,
+watching and writes work. To have an agent install the CLI for you, use the
+[message in the README](../README.md#use-it-with-your-coding-agent).
 
 ## Native caller-first interface
 
 New Agent integrations should use the explicit caller-first surface. It accepts
 one bounded JSON object and never translates that object into human CLI flags.
 `agent call` emits exactly one `ontrack.agent/v1` envelope; `agent stream` emits
-one NDJSON envelope per bounded frame.
+one NDJSON envelope per bounded frame:
+
+```bash
+ontrack agent list
+ontrack agent describe task.show
+ontrack agent call auth.status --input-json '{}'
+ontrack agent call projects.list --input-json '{}'
+ontrack agent call unit.show --input-json '{"project_id":87}'
+ontrack agent call tutorials.status --input-json '{"project_id":87}'
+ontrack agent call tasks.list --input-json '{"project_id":87}'
+ontrack agent call task.show \
+  --input-json '{"project_id":87,"abbreviation":["D4"]}'
+ontrack agent call task.prerequisites \
+  --input-json '{"project_id":87,"abbreviation":"D4"}'
+ontrack agent call feedback.list \
+  --input-json '{"project_id":87,"abbreviation":"D4"}'
+ontrack agent stream feedback.watch \
+  --input-json '{"project_id":87,"abbreviation":"D4","interval_seconds":15,"history":30}'
+ontrack agent call plan.show \
+  --input-json '{"project_id":87,"include_beyond_target":false}'
+ontrack agent call submission.status \
+  --input-json '{"project_id":87,"abbreviation":"D4"}'
+ontrack agent call task.resources \
+  --input-json '{"project_id":87,"abbreviation":["D4"],"out_dir":"downloads"}'
+ontrack agent call pdf.task \
+  --input-json '{"project_id":87,"abbreviation":"D4","out_dir":"downloads"}'
+ontrack agent call pdf.submission \
+  --input-json '{"project_id":87,"abbreviation":"D4","out_dir":"downloads"}'
+```
 
 Start with `projects.list`, then use its `project_id` to inspect the matching
 `unit.show`, `tutorials.status`, and `tasks.list` projections before selecting a
-Task Definition for a task-specific read. The native surface currently covers
-`auth.status`, `projects.list`, `unit.show`, `tutorials.status`, `tasks.list`,
-`task.show`, `task.prerequisites`, `feedback.list`, `feedback.watch`,
-`task.resources`, `pdf.task`, `pdf.submission`, `plan.show`, and
-`submission.status`. More commands are added only as individually reviewed
-vertical slices. Use `--input -` for bounded, non-interactive stdin.
+Task Definition for a task-specific read.
+Use `--input -` for bounded, non-interactive stdin.
+
+### Command inventory
+
+| Command | Safe projection or operation |
+| --- | --- |
+| `auth.status` | Local authentication lifecycle metadata |
+| `projects.list` | PII-minimized project directory |
+| `unit.show` | Project-scoped Student Unit View |
+| `tutorials.status` | Tutorial stream and change-policy status |
+| `tasks.list` | Project-scoped Student Task View catalogue |
+| `task.show` | Definition-first task detail |
+| `task.prerequisites` | One task's prerequisite status |
+| `feedback.list` | One task's bounded, person-free feedback timeline |
+| `feedback.watch` | Cancellable bounded feedback delta stream |
+| `task.resources` | Definition-first resource artifacts and metadata |
+| `pdf.task` | One Task Definition's task-sheet PDF artifact |
+| `pdf.submission` | One ready submission PDF artifact |
+| `plan.show` | Definition-first plan and date-source view |
+| `submission.status` | Definition-first submission lifecycle status |
 
 ### Per-command behavior
 

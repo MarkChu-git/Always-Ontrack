@@ -50,21 +50,38 @@ function commandPathsFromInventory(document: string, heading: string): string[] 
   return [...section.matchAll(/^\| `([a-z][a-z0-9.]*)` \|/gmu)].map((match) => match[1]);
 }
 
-test('native Agent command discovery is documented in both README languages', async () => {
-  const [english, chinese, commands] = await Promise.all([
-    readFile(resolve(process.cwd(), 'README.md'), 'utf8'),
-    readFile(resolve(process.cwd(), 'README.zh-CN.md'), 'utf8'),
+test('the Agent guide documents every native command', async () => {
+  const [guide, commands] = await Promise.all([
+    readFile(resolve(process.cwd(), 'docs/agent-usage.md'), 'utf8'),
     listNativeAgentCommands(),
   ]);
-
   const expected = [...commands].sort();
-  for (const [document, inventoryHeading] of [
-    [english, '#### Native command inventory'],
-    [chinese, '#### 原生命令目录'],
-  ] as const) {
-    assert.match(document, /ontrack agent list/u);
-    assert.match(document, /ontrack agent describe task\.show/u);
-    assert.deepEqual(commandPathsFromExamples(document).sort(), expected);
-    assert.deepEqual(commandPathsFromInventory(document, inventoryHeading).sort(), expected);
+  assert.deepEqual(commandPathsFromExamples(guide).sort(), expected);
+  assert.deepEqual(commandPathsFromInventory(guide, '### Command inventory').sort(), expected);
+});
+
+test('both READMEs give a coding agent the install message and real commands', async () => {
+  const [english, chinese, packageJson, commands] = await Promise.all([
+    readFile(resolve(process.cwd(), 'README.md'), 'utf8'),
+    readFile(resolve(process.cwd(), 'README.zh-CN.md'), 'utf8'),
+    readFile(resolve(process.cwd(), 'package.json'), 'utf8'),
+    listNativeAgentCommands(),
+  ]);
+  const minimumBun = (JSON.parse(packageJson) as { engines: { bun: string } }).engines.bun.slice(2);
+  for (const document of [english, chinese]) {
+    const message = /```text\n([\s\S]*?)```/u.exec(document)?.[1] ?? '';
+    for (const step of [
+      minimumBun,
+      'bun add --global ontrack-cli',
+      'ontrack login',
+      'ontrack agent list',
+      'docs/agent-usage.md',
+    ]) {
+      assert.ok(message.includes(step), `the install message lacks ${step}`);
+    }
+    assert.match(document, /^ontrack agent describe task\.show/mu);
+    const examples = commandPathsFromExamples(document);
+    assert.ok(examples.length > 0);
+    for (const path of examples) assert.ok(commands.includes(path), path);
   }
 });
