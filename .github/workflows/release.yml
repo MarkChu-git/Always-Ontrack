@@ -286,3 +286,15 @@ jobs:
           ACTUAL_SHA="$(sha256sum "verified-release/$TARBALL" | cut -d ' ' -f 1)"
           test "$EXPECTED_SHA" = "$ACTUAL_SHA"
           gh release edit "$TAG" --draft=false
+
+  site:
+    name: Bring the website up to date
+    needs: verify-registry-and-publish-release
+    # `always()` because publishing to npm may be skipped, and a skipped job skips what follows it.
+    if: ${{ always() && needs.verify-registry-and-publish-release.result == 'success' }}
+    permissions:
+      contents: read
+    # actionlint 1.7.12 does not know the newer `$/` form yet.
+    uses: ./.github/workflows/site.yml # zizmor: ignore[self-repository]
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

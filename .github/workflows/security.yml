@@ -51,8 +51,8 @@ jobs:
       - name: Install the pinned OSV-Scanner release
         run: scripts/ci/install-security-tools.sh osv-scanner "$RUNNER_TEMP/security" >> "$GITHUB_PATH"
 
-      - name: Check the lockfile against the OSV database
-        run: osv-scanner scan source --lockfile bun.lock
+      - name: Check the lockfiles against the OSV database
+        run: osv-scanner scan source --lockfile bun.lock --lockfile site/bun.lock
 
   trivy:
     name: Vulnerabilities, misconfiguration and secrets (Trivy)

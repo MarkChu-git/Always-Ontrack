@@ -1,0 +1,24 @@
+---
+import { REPO_URL } from '@site/ui/lib/site';
+import { getCollection, render } from 'astro:content';
+import Page from '../page.astro';
+
+export async function getStaticPaths() {
+  return (await getCollection('guides')).map((guide) => ({ params: { slug: guide.id }, props: { guide } }));
+}
+const { guide } = Astro.props;
+const { Content, headings } = await render(guide);
+const { title, summary, source } = guide.data;
+---
+
+<Page
+  title={title}
+  summary={summary}
+  headings={headings
+    .filter(({ depth }) => depth <= 3)
+    .map(({ slug, text, depth }) => ({ id: slug, label: text, level: depth - 1 }))}
+  edit={`${REPO_URL}/edit/master/${source}`}
+  markdown={`/docs/${guide.id}.md`}
+>
+  <Content />
+</Page>

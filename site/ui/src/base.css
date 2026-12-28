@@ -1,0 +1,91 @@
+/* Astryx's layers come before StyleX's own, so what we write wins. */
+@layer reset, base, astryx-base, astryx-theme, priority1, priority2, priority3, priority4, priority5;
+
+@import '@fontsource-variable/geist/wght.css';
+@import '@fontsource-variable/geist-mono/wght.css';
+@import './theme/ontrack.css';
+
+@layer reset {
+  *,
+  ::before,
+  ::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  ol,
+  ul {
+    list-style: none;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+  button,
+  input {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    border-radius: 0;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  canvas,
+  img,
+  svg {
+    display: block;
+  }
+}
+
+@layer base {
+  /* A theme of Astryx sets these for its own scale. Ours come from ui/src/styles.ts. */
+  :where(h1, h2, h3, h4, p, small, pre, code, kbd) {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+  }
+  :root {
+    color-scheme: dark;
+    background: var(--color-background-body);
+    scroll-padding-top: 6rem;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    overflow-x: clip;
+    color: var(--color-text-primary);
+    font-family: var(--font-family-body);
+    font-size: 1rem;
+    font-weight: 450;
+    line-height: 1.55;
+    letter-spacing: -0.006em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  :focus-visible:not(input) {
+    outline: 2px solid rgb(255 255 255 / 0.55);
+    outline-offset: 3px;
+  }
+  /* The palette has one field, and it always has the focus: the caret says so. */
+  [role='dialog'] input:focus-visible {
+    outline: none !important;
+  }
+  ::selection {
+    background: rgb(77 155 255 / 0.35);
+  }
+}
+
+/* The landing page and the docs are two apps; walking between them should not show it. */
+@view-transition {
+  navigation: auto;
+}
+::view-transition-group(root) {
+  animation-duration: 180ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+}

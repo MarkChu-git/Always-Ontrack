@@ -1,0 +1,111 @@
+---
+import '@astryxdesign/core/astryx.css';
+import '@site/ui/base.css';
+import './docs.css';
+import geist from '@site/ui/geist';
+import { Bar } from '@site/ui/bar';
+import { Footer } from '@site/ui/footer';
+import { NAME } from '@site/ui/lib/site';
+import { Contents } from './contents';
+import { PAGES } from './nav';
+import { Side } from './side';
+
+interface Props {
+  title: string;
+  summary: string;
+  /** Of the headings to list beside the page. */
+  headings: { id: string; label: string; level: number }[];
+  /** The file on GitHub that this page is made from. */
+  edit: string;
+  /** The page as Markdown, for agents. */
+  markdown?: string;
+}
+const { title, summary, headings, edit, markdown } = Astro.props;
+const here = Astro.url.pathname;
+const at = PAGES.findIndex((page) => page.href === here);
+const before = PAGES[at - 1];
+const after = PAGES[at + 1];
+const url = new URL(here, Astro.site);
+---
+
+<!doctype html>
+<html lang="en" data-astryx-theme="ontrack">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#08090a" />
+    <title>{title} · {NAME}</title>
+    <meta name="description" content={summary} />
+    <link rel="canonical" href={url} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={summary} />
+    <meta property="og:image" content={new URL('/share.jpg', url)} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="preload" href={geist} as="font" type="font/woff2" crossorigin />
+    {markdown && <link rel="alternate" type="text/markdown" href={markdown} />}
+    <script
+      is:inline
+      type="speculationrules"
+      set:html={JSON.stringify({ prefetch: [{ where: { href_matches: '/*' }, eagerness: 'moderate' }] })}
+    />
+  </head>
+  <body>
+    <a class="skip" href="#page">Skip to the text</a>
+    <Bar client:load here={here === '/docs/agents/' ? 'agents' : 'docs'} />
+    <div class="frame">
+      <div class="side"><Side pages={PAGES} here={here} /></div>
+      <details class="menu">
+        <summary>{title}</summary>
+        <nav aria-label="Docs">
+          {PAGES.map((page) => <a href={page.href} aria-current={page.href === here ? 'page' : undefined}>{page.title}</a>)}
+        </nav>
+      </details>
+      <main id="page">
+        <header class="title">
+          <h1>{title}</h1>
+          <p>{summary}</p>
+        </header>
+        <article class="prose"><slot /></article>
+        <div class="end">
+          <p class="source">
+            <a href={edit}>Edit this page</a>
+            {markdown && <a href={markdown}>Read as Markdown</a>}
+          </p>
+          <nav aria-label="Next page" class="next">
+            {before ? <a href={before.href}><span>Before</span>{before.title}</a> : <span />}
+            {after && <a href={after.href}><span>Next</span>{after.title}</a>}
+          </nav>
+        </div>
+      </main>
+      <aside class="contents">
+        {headings.length > 1 && <Contents client:media="(min-width: 80rem)" items={headings} />}
+      </aside>
+    </div>
+    <Footer />
+    <script>
+      // Every block of code can be taken along.
+      const icon =
+        '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M5.5 5.5v-2a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M3.5 5.5h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"/><path d="m3 8.5 3.2 3.2L13 4.8"/></svg>';
+      for (const pre of document.querySelectorAll<HTMLElement>('.prose pre')) {
+        const box = document.createElement('div');
+        box.className = 'code';
+        pre.replaceWith(box);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.ariaLabel = 'Copy';
+        button.innerHTML = icon;
+        button.addEventListener('click', async () => {
+          await navigator.clipboard.writeText(pre.innerText.trimEnd());
+          button.dataset.copied = '';
+          button.ariaLabel = 'Copied';
+          setTimeout(() => {
+            delete button.dataset.copied;
+            button.ariaLabel = 'Copy';
+          }, 1800);
+        });
+        box.append(pre, button);
+      }
+    </script>
+  </body>
+</html>

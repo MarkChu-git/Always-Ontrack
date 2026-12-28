@@ -12,6 +12,8 @@ export default defineConfig({
       'formal/**',
       'graphify-out/**',
       'tools/**',
+      // The website is a workspace of its own, with its own checks (.github/workflows/site.yml).
+      'site/**',
     ],
     options: {
       typeAware: true,
@@ -55,6 +57,7 @@ export default defineConfig({
       '.claude/**',
       '.github/**',
       'tools/**',
+      'site/**',
       'skills-lock.json',
       // Written by `bun run contract:accept`.
       'contracts/**',

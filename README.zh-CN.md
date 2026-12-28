@@ -37,11 +37,11 @@ DDL 和导师的反馈都在 OnTrack 里。现在打开终端就能看到，也�
 | | |
 | --- | --- |
 | **登录一次** | 本机浏览器、与任意已登录浏览器配对，或在终端输入用户名和密码。登录方式允许时，会话静默续期。 |
-| **查看学习数据** | `projects`、`units`、`tasks`、`inbox`、`task show`；不带参数运行 `ontrack` 进入全屏 TUI。 |
-| **跟踪反馈** | `feedback list`、`feedback watch`、`watch`。 |
-| **文件收发** | `pdf task`、`pdf submission`、`task resources`、`submission upload`、`submission upload-new-files`。上传默认只做预检，加 `--confirm` 才真正发送。 |
+| **查看学习数据** | 单元、任务、截止日期和下一步该做什么：运行 `ontrack` 全屏查看，或用 `projects`、`units`、`tasks`、`inbox`、`task show` 逐项列出。 |
+| **跟踪反馈** | 用 `feedback list` 看导师写了什么，或开着 `feedback watch`、`watch`，新反馈一到就能看到。 |
+| **文件收发** | 用 `pdf` 和 `task resources` 下载任务说明、资料和自己的提交；用 `submission upload` 上传，默认只做预检，加 `--confirm` 才真正发送。 |
 | **交给 Agent 驱动** | [发一段话](#交给你的-coding-agent)，Agent 就会自己装好。输入输出都是 JSON，不确认就不会提交任何东西。 |
-| **排障** | `doctor`、`discover`、`discover --probe`。 |
+| **排障** | `doctor` 检查你的环境并告诉你怎么修；`discover --probe` 查看你的账号能访问 OnTrack 的哪些部分。 |
 
 ## 交给你的 coding agent
 

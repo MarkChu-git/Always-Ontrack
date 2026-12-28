@@ -38,11 +38,11 @@ and so does your agent.
 | | |
 | --- | --- |
 | **Sign in once** | A browser on this machine, pairing with any signed-in browser, or username and password in the terminal. Sessions renew silently where the login method allows it. |
-| **See your work** | `projects`, `units`, `tasks`, `inbox`, `task show`, and a full-screen TUI when you run `ontrack` with no arguments. |
-| **Follow feedback** | `feedback list`, `feedback watch`, `watch`. |
-| **Move files** | `pdf task`, `pdf submission`, `task resources`, `submission upload`, `submission upload-new-files`. Uploads are a dry run until `--confirm`. |
+| **See your work** | Units, tasks, due dates and what needs you next, on a full screen with `ontrack` or one list at a time with `projects`, `units`, `tasks`, `inbox` and `task show`. |
+| **Follow feedback** | Read what your tutor wrote with `feedback list`, or leave `feedback watch` or `watch` open and see it as it arrives. |
+| **Move files** | Task sheets, resources and your own submissions come down with `pdf` and `task resources`. Files go up with `submission upload`, a dry run until `--confirm`. |
 | **Drive it from an agent** | [Paste one message](#use-it-with-your-coding-agent) and your agent installs it. JSON in, JSON out, and nothing is submitted until it is confirmed. |
-| **Diagnose** | `doctor`, `discover`, `discover --probe`. |
+| **Diagnose** | `doctor` checks your setup and says what to fix. `discover --probe` shows which parts of OnTrack your account can reach. |
 
 ## Use it with your coding agent
 

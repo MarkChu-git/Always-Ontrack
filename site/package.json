@@ -1,0 +1,28 @@
+{
+  "name": "always-ontrack-site",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "ui",
+    "web",
+    "docs"
+  ],
+  "scripts": {
+    "dev": "bun run theme && bun run --filter '@site/*' dev",
+    "theme": "bun run --cwd ui theme",
+    "build": "bun run theme && bun run --parallel --filter '@site/web' --filter '@site/docs' build && bun scripts/assemble.ts",
+    "preview": "bun run --cwd web preview",
+    "check": "tsc -p web && bun run --cwd docs check",
+    "test": "bun test",
+    "record": "cd .. && bun site/scripts/record.ts",
+    "deploy": "bun run --cwd web deploy"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2"
+  },
+  "overrides": {
+    "css-select": "^7.0.0",
+    "css-what": "^8.1.0",
+    "domutils": "^4.1.0"
+  }
+}
