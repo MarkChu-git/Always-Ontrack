@@ -7,20 +7,26 @@ import { ontrackTheme } from '@site/ui/theme/ontrack';
 
 import { anchor } from './nav';
 
-const RISK: Record<string, string> = { read: 'Reads', write: 'Writes', auth: 'Session' };
-
 export const Reference = ({ commands }: { commands: AgentCommand[] }) => (
   <Theme theme={ontrackTheme} mode="dark">
     {commands.map(({ path, description, policy, input_schema }) => {
       const input = fields(input_schema);
+      // Reading is what a command does unless it says otherwise.
+      const labels = [
+        ...(policy.risk === 'write' ? ['Writes'] : []),
+        ...(policy.streaming ? ['Streams'] : []),
+      ];
       return (
         <section key={path}>
           <h2 id={anchor(path)}>{path}</h2>
           <p>{description}</p>
-          <div className="tokens">
-            <Token label={RISK[policy.risk] ?? policy.risk} size="sm" />
-            {policy.streaming && <Token label="Streams" size="sm" />}
-          </div>
+          {labels.length > 0 && (
+            <div className="tokens">
+              {labels.map((label) => (
+                <Token key={label} label={label} size="sm" />
+              ))}
+            </div>
+          )}
           {input.length > 0 ? (
             <div className="table">
               <Table<Field & Record<string, unknown>>

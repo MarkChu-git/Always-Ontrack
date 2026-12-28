@@ -32,12 +32,8 @@ const NEXT: Record<Step, string> = {
   again: 'Start over',
 };
 const AFTER: Record<Step, Step> = { ready: 'dry', dry: 'sent', sent: 'again', again: 'ready' };
-const NOTE: Record<Step, string> = {
-  ready: 'The file is on your machine.',
-  dry: 'A rehearsal. The file has not moved.',
-  sent: 'Sent, once.',
-  again: 'Still once. The answer came from its record.',
-};
+
+const STEPS = Object.keys(AFTER) as Step[];
 
 const COMMAND = ['ontrack submission upload', '--project-id 87', '--abbr C1', '--file ./report.pdf'];
 const CONFIRM = ['--confirm', '--idempotency-key c1-report-v1'];
@@ -55,10 +51,7 @@ export function Submit() {
   const [step, setStep] = useState<Step>('ready');
   const isOpen = step === 'sent' || step === 'again';
   return (
-    <Section
-      title="Nothing is sent until you say so."
-      text="An upload is a rehearsal until --confirm. Give it a key, and it goes out once, however often you or an agent repeat it."
-    >
+    <Section title="Nothing is sent until you say so.">
       <div {...stylex.props(pane.glass, styles.figure)}>
         <div {...stylex.props(styles.road)}>
           <div {...stylex.props(styles.place)}>
@@ -86,7 +79,7 @@ export function Submit() {
 
         <div {...stylex.props(styles.below)}>
           <div {...stylex.props(type.code, styles.terminal)}>
-            <p>
+            <p {...stylex.props(styles.command)}>
               <span {...stylex.props(styles.dollar)}>$ </span>
               <Words of={COMMAND} />
               <span {...stylex.props(styles.confirm, isOpen && styles.confirmed)}>
@@ -94,21 +87,23 @@ export function Submit() {
               </span>
             </p>
             <div aria-live="polite" {...stylex.props(styles.output)}>
-              {SAID[step].map((line) => (
-                <p key={line}>{line}</p>
+              {/* All of them are there, one over the other, so the tallest keeps the height. */}
+              {STEPS.map((one) => (
+                <div key={one} {...stylex.props(styles.said, one !== step && styles.unsaid)}>
+                  {SAID[one].map((line) => (
+                    <p key={line}>{line}</p>
+                  ))}
+                </div>
               ))}
             </div>
           </div>
-          <div {...stylex.props(styles.act)}>
-            <button
-              type="button"
-              onClick={() => setStep(AFTER[step])}
-              {...stylex.props(control.base, step === 'again' ? control.glass : control.solid)}
-            >
-              {NEXT[step]}
-            </button>
-            <p {...stylex.props(type.small, type.quiet)}>{NOTE[step]}</p>
-          </div>
+          <button
+            type="button"
+            onClick={() => setStep(AFTER[step])}
+            {...stylex.props(control.base, step === 'again' ? control.glass : control.solid, styles.act)}
+          >
+            {NEXT[step]}
+          </button>
         </div>
       </div>
     </Section>
@@ -192,7 +187,9 @@ const styles = stylex.create({
     borderBlockStartColor: color.line,
     backgroundColor: 'rgb(0 0 0 / 0.25)',
   },
-  terminal: { minWidth: 0, fontSize: { default: '0.875rem', [when.phone]: '0.75rem' }, lineHeight: 1.65 },
+  // On a phone its two parts join the grid, with the button between them.
+  terminal: { display: { default: 'block', [when.narrow]: 'contents' }, minWidth: 0, fontSize: { default: '0.875rem', [when.phone]: '0.75rem' }, lineHeight: 1.65 },
+  command: { minWidth: 0 },
   whole: { whiteSpace: 'nowrap' },
   dollar: { color: color.faint },
   confirm: {
@@ -203,6 +200,9 @@ const styles = stylex.create({
     transitionDuration: '240ms',
   },
   confirmed: { opacity: 1 },
-  output: { minHeight: { default: '6.75em', [when.phone]: '9em' }, marginTop: '0.375rem', color: color.quiet },
-  act: { display: 'grid', justifyItems: { default: 'end', [when.narrow]: 'start' }, gap: '0.75rem' },
+  output: { display: 'grid', order: 1, marginTop: { default: '0.375rem', [when.narrow]: 0 }, color: color.quiet },
+  said: { gridArea: '1 / 1', minWidth: 0, overflowWrap: 'anywhere' },
+  unsaid: { visibility: 'hidden' },
+  // As wide as its longest label, so that the command beside it never wraps anew.
+  act: { justifySelf: 'start', width: '13.5rem' },
 });

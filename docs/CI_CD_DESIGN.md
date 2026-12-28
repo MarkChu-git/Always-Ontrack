@@ -27,7 +27,7 @@ OnTrack CLI 是用 Bun 1.5.0 构建、发布到 npm 的 TypeScript CLI。从 2.5
 | ruleset | `Default` ruleset 要求 `Verify Bun CLI` 与 `Dependency review` 两个 check（strict），并有 CodeQL code-scanning 门禁 | 汇总 job 必须继续叫 `Verify Bun CLI` |
 | CodeQL | GitHub default setup，覆盖 actions 与 javascript-typescript | 不新增 `codeql.yml` |
 | 秘密扫描 | GitGuardian app 扫描 PR；2026-10-09 开启了 GitHub secret scanning 与 push protection | 不加 gitleaks |
-| Dependabot | bun 与 github-actions 每周更新；2026-10-09 开启了 Dependabot alerts 与 security updates | 加 cooldown 与 opentui 分组，见 §6 |
+| Dependabot | bun 与 github-actions 每周更新；2026-10-09 开启了 Dependabot alerts 与 security updates | 加 cooldown 与分组，见 §6 |
 | 可复现构建 | 2026-10-12 在本机（macOS，Bun 1.3.14，`--frozen-lockfile`）重新构建 v2.5.0，tgz 的 SHA-256 与 CI 在 Linux 上构建的相同（`c4462652…`） | 从 tag 重新 dispatch 时，新构建的 tgz 能通过已有 draft 的 SHA-256 校验 |
 
 ## 3. 命令分层
@@ -57,7 +57,7 @@ OnTrack CLI 是用 Bun 1.5.0 构建、发布到 npm 的 TypeScript CLI。从 2.5
 | Job | 内容 | 说明 |
 | --- | --- | --- |
 | `test` | 安装 Node 与依赖 → `typecheck` 与 `typecheck:tui` → `test:coverage` → 上传 coverage | 关键路径；coverage 在失败时也上传（`if: always()`） |
-| `tui` | 安装依赖 → `test:tui` | |
+| `tui` | 安装依赖 → `test:tui` | 用 Pixel 的真实引擎，在伪终端里分别以像素和文字方式运行 TUI，并检查退出后终端恢复原状 |
 | `package` | 安装 Node 与依赖 → `build` → `smoke:dist` → `package:verify`（`PACKAGE_OUTPUT_DIR=artifacts`）→ 上传 tgz | tgz 只在成功时上传，并设置 `if-no-files-found: error` |
 | `native` | 在 Ubuntu、macOS、Windows 上各自安装 Node 与依赖 → `build:native` → `smoke:native` → 上传可执行文件 | `bun compile` 不能交叉编译；只在冒烟成功后上传 |
 | `graph` | 安装 Node 与依赖 → 全局 GitNexus 1.6.9 → `verify:graph` | 唯一使用 Bun 缓存的 job；需要完整 git 历史 |
@@ -94,7 +94,7 @@ OnTrack CLI 是用 Bun 1.5.0 构建、发布到 npm 的 TypeScript CLI。从 2.5
 
 - **扫描 workflow**：`hygiene` job 用 `scripts/ci/install-pinned-tools.sh` 安装 actionlint 1.7.12 与 zizmor 1.30.1 的 linux x86_64 二进制，安装前按 SHA-256 校验。校验值取自上游 GitHub release 的 asset digest，不取自下载下来的文件；2026-10-09 核对过：actionlint 为 `8aca8db9…49a3d8`，zizmor 为 `e65324f4…b46e1a`。shellcheck 用 runner 镜像自带的版本（ubuntu-24.04 上是 0.9.0），actionlint 也会用它检查 `run:` 脚本。zizmor 以离线模式扫描 `.github/`，包括 workflow 与 `dependabot.yml`。现有 finding 在同一个分支修掉；确实要接受的写进 `.github/zizmor.yml` 并注明原因。
 - **Actions 固定到 commit SHA**，带版本注释，由 Dependabot 更新。这一条是现状，保持不变。
-- **Dependabot**：bun 与 github-actions 都设置 `cooldown.default-days: 7`。cooldown 只作用于版本更新，安全更新不受影响。新增 `@opentui/*` 分组，core 与 react 必须一起升级。2026-09 这两个包被拆成 #74、#75 分别升级，装出了两份 `@opentui/core`，类型检查因此失败。
+- **Dependabot**：bun 与 github-actions 都设置 `cooldown.default-days: 7`。cooldown 只作用于版本更新，安全更新不受影响。`@zenbu-labs/*` 是一个分组：TUI 用的 Pixel 和它在各平台的原生引擎必须是同一个版本。React 只收补丁更新，因为 Pixel 0.5.0 只支持 React 19.2；等 Pixel 支持新版本后再手动升级。
 - **本地的 7 天规则**：`bunfig.toml` 设置 `install.minimumReleaseAge = 604800`，本地的 `bun add` 与 `bun update` 只解析发布满 7 天的版本。它只影响新版本的解析，已经写进 `bun.lock` 的版本照常安装；2026-10-09 用 Bun 1.3.14 验证过 `--frozen-lockfile` 不受影响。如果需要一个不满 7 天的安全修复，就把该包写进 `minimumReleaseAgeExcludes`，等修复版本满 7 天后再移除。已知风险：如果 Dependabot 的 bun 更新器也读取这个设置，它可能解析不出不满 7 天的安全修复；遇到时按上面的例外办法手动开 PR。
 - **release 不使用缓存**：去掉 `actions/cache`，`setup-bun` 设置 `no-cache: true`，避免 tag 构建读到可能被投毒的缓存。
 - **tag 输入**：手动重试时输入的 tag 必须匹配严格的 semver 正则 `^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`。现有校验是 glob `v[0-9]*.[0-9]*.[0-9]*`，像 `v1.2.3x` 这样的输入也能通过，而且 tag 会先用于 checkout，之后才与版本号比对。运行本身也必须来自这个 tag（`GITHUB_REF` 等于 `refs/tags/<tag>`）：构建证明记录的是运行的 ref 与 commit，从 master 发起的重试会把 master 记成来源，所以它在构建前就失败，并提示用 `gh workflow run release.yml --ref <tag> -f tag=<tag>` 重试。

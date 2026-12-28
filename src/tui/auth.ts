@@ -20,7 +20,6 @@
 import { OnTrackApiClient } from '../lib/api';
 import type { AuthDiagnostic, AuthDiagnosticSink } from '../lib/auth-diagnostic';
 import {
-  SsoFallbackError,
   captureSsoCredentials,
   captureSsoCredentialsWithGuidedLogin,
   classifySsoFallback,
@@ -30,7 +29,7 @@ import {
 } from '../lib/auto-login';
 import { ssoRedirectUrl } from '../lib/auth';
 import type { LoginMethod } from '../lib/login-method';
-import { finalizeCapturedLogin } from '../lib/login-finalize';
+import { finalizeCapturedLogin, type CapturedLoginMaterial } from '../lib/login-finalize';
 import { pairForCredentials, PairLoginTimeoutError, resolveRelayUrl } from '../lib/pair-login';
 import { signOutEverywhere, type SignOutResult } from '../lib/sign-out';
 import { isHeadlessServerEnvironment, normalizeBaseUrl, redactSensitiveText } from '../lib/utils';
@@ -57,6 +56,8 @@ export type LoginRequest =
 
 /** UI-facing callbacks the login flow needs while it runs. */
 export interface LoginHooks {
+  /** Ends the attempt: its browser closes, and it saves no session. */
+  signal?: AbortSignal;
   onPairingSession?(info: PairingSessionInfo): void;
   onDiagnostic?(diagnostic: AuthDiagnostic): void;
   onStep?(step: SsoStep): void;
@@ -90,6 +91,16 @@ export type LoginRunner = (hooks: LoginHooks, request: LoginRequest) => Promise<
  */
 export const runChosenLogin: LoginRunner = async (hooks, request) => {
   const api = new OnTrackApiClient(normalizeBaseUrl());
+  const { signal } = hooks;
+  const save = async (captured: CapturedLoginMaterial): Promise<string> => {
+    const session = await finalizeCapturedLogin(
+      api,
+      captured,
+      (diagnostic) => hooks.onDiagnostic?.(diagnostic),
+      signal,
+    );
+    return session.username;
+  };
   try {
     const redirectTo = ssoRedirectUrl(await api.getAuthMethod());
     if (!redirectTo) {
@@ -98,82 +109,59 @@ export const runChosenLogin: LoginRunner = async (hooks, request) => {
       );
     }
 
-    const relayUrl = resolveRelayUrl(undefined);
     if (request.method === 'pair') {
+      const relayUrl = resolveRelayUrl(undefined);
       if (!relayUrl) {
         throw new Error(
           'Pairing is disabled because the relay URL is empty; choose this-machine or terminal sign-in, or configure ONTRACK_RELAY_URL.',
         );
       }
-      const material = await pairForCredentials({
-        relayUrl,
-        timeoutMs: TUI_LOGIN_TIMEOUT_MS,
-        onPairingSession: (pairing) => {
-          hooks.onPairingSession?.({
-            pairingUrl: pairing.pairingUrl,
-            displayCode: pairing.displayCode,
-          });
-        },
-      });
-      const session = await finalizeCapturedLogin(api, material, (diagnostic) =>
-        hooks.onDiagnostic?.(diagnostic),
+      return await save(
+        await pairForCredentials({
+          relayUrl,
+          timeoutMs: TUI_LOGIN_TIMEOUT_MS,
+          onPairingSession: ({ pairingUrl, displayCode }) =>
+            hooks.onPairingSession?.({ pairingUrl, displayCode }),
+          signal,
+        }),
       );
-      return session.username;
     }
 
-    if (request.method === 'browser') {
-      const captured = await captureSsoCredentials({
-        ssoUrl: redirectTo,
-        apiBaseUrl: api.base,
-        timeoutMs: TUI_LOGIN_TIMEOUT_MS,
-        headless: isHeadlessServerEnvironment(),
-      });
-      const session = await finalizeCapturedLogin(
-        api,
-        {
-          authToken: captured.authToken,
-          username: captured.username,
-          expiresAt: captured.expiresAt,
-          contract: captured.contract,
-          refreshCookie: captured.refreshCookie,
-          source: captured.contract === 'access-token' ? 'access-token' : 'browser-sso',
-        },
-        (diagnostic) => hooks.onDiagnostic?.(diagnostic),
-      );
-      return session.username;
-    }
-
-    const captured = await captureSsoCredentialsWithGuidedLogin(
-      {
-        ssoUrl: redirectTo,
-        apiBaseUrl: api.base,
-        username: request.username,
-        password: request.password,
-        timeoutMs: TUI_SSO_TIMEOUT_MS,
-        headless: true,
-        chooseMfaMethod: hooks.chooseMfaMethod,
-        requestMfaCode: hooks.requestMfaCode,
-        onMfaNumberChallenge: hooks.onMfaNumberChallenge,
-      },
-      hooks.onStep,
-    );
-    const session = await finalizeCapturedLogin(
-      api,
-      {
-        authToken: captured.authToken,
-        username: captured.username,
-        expiresAt: captured.expiresAt,
-        contract: captured.contract,
-        refreshCookie: captured.refreshCookie,
-        source: captured.contract === 'access-token' ? 'access-token' : 'browser-sso',
-      },
-      (diagnostic) => hooks.onDiagnostic?.(diagnostic),
-    );
-    return session.username;
+    const captured =
+      request.method === 'browser'
+        ? await captureSsoCredentials({
+            ssoUrl: redirectTo,
+            apiBaseUrl: api.base,
+            timeoutMs: TUI_LOGIN_TIMEOUT_MS,
+            headless: isHeadlessServerEnvironment(),
+            signal,
+          })
+        : await captureSsoCredentialsWithGuidedLogin(
+            {
+              ssoUrl: redirectTo,
+              apiBaseUrl: api.base,
+              username: request.username,
+              password: request.password,
+              timeoutMs: TUI_SSO_TIMEOUT_MS,
+              headless: true,
+              chooseMfaMethod: hooks.chooseMfaMethod,
+              requestMfaCode: hooks.requestMfaCode,
+              onMfaNumberChallenge: hooks.onMfaNumberChallenge,
+              signal,
+            },
+            hooks.onStep,
+          );
+    return await save({
+      authToken: captured.authToken,
+      username: captured.username,
+      expiresAt: captured.expiresAt,
+      contract: captured.contract,
+      refreshCookie: captured.refreshCookie,
+      source: captured.contract === 'access-token' ? 'access-token' : 'browser-sso',
+    });
   } catch (error) {
     const failure: LoginFailure = {
       reason: error instanceof PairLoginTimeoutError ? 'timeout' : classifySsoFallback(error),
-      step: error instanceof SsoFallbackError ? error.step : undefined,
       message: redactSensitiveText(error instanceof Error ? error.message : String(error)),
     };
     throw failure;

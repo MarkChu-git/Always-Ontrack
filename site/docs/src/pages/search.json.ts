@@ -22,9 +22,9 @@ export async function GET(): Promise<Response> {
     }),
   );
   const entries: Entry[] = [
-    ...PAGES.map(({ href, title, group }) => ({ id: href, label: title, group, text: '' })),
-    { id: '/changelog', label: 'Changelog', group: 'Project', text: 'releases versions new' },
-    { id: REPO_URL, label: 'GitHub', group: 'Project', text: 'source code issues' },
+    ...PAGES.map(({ href, title }) => ({ id: href, label: title, group: '', text: '' })),
+    { id: '/changelog', label: 'Changelog', group: '', text: 'releases versions new' },
+    { id: REPO_URL, label: 'GitHub', group: '', text: 'source code issues' },
     ...parts.flat(),
     ...commands.map(({ path, description }) => ({
       id: `/docs/agent-commands/#${anchor(path)}`,

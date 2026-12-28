@@ -17,6 +17,7 @@
  * See docs/PAIRING_RELAY_LOGIN_PLAN.md for the full design.
  */
 import { createHash, randomBytes } from 'node:crypto';
+import { setTimeout } from 'node:timers/promises';
 
 import type { CapturedLoginMaterial } from './login-finalize.js';
 import type { CredentialContract } from './types.js';
@@ -321,6 +322,8 @@ export interface WaitForPairedCredentialsOptions {
   /** Progress callback with the remaining wait budget. */
   onProgress?: (remainingMs: number) => void;
   now?: () => number;
+  /** Stops the wait at once; a credential that arrives after that is dropped. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -335,14 +338,16 @@ export async function waitForPairedCredentials(
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const intervalMs = options.intervalMs ?? DEFAULT_INTERVAL_MS;
   const fetchImpl = options.fetchImpl ?? fetch;
+  const { signal } = options;
   const sleepImpl =
-    options.sleepImpl ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+    options.sleepImpl ?? ((ms: number) => setTimeout<void>(ms, undefined, { signal }));
   const now = options.now ?? Date.now;
   const deadline = now() + timeoutMs;
   const mailboxUrl = `${options.session.relayUrl}/m/${options.session.mailboxId}`;
   const pause = (): Promise<void> => sleepImpl(Math.min(intervalMs, Math.max(1, deadline - now())));
 
   for (;;) {
+    signal?.throwIfAborted();
     const remainingMs = deadline - now();
     if (remainingMs <= 0) {
       throw new PairLoginTimeoutError('Pairing timed out before the browser completed sign-in.');
@@ -355,8 +360,9 @@ export async function waitForPairedCredentials(
       // --relay-url/ONTRACK_RELAY_URL override), restricted to https or loopback
       // in resolveRelayUrl; the mailbox id is a fixed-length hex hash.
       // codeql[js/request-forgery]
-      response = await fetchImpl(mailboxUrl, { redirect: 'error' });
+      response = await fetchImpl(mailboxUrl, { redirect: 'error', signal });
     } catch (error) {
+      signal?.throwIfAborted();
       throw new PairRelayUnavailableError(
         `Relay request failed: ${error instanceof Error ? error.message : String(error)}`,
       );
@@ -378,6 +384,7 @@ export async function waitForPairedCredentials(
     }
 
     const payload = await decryptFromBrowser(options.session.privateKey, envelope);
+    signal?.throwIfAborted();
     if (payload) {
       return payload;
     }
@@ -408,6 +415,7 @@ export interface PairForCredentialsOptions {
   /** Test seams forwarded to waitForPairedCredentials. */
   fetchImpl?: typeof fetch;
   sleepImpl?: (ms: number) => Promise<void>;
+  signal?: AbortSignal;
 }
 
 /**
@@ -426,6 +434,7 @@ export async function pairForCredentials(
     onProgress: options.onProgress,
     fetchImpl: options.fetchImpl,
     sleepImpl: options.sleepImpl,
+    signal: options.signal,
   });
   return capturedMaterialFromPairPayload(payload);
 }

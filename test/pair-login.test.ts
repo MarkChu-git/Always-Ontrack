@@ -304,3 +304,60 @@ test('decryptFromBrowser keeps a known contract and drops an unknown one', async
   const payload = await decryptFromBrowser(session.privateKey, bogus);
   assert.deepEqual(payload, { authToken: 'token-123', username: 'student1' });
 });
+
+test('a cancelled pairing stops polling at once and drops what still arrives', async () => {
+  const session = await generatePairingSession(RELAY);
+  const envelope = await encryptForCli(session.publicKeyBase64Url, {
+    authToken: 'token-123',
+    username: 'student1',
+  });
+
+  // Between two polls.
+  const waiting = new AbortController();
+  let calls = 0;
+  const started = performance.now();
+  await assert.rejects(
+    waitForPairedCredentials({
+      session,
+      intervalMs: 60_000,
+      signal: waiting.signal,
+      fetchImpl: mockFetch(() => {
+        calls += 1;
+        setTimeout(() => waiting.abort(), 10);
+        return new Response(null, { status: 404 });
+      }),
+    }),
+    { name: 'AbortError' },
+  );
+  assert.equal(calls, 1);
+  assert.ok(performance.now() - started < 5_000);
+
+  // While the credential is on its way.
+  const arriving = new AbortController();
+  await assert.rejects(
+    waitForPairedCredentials({
+      session,
+      signal: arriving.signal,
+      fetchImpl: mockFetch(() => {
+        arriving.abort();
+        return new Response(JSON.stringify(envelope), { status: 200 });
+      }),
+    }),
+    { name: 'AbortError' },
+  );
+
+  // While the relay has not answered.
+  const asking = new AbortController();
+  await assert.rejects(
+    waitForPairedCredentials({
+      session,
+      signal: asking.signal,
+      fetchImpl: ((_url: string, init?: RequestInit) =>
+        new Promise((_, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new Error('socket closed')));
+          asking.abort();
+        })) as unknown as typeof fetch,
+    }),
+    { name: 'AbortError' },
+  );
+});

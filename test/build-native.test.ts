@@ -13,13 +13,19 @@ test('the native build ignores module paths and runtime flags of the build machi
   assert.equal(source.NODE_PATH, '/opt/modules');
 });
 
-test('the native build compiles ahead of time and leaves the Vite toolchain out', () => {
-  assert.deepEqual(nativeBuildCommand('dist/cli.js', 'native/ontrack').slice(1), [
+test('the native build leaves out the Vite toolchain and the engines of other platforms', () => {
+  assert.deepEqual(nativeBuildCommand('dist/cli.js', 'native/ontrack', 'linux-x64').slice(1), [
     'compile',
     '--external',
     'vite',
     '--external',
     'jiti',
+    '--external',
+    '@zenbu-labs/pixel-native-darwin-arm64',
+    '--external',
+    '@zenbu-labs/pixel-native-darwin-x64',
+    '--external',
+    '@zenbu-labs/pixel-native-linux-arm64',
     '--outfile',
     'native/ontrack',
     'dist/cli.js',

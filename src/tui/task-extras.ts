@@ -116,32 +116,25 @@ function readSubmissionStatus(
   }, reportDiagnostic);
 }
 
-function readArtifact<T>(
-  reportDiagnostic: AuthDiagnosticSink,
-  read: (session: SessionData) => Promise<T>,
-): Promise<ExtrasResult<T>> {
-  return withSession(read, reportDiagnostic);
-}
-
 export function createTaskExtrasActions(reportDiagnostic: AuthDiagnosticSink): TaskExtrasActions {
   return {
     prerequisites: (task) => readPrerequisites(task, reportDiagnostic),
     submissionStatus: (task) => readSubmissionStatus(task, reportDiagnostic),
     downloadTaskPdf: (task) =>
-      readArtifact(reportDiagnostic, async (session) => {
+      withSession(async (session) => {
         const output = await readAgentTaskPdf(selectorOf(task), session, reportDiagnostic);
         return { path: output.artifact.path, bytes: output.artifact.bytes };
-      }),
+      }, reportDiagnostic),
     downloadResources: (task) =>
-      readArtifact(reportDiagnostic, async (session) => {
+      withSession(async (session) => {
         const output = await readAgentTaskResources(selectorOf(task), session, reportDiagnostic);
         const first = output.downloads[0];
         return first ? { path: first.artifact.path, bytes: first.artifact.bytes } : null;
-      }),
+      }, reportDiagnostic),
     downloadSubmissionPdf: (task) =>
-      readArtifact(reportDiagnostic, async (session) => {
+      withSession(async (session) => {
         const output = await readAgentSubmissionPdf(selectorOf(task), session, reportDiagnostic);
         return { path: output.artifact.path, bytes: output.artifact.bytes };
-      }),
+      }, reportDiagnostic),
   };
 }

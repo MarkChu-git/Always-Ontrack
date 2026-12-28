@@ -109,8 +109,10 @@ export async function signInAndPersistRefreshCookie(
   api: OnTrackApiClient,
   payload: { auth_token: string; username: string; remember: boolean },
   reportDiagnostic: AuthDiagnosticSink = reportAuthDiagnosticToStderr,
+  signal?: AbortSignal,
 ): Promise<SignInResponse> {
   const result = await api.signInWithCookieCapture(payload);
+  signal?.throwIfAborted();
   persistCapturedRefreshCookie(result.refreshCookie ?? undefined, api.base, reportDiagnostic);
   return result.response;
 }
@@ -155,6 +157,7 @@ async function sessionFromExchange(
   captured: CapturedLoginMaterial,
   savedAt: string,
   reportDiagnostic: AuthDiagnosticSink,
+  signal?: AbortSignal,
 ): Promise<SessionData> {
   const response = await signInAndPersistRefreshCookie(
     api,
@@ -164,6 +167,7 @@ async function sessionFromExchange(
       remember: true,
     },
     reportDiagnostic,
+    signal,
   );
   return {
     baseUrl: api.base,
@@ -215,10 +219,11 @@ async function sessionFromPairedCredential(
   captured: CapturedLoginMaterial,
   savedAt: string,
   reportDiagnostic: AuthDiagnosticSink,
+  signal?: AbortSignal,
 ): Promise<SessionData> {
   if (captured.contract === 'legacy-auth') {
     try {
-      return await sessionFromExchange(api, captured, savedAt, reportDiagnostic);
+      return await sessionFromExchange(api, captured, savedAt, reportDiagnostic, signal);
     } catch (error) {
       // A spent landing-URL token answers 419 here. Reporting that verbatim is
       // the raw expiry message this whole path exists to translate.
@@ -236,7 +241,7 @@ async function sessionFromPairedCredential(
     throw new PairedCredentialRejectedError();
   }
   try {
-    return await sessionFromExchange(api, captured, savedAt, reportDiagnostic);
+    return await sessionFromExchange(api, captured, savedAt, reportDiagnostic, signal);
   } catch (error) {
     translatePairedAuthRejection(error);
   }
@@ -280,16 +285,21 @@ export async function finalizeStoredBrowserCapture(
  * paths (auto/guided SSO) never re-exchange over HTTP, so their observed
  * refresh cookie is persisted explicitly here; the exchange path already
  * persisted its own Set-Cookie pair inside signInAndPersistRefreshCookie.
+ *
+ * A `signal` aborted at any point before the session is written means that
+ * neither it nor a refresh cookie is.
  */
 export async function finalizeCapturedLogin(
   api: OnTrackApiClient,
   captured: CapturedLoginMaterial,
   reportDiagnostic: AuthDiagnosticSink = reportAuthDiagnosticToStderr,
+  signal?: AbortSignal,
 ): Promise<SessionData> {
+  signal?.throwIfAborted();
   const savedAt = new Date().toISOString();
   const session =
     captured.source === 'pair-relay'
-      ? await sessionFromPairedCredential(api, captured, savedAt, reportDiagnostic)
+      ? await sessionFromPairedCredential(api, captured, savedAt, reportDiagnostic, signal)
       : captured.contract === 'access-token'
         ? sessionFromAccessTokenCapture(
             api.base,
@@ -302,8 +312,9 @@ export async function finalizeCapturedLogin(
             },
             savedAt,
           )
-        : await sessionFromExchange(api, captured, savedAt, reportDiagnostic);
+        : await sessionFromExchange(api, captured, savedAt, reportDiagnostic, signal);
 
+  signal?.throwIfAborted();
   // Persist session for subsequent CLI/TUI commands.
   await saveSession(session);
 

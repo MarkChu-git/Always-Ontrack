@@ -32,10 +32,7 @@ export function Bytes() {
     return () => sight.disconnect();
   }, []);
   return (
-    <Section
-      title={`A whole session in ${kept} KB, not ${total}.`}
-      text="Commands, units, tasks, what is due. An agent asks for the fields it needs, and the rest never reaches its context."
-    >
+    <Section title={`Your agent reads ${kept} KB, not ${total}.`}>
       <div {...stylex.props(styles.figure)}>
         <div
           ref={grid}

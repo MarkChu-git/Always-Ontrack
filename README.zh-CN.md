@@ -1,11 +1,4 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/brand/cover-dark.jpg" />
-    <img src="./assets/brand/cover-light.jpg" alt="Always Ontrack——不再错过任何任务。面向 Agent 的 Monash OnTrack / Doubtfire 命令行。" width="880" />
-  </picture>
-</p>
-
-<p align="center">
   <img src="./assets/brand/logo.svg" alt="" width="96" />
 </p>
 
@@ -28,6 +21,13 @@
 
 <p align="center">
   <a href="./README.md">English</a> · <a href="docs/authentication.md">认证</a> · <a href="docs/agent-usage.md">Agent 使用</a> · <a href="docs/commands.md">命令</a> · <a href="docs/workflows.md">工作流</a> · <a href="docs/troubleshooting.md">故障排查</a> · <a href="docs/development.md">开发</a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/brand/cover-dark.jpg" />
+    <img src="./assets/brand/cover-light.jpg" alt="全屏任务列表，任务按状态分组。" width="880" />
+  </picture>
 </p>
 
 DDL 和导师的反馈都在 OnTrack 里。现在打开终端就能看到，也可以让 Agent 替你盯着。
@@ -75,27 +75,16 @@ ontrack agent call tasks.list --input-json '{"project_id":87}' \
 
 ## 安装
 
-运行环境:HTTP CLI 需要 Bun `1.5.0+`；macOS / Linux / Windows（Lightpanda spike 目前仅限
-macOS/Linux——在实现可执行文件 ACL 校验前，Windows 一律 fail closed）；需要手动安装
-经过审核的浏览器 runtime 时，请保证网络可用。
-
-全局安装（推荐）:
+需要 Bun `1.5.0` 或更高版本，支持 macOS、Linux 与 Windows。
 
 ```bash
 bun add --global ontrack-cli
 ```
 
-安装后提供 `ontrack` 命令入口。也可以从源码运行:
-
-```bash
-bun install
-bun run build
-bun dist/cli.js auth-method   # 或: bun run dev -- auth-method
-```
+安装后即可使用 `ontrack` 命令。从源码运行见
+[docs/development.md](docs/development.md)（英文）。
 
 ## 快速开始
-
-下面是一套最短、最稳的上手路径。
 
 1. 登录——`ontrack login` 会询问方式：本机打开浏览器（推荐）、配对（任意已登录
    浏览器），或在终端输入用户名和密码:
@@ -135,9 +124,9 @@ bun dist/cli.js auth-method   # 或: bun run dev -- auth-method
    ontrack submission upload --project-id 87 --abbr D4 --file ./report.pdf --confirm
    ```
 
-在交互式终端中不带参数运行 `ontrack` 会打开全屏 TUI。使用
-`ontrack welcome` 可进入旧的编号启动器。端到端流程见
-[docs/workflows.md](docs/workflows.md)（英文）。
+在交互式终端中不带参数运行 `ontrack` 会打开[全屏 TUI](docs/commands.md#tui)（英文）。
+在 Windows 与 musl Linux 上打开的是编号启动器；在任何系统上都可以用
+`ontrack welcome` 打开它。端到端流程见 [docs/workflows.md](docs/workflows.md)（英文）。
 
 ## 认证
 
@@ -156,8 +145,8 @@ access token 过期为止，`login` 会明确提示这一点。
 
 | 命令 | 作用 |
 | --- | --- |
-| `ontrack` | 在交互式终端中打开全屏任务 TUI |
-| `ontrack welcome` | 旧的编号启动器，支持引导选择任务 |
+| `ontrack` | 在交互式终端中打开全屏任务 TUI；在 Windows 与 musl Linux 上打开编号启动器 |
+| `ontrack welcome` | 编号启动器，支持引导选择任务 |
 | `ontrack login` / `logout` / `whoami` | 交互登录（本机 / 配对 / 终端）、清理会话、查看缓存账号 |
 | `ontrack auth-method` / `auth status` / `auth ensure` | 认证方式与 credential 生命周期 |
 | `ontrack projects` / `units` / `tasks` / `inbox` | 列出项目、课程和任务数据 |
@@ -172,9 +161,6 @@ access token 过期为止，`login` 会明确提示这一点。
 
 ## 环境变量
 
-Lightpanda 是显式、仅本地、无凭证的实验；闸门条件与公开页面探测命令见
-[docs/development.md](docs/development.md#lightpanda-experiment)（英文）。
-
 <details>
 <summary>全部环境变量</summary>
 
@@ -183,9 +169,9 @@ Lightpanda 是显式、仅本地、无凭证的实验；闸门条件与公开页
 | `ONTRACK_BASE_URL` | 覆盖默认 API base URL | 默认值为 `https://ontrack.infotech.monash.edu/api` |
 | `ONTRACK_RELAY_URL` | 覆盖配对中继 base URL | 置空则完全禁用配对；除 loopback 外要求 https |
 | `ONTRACK_BROWSER_PATH` | 指定 SSO 自动化使用的 Chromium 系浏览器可执行文件 | 未启用 Lightpanda 实验时使用 |
-| `ONTRACK_BROWSER` | 仅在同时满足两道 Lightpanda 闸门时设为 `lightpanda` | 无凭证兼容性 spike；真实登录 fail closed |
-| `ONTRACK_EXPERIMENTAL_LIGHTPANDA` | 设为 `1` 以确认启用 Lightpanda 实验 | 必须与 `ONTRACK_BROWSER=lightpanda` 同时设置 |
-| `ONTRACK_LIGHTPANDA_PATH` | 经过审核的本地 Lightpanda 二进制绝对路径 | 实验必需；CLI 不会从 `PATH` 自动发现 Lightpanda |
+| `ONTRACK_BROWSER` | 设为 `lightpanda` 以启用 [Lightpanda 实验](docs/development.md#lightpanda-experiment) | 不能用于登录 |
+| `ONTRACK_EXPERIMENTAL_LIGHTPANDA` | 设为 `1` 以允许 Lightpanda 实验 | 必须与 `ONTRACK_BROWSER=lightpanda` 同时设置 |
+| `ONTRACK_LIGHTPANDA_PATH` | 本地 Lightpanda 二进制的绝对路径 | 实验必需；不会从 `PATH` 查找 |
 | `ONTRACK_SSO_PROFILE` | 设为 `ephemeral` 则每次都用一次性浏览器登录 | 默认保留私有 SSO 浏览器 profile，让 Okta 认出这台机器；`ontrack logout` 会删除它 |
 | `ONTRACK_ENABLE_SYSTEM_BROWSER_PROFILE` | 显式允许读取系统浏览器 profile 以发现凭据 | 默认关闭；请勿用于共享/不受信任 profile |
 | `ONTRACK_BROWSER_USER_DATA_DIR` | 覆盖 Chromium/Chrome 用户数据根目录 | 仅在 `ONTRACK_ENABLE_SYSTEM_BROWSER_PROFILE=1` 时生效 |

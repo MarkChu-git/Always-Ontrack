@@ -12,6 +12,7 @@ import type { AuthDiagnosticSink } from '../lib/auth-diagnostic';
 import { DEFAULT_AUTH_MIN_TTL_SECONDS } from '../lib/auth-runtime';
 import { createAuthenticatedApi, loadProjectsWithTaskMetadata } from '../lib/project-catalogue';
 import { buildStudentTaskViews, type StudentTaskView } from '../lib/student-task-view';
+import { requiresInlineSubmissionComment } from '../lib/submission-upload';
 import type { SessionData, UnitSummary } from '../lib/types';
 import { redactSensitiveText, normalizeBaseUrl } from '../lib/utils';
 import { toWhoAmIView, type WhoAmIView } from '../lib/whoami';
@@ -110,7 +111,7 @@ export function bucketStatus(raw: string | undefined): TaskStatus {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-function formatDue(iso: string): string {
+export function formatDue(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return `${MONTHS[d.getMonth()]} ${String(d.getDate()).padStart(2, '0')}`;
@@ -131,20 +132,22 @@ export function viewToTuiTask(view: StudentTaskView): TuiTask {
   const name = view.definition.name ?? 'Untitled task';
   const effectiveDue = view.dates.effectiveDue;
   const description = view.definition.description;
+  // OnTrack makes the record of a task when something first happens to it.
+  // Until then the student has simply not started.
+  const status = view.status === 'not_instantiated' ? 'not_started' : view.status;
   return {
     id: `${view.reference.projectId}:${view.reference.taskDefinitionId}`,
     projectId: view.reference.projectId,
     taskDefinitionId: view.reference.taskDefinitionId,
     unit: view.unitCode ?? String(view.reference.unitId),
     title: abbreviation ? `${abbreviation}: ${name}` : name,
-    status: bucketStatus(view.status),
-    statusRaw: view.status,
+    status: bucketStatus(status),
+    statusRaw: status,
     due: effectiveDue ? formatDue(effectiveDue) : '—',
     dueInDays: effectiveDue ? daysUntil(effectiveDue) : null,
-    dateSource: view.dates.instanceDue ? 'personal override' : 'unit default',
     description: typeof description === 'string' ? description : '',
-    prerequisites: [],
     uploadRequirements: uploadSlots(view),
+    portfolioOnly: requiresInlineSubmissionComment(view.definition, 'ready_for_feedback'),
   };
 }
 
@@ -186,7 +189,7 @@ export function createOnTrackTaskLoader(reportDiagnostic: AuthDiagnosticSink): T
       if (auth.status !== 'ready') {
         return {
           kind: 'error',
-          message: `Credential refresh failed (${auth.code}). Run \`ontrack login\`.`,
+          message: 'Your session could not be renewed',
         };
       }
       const session = await broker.currentSession();

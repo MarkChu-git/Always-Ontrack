@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, test } from 'bun:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OnTrackApiClient } from '../src/lib/api.js';
+import { setBrowserSessionStatePathForTests } from '../src/lib/auto-login.js';
 import { OnTrackHttpError, OnTrackTransportError } from '../src/lib/auth.js';
 import {
   finalizeCapturedLogin,
@@ -78,10 +79,12 @@ function readPersistedSession(): Promise<string> {
 beforeEach(async () => {
   configRoot = await mkdtemp(join(tmpdir(), 'ontrack-finalize-'));
   process.env.XDG_CONFIG_HOME = configRoot;
+  setBrowserSessionStatePathForTests(join(configRoot, 'browser-state.json'));
 });
 
 afterEach(async () => {
   globalThis.fetch = originalFetch;
+  setBrowserSessionStatePathForTests(undefined);
   if (originalConfigHome === undefined) {
     delete process.env.XDG_CONFIG_HOME;
   } else {
@@ -333,4 +336,49 @@ test('a pending landing-URL token from a stored browser session goes through the
     calls.map((call) => call.method),
     ['POST'],
   );
+});
+
+test('a cancelled sign-in saves neither a session nor a refresh cookie', async () => {
+  const live = { contract: 'access-token', expiresAt: '2027-01-01T00:00:00.000Z' } as const;
+  const cases: [string, Partial<CapturedLoginMaterial>][] = [
+    ['the pairing check', live],
+    ['the exchange', { contract: 'legacy-auth', source: 'browser-sso' }],
+    ['a paired exchange', { contract: 'legacy-auth' }],
+  ];
+  for (const [when, material] of cases) {
+    const cancelled = new AbortController();
+    const calls = mockFetch(() => {
+      cancelled.abort();
+      const response = exchangeResponse();
+      response.headers.append('set-cookie', 'refresh_token=fresh; Path=/api/auth');
+      response.headers.append('set-cookie', 'username=student1; Path=/api/auth');
+      return response;
+    });
+    await assert.rejects(
+      finalizeCapturedLogin(
+        new OnTrackApiClient(BASE_URL),
+        pairedMaterial(material),
+        () => undefined,
+        cancelled.signal,
+      ),
+      { name: 'AbortError' },
+      when,
+    );
+    assert.equal(calls.length, 1, when);
+  }
+
+  const none = mockFetch(() => exchangeResponse());
+  for (const source of ['pair-relay', 'access-token'] as const) {
+    await assert.rejects(
+      finalizeCapturedLogin(
+        new OnTrackApiClient(BASE_URL),
+        pairedMaterial({ ...live, source }),
+        () => undefined,
+        AbortSignal.abort(),
+      ),
+      { name: 'AbortError' },
+    );
+  }
+  assert.deepEqual(none, []);
+  assert.deepEqual(await readdir(configRoot), []);
 });

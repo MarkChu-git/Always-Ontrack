@@ -1,167 +1,323 @@
 /**
- * The product's own screen, playable. Colours, icons, labels and the sample
- * tasks are imported from src/tui, so it looks like the version the site was
- * built with. It plays by itself until somebody touches it.
+ * The product's own screen, playable. Its views, groups, words and colours are
+ * imported from src/tui, so it changes with the terminal app; the layout is a
+ * copy of that app's. It plays by itself until somebody touches it.
  */
-import { type as text } from '@site/ui/styles';
-import { font, when } from '@site/ui/tokens.stylex';
+import { Logo } from '@site/ui/logo';
 import * as stylex from '@stylexjs/stylex';
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
-
 import {
-  FAKE_TASKS,
-  humanizeStatus,
-  STATUS_LABEL,
-  STATUS_SHORT_LABEL,
-  type TaskStatus,
-  type TuiTask,
-} from '../../../../src/tui/tasks';
-import { StatusIcon } from './icons';
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+
+import { TRIGGERS, humanizeStatus, type TaskStatus, type TuiTask } from '../../../../src/tui/tasks';
 import { darkTheme, lightTheme, type Theme } from '../../../../src/tui/theme';
+import {
+  dueColor,
+  dueLabel,
+  groupTasks,
+  matchesQuery,
+  meets,
+  splitTitle,
+  statusLabel,
+  VIEWS,
+  viewOf,
+  type ViewId,
+} from '../../../../src/tui/view-model';
+import { Icon, StatusIcon, type IconName } from './icons';
+import { KeyCap, Menu, reveal, search, type MenuItem } from './tui-menu';
+import { TASKS, TODAY, type DemoTask } from './tui-tasks';
+import { Upload, type Press } from './tui-upload';
 
-const OPEN: TaskStatus[] = ['not_started', 'working_on_it', 'need_help'];
-const TABS: { label: string; has(task: TuiTask): boolean }[] = [
-  { label: 'All', has: () => true },
-  { label: 'Active', has: ({ status }) => OPEN.includes(status) },
-  { label: 'Ready', has: ({ status }) => /^(?:ready|assess)/u.test(status) },
-  { label: 'Done', has: ({ status }) => status === 'complete' },
-];
-const TRIGGERS: [key: string, status: TaskStatus][] = [
-  ['w', 'working_on_it'],
-  ['h', 'need_help'],
-  ['n', 'not_started'],
-  ['r', 'ready_for_feedback'],
-  ['a', 'assess_in_portfolio'],
-];
-const COMMANDS: [name: string, text: string][] = [
-  ['watch', 'Toggle watch mode'],
-  ['theme', 'Switch dark / light theme'],
-  ['reset', 'Put this demo back as it was'],
-];
-
-function due({ status, dueInDays }: TuiTask, theme: Theme): [text: string, color: string] {
-  if (status === 'complete') return ['done', theme.status.complete];
-  const days = dueInDays ?? 0;
-  if (days < 0) return [`${-days}d overdue`, theme.urgent];
-  return [days === 0 ? 'today' : `in ${days}d`, days <= 3 ? theme.soon : theme.muted];
-}
+/** The first task of a list. */
+const TOP = { at: 0 } as const;
+const UNITS = [...new Set(TASKS.map(({ unit }) => unit))].sort();
 
 /** What it does while nobody is there: a key, and how long to look at what it did. */
 const SCRIPT: [key: string, wait: number][] = [
-  ['ArrowDown', 650],
-  ['ArrowDown', 650],
-  ['ArrowUp', 900],
-  ['Enter', 1900],
-  ['r', 1500],
+  ['ArrowDown', 500],
+  ['ArrowDown', 900],
   ['Enter', 2200],
-  ['Escape', 1300],
-  ['p', 130],
-  ['o', 130],
-  ['r', 130],
-  ['t', 1600],
-  ['Escape', 1300],
-  ['next', 1300],
-  ['next', 1300],
-  ['back', 500],
-  ['back', 1700],
-  ['reset', 1000],
+  ['s', 1100],
+  ['ArrowDown', 450],
+  ['ArrowDown', 800],
+  ['Enter', 2000],
+  ['Escape', 1500],
+  ['Ctrl K', 1200],
+  ...[...'short'].map((letter): [string, number] => [letter, 120]),
+  ['', 900],
+  ['Enter', 2000],
+  ['Escape', 900],
+  ['2', 1700],
+  ['1', 1200],
+  ['reset', 1500],
 ];
 
+interface Action {
+  key: string;
+  label: string;
+  icon: IconName;
+  run(): void;
+}
+
 interface TuiProps {
+  root: RefObject<HTMLDivElement | null>;
   isPlaying: boolean;
   onTakeOver(): void;
 }
 
-export function Tui({ isPlaying, onTakeOver }: TuiProps) {
-  const [tasks, setTasks] = useState(FAKE_TASKS);
-  const [selected, setSelected] = useState(0);
-  const [tab, setTab] = useState(0);
-  const [mode, setMode] = useState<'main' | 'detail' | 'palette'>('main');
-  const [query, setQuery] = useState('');
-  const [pick, setPick] = useState(0);
-  const [pending, setPending] = useState<TaskStatus>();
-  const [toast, setToast] = useState('');
-  const [isWatching, setWatching] = useState(true);
+export function Tui({ root, isPlaying, onTakeOver }: TuiProps) {
   const [theme, setTheme] = useState(darkTheme);
-  const root = useRef<HTMLDivElement>(null);
+  const [tasks, setTasks] = useState(TASKS);
+  const [view, setView] = useState<ViewId>('active');
+  const [unit, setUnit] = useState<string>();
+  const [filter, setFilter] = useState('');
+  const [isSearching, setSearching] = useState(false);
+  /** The place is for when the task leaves the list: the next one is then in it. */
+  const [selection, setSelection] = useState<{ id?: string; at: number }>(TOP);
+  const [openId, setOpenId] = useState<string>();
+  const [menu, setMenu] = useState<'commands' | 'status'>();
+  const [query, setQuery] = useState('');
+  const [at, setAt] = useState(0);
+  const [uploadId, setUploadId] = useState<string>();
+  const [toast, setToast] = useState('');
+  const list = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const uploadKeys = useRef<Press>(null);
 
-  const isPalette = mode === 'palette';
-  const visible = useMemo(() => {
-    const wanted = isPalette ? '' : query.toLowerCase();
-    return tasks.filter(
-      (one) =>
-        TABS[tab]!.has(one) &&
-        `${one.title} ${one.unit} ${STATUS_LABEL[one.status]}`.toLowerCase().includes(wanted),
+  const groups = useMemo(
+    () =>
+      groupTasks(
+        tasks.filter(
+          (task) =>
+            viewOf(view).has(task) && (!unit || task.unit === unit) && matchesQuery(task, filter),
+        ),
+      ),
+    [tasks, view, unit, filter],
+  );
+  const listed = groups.flatMap((group) => group.tasks);
+  const found = listed.findIndex(({ id }) => id === selection.id);
+  const place = found < 0 ? Math.min(selection.at, listed.length - 1) : found;
+  const selected = listed[place];
+  // It stays with its task from the start, also when nobody has moved it.
+  if (selected && (selected.id !== selection.id || place !== selection.at)) {
+    setSelection({ id: selected.id, at: place });
+  }
+  const open = tasks.find(({ id }) => id === openId);
+  const target = open ?? tasks.find(({ id }) => id === selected?.id);
+  const uploading = tasks.find(({ id }) => id === uploadId);
+
+  const show = (change: { view?: ViewId; unit?: string | undefined }) => {
+    if (change.view) setView(change.view);
+    if ('unit' in change) setUnit(change.unit);
+    setOpenId(undefined);
+    setSelection(TOP);
+  };
+  const select = (task: TuiTask) => setSelection({ id: task.id, at: place });
+  const changeFilter = (text: string) => {
+    setFilter(text);
+    setSelection(TOP);
+  };
+  const openTask = (task: TuiTask) => {
+    select(task);
+    setOpenId(task.id);
+    setSearching(false);
+  };
+  const step = (by: 1 | -1) => {
+    const now = listed.findIndex(({ id }) => id === target?.id);
+    // An open task that has left the list still has its place in it.
+    const from = now >= 0 ? now : place - (by > 0 ? 1 : 0);
+    const next = listed[Math.min(Math.max(from + by, 0), listed.length - 1)];
+    if (!next) return;
+    select(next);
+    if (open) setOpenId(next.id);
+  };
+  const openMenu = (kind: 'commands' | 'status') => {
+    setMenu(kind);
+    setQuery('');
+    // A status only staff can set is not in the list; most then go back to work.
+    const now = TRIGGERS.find((status) => status === target?.statusRaw) ?? 'working_on_it';
+    setAt(kind === 'status' ? TRIGGERS.indexOf(now) : 0);
+  };
+  const setStatus = (task: DemoTask, status: TaskStatus, change: Partial<DemoTask> = {}) => {
+    setTasks((all) =>
+      all.map((one) => (one.id === task.id ? { ...one, ...change, status, statusRaw: status } : one)),
     );
-  }, [tasks, tab, query, isPalette]);
-  const at = Math.min(selected, Math.max(visible.length - 1, 0));
-  const task = visible[at];
-  const commands = COMMANDS.filter(([name]) => name.includes(isPalette ? query : ''));
-
+  };
   const reset = () => {
-    setTasks(FAKE_TASKS);
-    setSelected(0);
-    setTab(0);
-    setMode('main');
-    setQuery('');
-    setPending(undefined);
-    setWatching(true);
-  };
-  const apply = (status: TaskStatus) => {
-    setTasks((all) => all.map((one) => (one.id === task?.id ? { ...one, status } : one)));
-    setPending(undefined);
-    setToast(`status: ${humanizeStatus(status)}`);
-  };
-  const toggleWatch = () => {
-    setToast(`watch ${isWatching ? 'off' : 'on'}`);
-    setWatching(!isWatching);
-  };
-  const run = (name: string | undefined) => {
-    setMode('main');
-    setQuery('');
-    if (name === 'watch') toggleWatch();
-    if (name === 'theme') setTheme((now) => (now === darkTheme ? lightTheme : darkTheme));
-    if (name === 'reset') reset();
-  };
-  const goTo = (index: number) => {
-    setTab((index + TABS.length) % TABS.length);
-    setSelected(0);
+    setTasks(TASKS);
+    show({ view: 'active', unit: undefined });
+    setFilter('');
+    setSearching(false);
+    setMenu(undefined);
+    setUploadId(undefined);
   };
 
-  /** One key, taken as the real screen takes it. False leaves it to the page. */
-  const press = (key: string): boolean => {
-    if (key === 'reset') reset();
-    else if (key === 'next') goTo(tab + 1);
-    else if (key === 'back') goTo(tab - 1);
-    else if (key === 'Escape') {
-      if (mode === 'main' && !query) return false;
-      if (pending) setPending(undefined);
-      else {
-        setMode('main');
-        setQuery('');
-      }
-    } else if (mode === 'detail') {
-      if (key === 'Enter' && pending) apply(pending);
-      const next = TRIGGERS.find(([letter]) => letter === key)?.[1];
-      if (next && next !== task?.status) setPending(next);
-      if (/^[sdz]$/u.test(key)) setToast('in your terminal this opens real files');
-      return key !== ' ' && !key.startsWith('Page');
-    } else if (key === 'ArrowDown' || key === 'ArrowUp') {
-      const by = key === 'ArrowDown' ? 1 : -1;
-      if (isPalette) setPick(Math.max(0, Math.min(pick + by, commands.length - 1)));
-      else setSelected(Math.max(0, Math.min(at + by, visible.length - 1)));
-    } else if (key === 'Enter') {
-      if (isPalette) run(commands[pick]?.[0]);
-      else if (task) setMode('detail');
-    } else if (key === 'Backspace') setQuery(query.slice(0, -1));
-    else if (key === '/' && !query && !isPalette) {
-      setMode('palette');
-      setPick(0);
-    } else if (key.length === 1) {
+  const save = (name: string) => setToast(`Saved ~/downloads/${name}`);
+  const actions: Action[] = target
+    ? [
+        { key: 'u', label: 'Upload files', icon: 'upload', run: () => setUploadId(target.id) },
+        {
+          key: 'd',
+          label: 'Task sheet',
+          icon: 'download',
+          run: () => save(`${target.unit}_${target.id}_task.pdf`),
+        },
+        {
+          key: 'r',
+          label: 'Resources',
+          icon: 'folder',
+          run: () => save(`${target.unit}-${target.id}-TaskResources.zip`),
+        },
+        ...(target.uploaded
+          ? [
+              {
+                key: 'p',
+                label: 'My submission',
+                icon: 'file' as const,
+                run: () => save(`${target.unit}_${target.id}_submission.pdf`),
+              },
+            ]
+          : []),
+      ]
+    : [];
+
+  const statusIcon = (status: TaskStatus, behind = theme.raised) => (
+    <StatusIcon status={status} color={theme.status[status]} behind={behind} />
+  );
+  const menuItems = (): MenuItem[] => {
+    if (!menu) return [];
+    if (menu === 'status') {
+      return TRIGGERS.map((status) => ({
+        id: status,
+        label: humanizeStatus(status),
+        icon: statusIcon(status),
+        isCurrent: status === target?.statusRaw,
+        run: () => {
+          if (target && target.statusRaw !== status) setStatus(target, status);
+        },
+      }));
+    }
+    return [
+      ...(target
+        ? [
+            ...actions.map((action) => ({
+              id: action.key,
+              label: action.label,
+              section: splitTitle(target.title).name,
+              icon: <Icon name={action.icon} />,
+              hotkey: action.key.toUpperCase(),
+              run: action.run,
+            })),
+            {
+              id: 'status',
+              label: 'Change status',
+              section: splitTitle(target.title).name,
+              icon: statusIcon(target.status),
+              hotkey: 'S',
+              run: () => openMenu('status'),
+            },
+          ]
+        : []),
+      ...VIEWS.map(({ id, label }, index) => ({
+        id: `view-${id}`,
+        section: 'Views',
+        label,
+        icon: <Icon name={id} />,
+        hotkey: String(index + 1),
+        isCurrent: id === view,
+        run: () => show({ view: id }),
+      })),
+      ...[undefined, ...UNITS].map((name) => ({
+        id: `unit-${name ?? 'all'}`,
+        section: 'Units',
+        label: name ?? 'All units',
+        icon: <Icon name="book" />,
+        isCurrent: name === unit,
+        run: () => show({ unit: name }),
+      })),
+      {
+        id: 'refresh',
+        section: 'Ontrack',
+        label: 'Refresh',
+        icon: <Icon name="refresh" />,
+        run: reset,
+      },
+      {
+        id: 'theme',
+        section: 'Ontrack',
+        label: theme === darkTheme ? 'Light theme' : 'Dark theme',
+        icon: <Icon name="theme" />,
+        run: () => setTheme(theme === darkTheme ? lightTheme : darkTheme),
+      },
+      ...tasks
+        .filter(({ id }) => id !== target?.id)
+        .map((task) => ({
+          id: task.id,
+          section: 'Tasks',
+          label: splitTitle(task.title).name,
+          detail: `${task.unit} ${splitTitle(task.title).code}`,
+          icon: statusIcon(task.status),
+          run: () => openTask(task),
+        })),
+    ];
+  };
+  const items = search(menuItems(), query);
+  const run = (item: MenuItem | undefined) => {
+    if (!item) return;
+    setMenu(undefined);
+    item.run();
+  };
+
+  const pressInMenu: Press = (key) => {
+    if (key === 'Escape' || key === 'Ctrl K') setMenu(undefined);
+    else if (key === 'Enter') run(items[at]);
+    else if (key === 'ArrowDown') setAt((at + 1) % Math.max(items.length, 1));
+    else if (key === 'ArrowUp') setAt((at - 1 + items.length) % Math.max(items.length, 1));
+    else if (key.length === 1) {
       setQuery((now) => now + key);
-      setSelected(0);
-      setPick(0);
+      setAt(0);
     } else return false;
+    return true;
+  };
+  // One place for the longest code, so that the icons after them stand in line.
+  const codeWidth = `${0.5625 * Math.max(0, ...listed.map(({ title }) => splitTitle(title).code.length))}rem`;
+  const press: Press = (pressed) => {
+    if (pressed === 'reset') {
+      reset();
+      return true;
+    }
+    if (menu) return pressInMenu(pressed);
+    if (uploading) return uploadKeys.current!(pressed);
+    // Caps Lock changes nothing: the keys are shown in capitals.
+    const key = pressed.length === 1 ? pressed.toLowerCase() : pressed;
+    if (key === 'Ctrl K') openMenu('commands');
+    else if (key === 'ArrowDown' || key === 'j') step(1);
+    else if (key === 'ArrowUp' || key === 'k') step(-1);
+    else if (key === 'Enter' && !open && selected) openTask(selected);
+    else if (key === 'Escape') {
+      if (open) setOpenId(undefined);
+      else if (isSearching || filter) {
+        setSearching(false);
+        changeFilter('');
+      } else if (unit) show({ unit: undefined });
+      else return false;
+    } else if (key === '/') {
+      setOpenId(undefined);
+      setSearching(true);
+    } else if (key === 's' && target) openMenu('status');
+    else if (/^[1-4]$/u.test(key)) show({ view: VIEWS[Number(key) - 1]!.id });
+    else {
+      const action = actions.find((one) => one.key === key);
+      if (!action) return false;
+      action.run();
+    }
     return true;
   };
   const latest = useRef(press);
@@ -175,14 +331,23 @@ export function Tui({ isPlaying, onTakeOver }: TuiProps) {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  useEffect(() => reveal(list.current, selected && `task-${selected.id}`), [selected, open]);
+
+  useEffect(() => {
+    if (isPlaying) return;
+    if (isSearching && !menu) field.current?.focus({ preventScroll: true });
+    // What had the focus may be gone, and the keys would go with it.
+    else if (document.activeElement === document.body) root.current!.focus({ preventScroll: true });
+  }, [root, isPlaying, isSearching, menu, uploading, open]);
+
   useEffect(() => {
     if (!isPlaying || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let step = 0;
+    let index = 0;
     const next = () => {
-      const [key, wait] = SCRIPT[step % SCRIPT.length]!;
+      const [key, wait] = SCRIPT[index % SCRIPT.length]!;
       latest.current(key);
-      step += 1;
+      index += 1;
       timer = setTimeout(next, wait);
     };
     const sight = new IntersectionObserver(
@@ -192,219 +357,232 @@ export function Tui({ isPlaying, onTakeOver }: TuiProps) {
       },
       { threshold: 0.3 },
     );
+    latest.current('reset');
     sight.observe(root.current!);
     return () => {
       clearTimeout(timer);
       sight.disconnect();
     };
-  }, [isPlaying]);
+  }, [root, isPlaying]);
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.metaKey || event.altKey || event.key === 'Tab') return;
+    if (event.metaKey || event.altKey || event.key === 'Tab' || event.nativeEvent.isComposing) return;
     let { key } = event;
     if (event.ctrlKey) {
-      if (key === 'ArrowRight') key = 'next';
-      else if (key === 'ArrowLeft') key = 'back';
-      else return;
+      if (key.toLowerCase() !== 'k') return;
+      key = 'Ctrl K';
+      // The page has a search of its own on this key.
+      event.stopPropagation();
     }
-    // A focused button takes Enter and space itself.
-    if ((key === 'Enter' || key === ' ') && event.target !== event.currentTarget) return;
+    // Held down, it would confirm what it has just opened.
+    if (key === 'Enter' && event.repeat) {
+      event.preventDefault();
+      return;
+    }
+    // A field takes its text, and a focused button Enter and space.
+    if (event.target instanceof HTMLInputElement && key.length === 1) return;
+    if (event.target instanceof HTMLButtonElement && (key === 'Enter' || key === ' ')) return;
     onTakeOver();
     if (press(key)) event.preventDefault();
   };
 
-  const palette = {
-    '--t-bg': theme.bg,
-    '--t-panel': theme.panel,
-    '--t-line': theme.border,
-    '--t-fg': theme.fg,
-    '--t-dim': theme.muted,
-    '--t-accent': theme.accent,
-    '--t-select': theme.selection,
-    '--t-hover': theme.hover,
-    '--t-on': theme.onAccent,
-  } as CSSProperties;
-
+  const close = () => setOpenId(undefined);
+  const position = listed.findIndex(({ id }) => id === openId);
   return (
     <div
       ref={root}
       role="application"
-      aria-label="A playable copy of the ontrack screen. Arrow keys choose a task, Enter opens it, Escape goes back."
+      aria-label="The ontrack terminal app, with sample tasks"
+      aria-activedescendant={!open && !menu && selected ? `task-${selected.id}` : undefined}
       tabIndex={0}
       onKeyDown={onKeyDown}
+      onFocus={onTakeOver}
       onPointerDown={onTakeOver}
-      {...withStyle(stylex.props(text.code, styles.screen), palette)}
+      {...withStyle(stylex.props(styles.screen), variables(theme))}
     >
-      <header {...stylex.props(styles.header)}>
-        <pre aria-hidden="true" {...stylex.props(styles.banner)}>
-          {'█▀█ █▄ █ ▀█▀ █▀█ ▄▀█ █▀▀ █▄▀\n█▄█ █ ▀█  █  █▀▄ █▀█ █▄▄ █ █'}
-        </pre>
-        <p {...stylex.props(styles.who)}>
-          <span style={{ color: theme.status.complete }}>●</span> alice.zhang <Dim>·</Dim>{' '}
-          <span style={{ color: theme.status.complete }}>5d left</span>{' '}
-          <span {...stylex.props(styles.wide)}>
-            <Dim>·</Dim> <Accent>all units</Accent>
-          </span>
-          <br />
-          <button type="button" onClick={toggleWatch} {...stylex.props(styles.tab, isWatching && styles.on)}>
-            {isWatching ? '● watching' : '○ watch off'}
-          </button>
-        </p>
-      </header>
-
-      <div role="group" aria-label="Filter by state" {...stylex.props(styles.tabs)}>
-        {TABS.map(({ label, has }, index) => (
-          <button
-            key={label}
-            type="button"
-            aria-pressed={index === tab}
-            onClick={() => goTo(index)}
-            {...stylex.props(styles.tab, index === tab && styles.on)}
-          >
-            {label} {tasks.filter(has).length}
-          </button>
-        ))}
-      </div>
-
-      <div {...stylex.props(styles.panes)}>
-        <Box title={`Tasks (${visible.length})`}>
-          {visible.map((one, index) => {
-            const [when_, tint] = due(one, theme);
-            return (
-              <button
-                key={one.id}
-                type="button"
-                aria-current={index === at}
-                onClick={() => {
-                  setSelected(index);
-                  setMode('detail');
-                }}
-                {...stylex.props(styles.row, index === at && styles.selected)}
-              >
-                <StatusIcon status={one.status} color={theme.status[one.status]} />
-                <span {...stylex.props(styles.cut)}>{one.title}</span>
-                <span style={{ color: tint }}>{when_}</span>
-              </button>
-            );
-          })}
-          {visible.length === 0 && <p {...stylex.props(styles.none)}>no tasks match the current filters</p>}
-        </Box>
-        <Box title={task?.title ?? ''} isSide>
-          {task ? <Detail task={task} theme={theme} /> : <p {...stylex.props(styles.none)}>nothing selected</p>}
-        </Box>
-      </div>
-
-      <p {...stylex.props(styles.box, styles.input, mode === 'main' && styles.focus)}>
-        <Accent>❯</Accent>{' '}
-        {!isPalette && query ? (
-          <>
-            {query}
-            <Caret />
-          </>
-        ) : (
-          <>
-            <Caret />
-            <Dim>Filter tasks…  (type / for commands)</Dim>
-          </>
-        )}
-      </p>
-
-      <footer {...stylex.props(styles.footer)}>
-        <span>
-          {(['ready_for_feedback', 'need_help', 'working_on_it'] as const).map((status) => {
-            const count = tasks.filter((one) => one.status === status).length;
-            return (
-              count > 0 && (
-                <span key={status} {...stylex.props(styles.count)}>
-                  <StatusIcon status={status} color={theme.status[status]} />{' '}
-                  <Dim>
-                    {count} {STATUS_SHORT_LABEL[status]}
-                  </Dim>
-                </span>
-              )
-            );
-          })}
-        </span>
-        <span {...stylex.props(styles.wide)}>
-          <Accent>↑↓</Accent> <Dim>select</Dim> <Accent>enter</Accent> <Dim>open</Dim>{' '}
-          <Accent>ctrl+←→</Accent> <Dim>tabs</Dim> <Accent>/</Accent> <Dim>commands</Dim>
-        </span>
-      </footer>
-
-      {mode === 'detail' && task && (
-        <div {...stylex.props(styles.box, styles.over, styles.focus)}>
-          <b {...stylex.props(styles.strong)}>{task.title}</b>
-          <Detail task={task} theme={theme} />
-          <p {...stylex.props(styles.keys)}>
-            {(
-              [
-                ['s', 'Submit files'],
-                ['d', 'Task PDF'],
-                ['z', 'Resources'],
-              ] as const
-            ).map(([key, label]) => (
-              <button key={key} type="button" onClick={() => press(key)} {...stylex.props(styles.tab)}>
-                <Accent>[{key}]</Accent> {label}
-              </button>
-            ))}
+      <div inert={menu !== undefined || uploading !== undefined} {...stylex.props(styles.columns)}>
+        <div {...stylex.props(styles.side)}>
+          <p {...stylex.props(styles.brand)}>
+            <Logo width={20} height={11.6} />
+            Ontrack
           </p>
-          <div>
-            <Dim>Set status:</Dim>
-            <p {...stylex.props(styles.keys)}>
-              {TRIGGERS.filter(([, status]) => status !== task.status).map(([key, status]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => (pending === status ? apply(status) : setPending(status))}
-                  {...stylex.props(styles.tab, pending === status && styles.on)}
-                >
-                  <span {...stylex.props(pending !== status && styles.accent)}>[{key}]</span> {humanizeStatus(status)}
-                </button>
-              ))}
-            </p>
+          <div role="group" aria-label="Views" {...stylex.props(styles.items)}>
+            {VIEWS.map(({ id, label, has }) => (
+              <SideItem
+                key={id}
+                icon={id}
+                label={label}
+                count={tasks.filter((task) => has(task) && (!unit || task.unit === unit)).length}
+                isSelected={id === view}
+                onPress={() => show({ view: id })}
+              />
+            ))}
           </div>
-          <p {...stylex.props(styles.last)}>
-            {pending ? (
+          <div role="group" aria-label="Units" {...stylex.props(styles.items, styles.units)}>
+            <p aria-hidden="true" {...stylex.props(styles.heading)}>
+              Units
+            </p>
+            {UNITS.map((name) => (
+              <SideItem
+                key={name}
+                label={name}
+                count={tasks.filter((task) => viewOf(view).has(task) && task.unit === name).length}
+                isSelected={name === unit}
+                onPress={() => show({ unit: name === unit ? undefined : name })}
+              />
+            ))}
+          </div>
+          <p {...stylex.props(styles.user)}>alice.zhang</p>
+        </div>
+
+        <div {...stylex.props(styles.panel)}>
+          <div {...stylex.props(styles.top)}>
+            {unit && (
+              <span {...stylex.props(styles.crumb, open && styles.passed)}>
+                {open ? <Back label={unit} onPress={close} /> : unit}
+                <Arrow />
+              </span>
+            )}
+            {open ? <Back label={viewOf(view).label} onPress={close} /> : <span>{viewOf(view).label}</span>}
+            {open ? (
               <>
-                <span style={{ color: theme.soon }}>Apply {humanizeStatus(pending)}?</span>{' '}
-                <Dim>enter / click again to confirm · esc cancel</Dim>
+                <Arrow />
+                <span {...stylex.props(styles.grow)}>{splitTitle(open.title).code}</span>
+                {position >= 0 && (
+                  <span {...stylex.props(styles.detail, styles.wide)}>
+                    {position + 1} / {listed.length}
+                  </span>
+                )}
+                <span {...stylex.props(styles.steps)}>
+                  <button type="button" aria-label="Next task" onClick={() => step(1)} {...stylex.props(styles.tool)}>
+                    <Icon name="down" />
+                    <KeyCap>J</KeyCap>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Previous task"
+                    onClick={() => step(-1)}
+                    {...stylex.props(styles.tool)}
+                  >
+                    <Icon name="up" />
+                    <KeyCap>K</KeyCap>
+                  </button>
+                </span>
               </>
             ) : (
-              <button type="button" onClick={() => press('Escape')}>
-                <Dim>esc / click here to close</Dim>
-              </button>
+              <>
+                {isSearching || filter ? (
+                  <input
+                    ref={field}
+                    aria-label="Search tasks"
+                    placeholder="Search tasks"
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={filter}
+                    onChange={(event) => changeFilter(event.target.value)}
+                    {...stylex.props(styles.field)}
+                  />
+                ) : (
+                  <>
+                    <span {...stylex.props(styles.grow)} />
+                    <button
+                      type="button"
+                      aria-label="Search tasks"
+                      onClick={() => setSearching(true)}
+                      {...stylex.props(styles.tool)}
+                    >
+                      <Icon name="search" />
+                      <KeyCap>/</KeyCap>
+                    </button>
+                  </>
+                )}
+              </>
             )}
-          </p>
-        </div>
-      )}
-
-      {isPalette && (
-        <div {...stylex.props(styles.box, styles.palette, styles.focus)}>
-          <p {...stylex.props(styles.ask)}>
-            <Accent>/</Accent> {query}
-            <Caret />
-            {!query && <Dim>Type a command…</Dim>}
-          </p>
-          {commands.map(([name, label], index) => (
             <button
-              key={name}
               type="button"
-              onClick={() => run(name)}
-              {...stylex.props(styles.row, index === pick && styles.selected)}
+              aria-label="Commands"
+              aria-keyshortcuts="Control+K"
+              onClick={() => openMenu('commands')}
+              {...stylex.props(styles.tool)}
             >
-              <span {...stylex.props(index === pick && styles.accent)}>/{name}</span>
-              <Dim>{label}</Dim>
+              <KeyCap>Ctrl K</KeyCap>
             </button>
-          ))}
-          {commands.length === 0 && <p {...stylex.props(styles.none)}>no matching commands</p>}
-        </div>
-      )}
+          </div>
 
-      {toast && (
-        <p role="status" {...stylex.props(styles.box, styles.toast)}>
-          {toast}
-        </p>
+          {open ? (
+            <TaskPage
+              key={open.id}
+              task={open}
+              before={open.after.map(([id, status]) => [tasks.find((one) => one.id === id)!, status])}
+              theme={theme}
+              icon={statusIcon(open.status, theme.panel)}
+              actions={actions}
+              onStatus={() => openMenu('status')}
+              onOpen={openTask}
+            />
+          ) : (
+            <div ref={list} {...stylex.props(styles.list)}>
+              {groups.map((group) => (
+                <section key={group.label} aria-label={group.label} {...stylex.props(styles.group)}>
+                  <p {...stylex.props(styles.groupHead)}>
+                    {statusIcon(group.status, theme.hover)}
+                    {group.label}
+                    <span {...stylex.props(styles.quiet)}>{group.tasks.length}</span>
+                  </p>
+                  {group.tasks.map((task) => (
+                    <TaskRow
+                      key={task.id}
+                      task={task}
+                      theme={theme}
+                      icon={statusIcon(task.status, task === selected ? theme.selection : theme.panel)}
+                      isSelected={task === selected}
+                      codeWidth={codeWidth}
+                      showUnit={!unit}
+                      onHover={() => !isPlaying && select(task)}
+                      onOpen={() => openTask(task)}
+                    />
+                  ))}
+                </section>
+              ))}
+              {listed.length === 0 && (
+                <p {...stylex.props(styles.none)}>{filter ? 'No tasks match' : 'No tasks'}</p>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {menu && (
+        <Menu
+          key={menu}
+          items={items}
+          placeholder={menu === 'status' ? 'Change status' : 'Search or run a command'}
+          query={query}
+          at={at}
+          isFocused={!isPlaying && matchMedia('(hover: hover)').matches}
+          onQuery={(next) => {
+            setQuery(next);
+            setAt(0);
+          }}
+          onAt={(next) => !isPlaying && setAt(next)}
+          onRun={run}
+          onClose={() => setMenu(undefined)}
+        />
       )}
+      {uploading && (
+        <Upload
+          key={uploading.id}
+          task={uploading}
+          theme={theme}
+          isFocused={matchMedia('(hover: hover)').matches}
+          keys={uploadKeys}
+          onUploaded={(status) => setStatus(uploading, status, { uploaded: TODAY })}
+          onClose={() => setUploadId(undefined)}
+        />
+      )}
+      <p role={isPlaying ? undefined : 'status'} {...stylex.props(styles.toast, !toast && styles.gone)}>
+        {toast}
+      </p>
     </div>
   );
 }
@@ -414,182 +592,427 @@ const withStyle = <T extends { style?: object }>(props: T, style: CSSProperties)
   style: { ...props.style, ...style },
 });
 
-const Dim = ({ children }: { children: ReactNode }) => <span {...stylex.props(styles.dim)}>{children}</span>;
-const Accent = ({ children }: { children: ReactNode }) => (
-  <span {...stylex.props(styles.accent)}>{children}</span>
-);
-const Caret = () => <span aria-hidden="true" {...stylex.props(styles.caret)} />;
+const variables = (theme: Theme) =>
+  ({
+    '--t-bg': theme.bg,
+    '--t-panel': theme.panel,
+    '--t-raised': theme.raised,
+    '--t-border': theme.border,
+    '--t-edge': theme.edge,
+    '--t-fg': theme.fg,
+    '--t-soft': theme.soft,
+    '--t-muted': theme.muted,
+    '--t-faint': theme.faint,
+    '--t-selection': theme.selection,
+    '--t-hover': theme.hover,
+    '--t-accent': theme.accent,
+    '--t-primary': theme.primary,
+    '--t-on-primary': theme.onPrimary,
+    '--t-shade': theme.shade,
+    '--t-urgent': theme.urgent,
+    colorScheme: theme.name,
+  }) as CSSProperties;
 
-/** A box of box-drawing characters, whose title interrupts its upper line. */
-const Box = ({ title, isSide = false, children }: { title: string; isSide?: boolean; children: ReactNode }) => (
-  <section {...stylex.props(styles.box, isSide && styles.side)}>
-    <span aria-hidden="true" {...stylex.props(styles.legend)}>
-      {title}
-    </span>
-    {children}
-  </section>
+interface BackProps {
+  label: string;
+  onPress(): void;
+}
+const Back = ({ label, onPress }: BackProps) => (
+  <button type="button" onClick={onPress} {...stylex.props(styles.back)}>
+    {label}
+  </button>
+);
+const Arrow = () => (
+  <span aria-hidden="true" {...stylex.props(styles.faint)}>
+    ›
+  </span>
 );
 
-const Detail = ({ task, theme }: { task: TuiTask; theme: Theme }) => {
-  const [when_, tint] = due(task, theme);
+interface SideItemProps {
+  icon?: IconName;
+  label: string;
+  count: number;
+  isSelected: boolean;
+  onPress(): void;
+}
+const SideItem = ({ icon, label, count, isSelected, onPress }: SideItemProps) => (
+  <button
+    type="button"
+    aria-pressed={isSelected}
+    onClick={onPress}
+    {...stylex.props(styles.row, styles.sideItem, isSelected && styles.selected)}
+  >
+    {icon && (
+      <span {...stylex.props(styles.sideIcon, isSelected && styles.lit)}>
+        <Icon name={icon} />
+      </span>
+    )}
+    <span {...stylex.props(styles.grow)}>{label}</span>
+    {count > 0 && <span {...stylex.props(styles.count)}>{count}</span>}
+  </button>
+);
+
+interface TaskRowProps {
+  task: TuiTask;
+  theme: Theme;
+  icon: ReactNode;
+  isSelected: boolean;
+  codeWidth: string;
+  showUnit: boolean;
+  onHover(): void;
+  onOpen(): void;
+}
+/** Reached with the arrow keys, as in the terminal, so Tab goes past the whole list. */
+const TaskRow = ({ task, theme, icon, isSelected, codeWidth, showUnit, onHover, onOpen }: TaskRowProps) => {
+  const { code, name } = splitTitle(task.title);
   return (
-    <div {...stylex.props(styles.detail)}>
-      <b {...stylex.props(styles.pill)} style={{ backgroundColor: theme.status[task.status] }}>
-        <StatusIcon status={task.status} /> {STATUS_LABEL[task.status]}
-      </b>
-      <p>
-        <Dim>Due</Dim> {task.due} <span style={{ color: tint }}>{when_}</span> <Dim>({task.dateSource})</Dim>
-      </p>
-      <p>
-        <Dim>Unit</Dim> {task.unit}
-      </p>
-      <p>{task.description}</p>
-      {task.prerequisites.length > 0 && (
-        <p>
-          <Dim>Requires</Dim> <Accent>{task.prerequisites.join(', ')}</Accent>
+    <button
+      type="button"
+      id={`task-${task.id}`}
+      tabIndex={-1}
+      onClick={onOpen}
+      onPointerMove={onHover}
+      {...stylex.props(styles.row, isSelected && styles.selected)}
+    >
+      <span {...stylex.props(styles.code, styles.wide)} style={{ width: codeWidth }}>
+        {code}
+      </span>
+      {icon}
+      <span {...stylex.props(styles.grow, task.status === 'complete' && styles.muted)}>{name}</span>
+      {showUnit && <span {...stylex.props(styles.detail, styles.wide)}>{task.unit}</span>}
+      <span {...stylex.props(styles.detail, styles.due)} style={{ color: dueColor(task, theme) }}>
+        {dueLabel(task)}
+      </span>
+    </button>
+  );
+};
+
+interface TaskPageProps {
+  task: DemoTask;
+  before: [task: TuiTask, status: string][];
+  theme: Theme;
+  icon: ReactNode;
+  actions: Action[];
+  onStatus(): void;
+  onOpen(task: TuiTask): void;
+}
+const TaskPage = ({ task, before, theme, icon, actions, onStatus, onOpen }: TaskPageProps) => {
+  const due = dueLabel(task);
+  return (
+    <div {...stylex.props(styles.page)}>
+      <div {...stylex.props(styles.text)}>
+        <p {...stylex.props(styles.title)}>{splitTitle(task.title).name}</p>
+        <p {...stylex.props(styles.description)}>{task.description}</p>
+        {task.uploadRequirements.length > 0 && (
+          <div {...stylex.props(styles.lines)}>
+            <p {...stylex.props(styles.muted)}>Needs</p>
+            {task.uploadRequirements.map(({ key, name }) => (
+              <p key={key}>{name}</p>
+            ))}
+          </div>
+        )}
+        {before.length > 0 && (
+          <div {...stylex.props(styles.lines)}>
+            <p {...stylex.props(styles.muted)}>Do first</p>
+            {before.map(([one, status]) => (
+              <button
+                key={one.id}
+                type="button"
+                onClick={() => onOpen(one)}
+                {...stylex.props(styles.row, styles.before)}
+              >
+                <StatusIcon status={one.status} color={theme.status[one.status]} behind={theme.panel} />
+                <span {...stylex.props(styles.cut)}>{splitTitle(one.title).name}</span>
+                {!meets(one, status) && (
+                  <span {...stylex.props(styles.quiet, styles.grow)}>
+                    Must be {humanizeStatus(status).toLowerCase()}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+        <div {...stylex.props(styles.actions)}>
+          {actions.map((action, index) => (
+            <button
+              key={action.key}
+              type="button"
+              onClick={action.run}
+              {...stylex.props(styles.button, index === 0 && styles.primary)}
+            >
+              {action.label}
+              <KeyCap isDark={index === 0}>{action.key.toUpperCase()}</KeyCap>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div {...stylex.props(styles.facts)}>
+        <button type="button" onClick={onStatus} {...stylex.props(styles.row, styles.fact)}>
+          <span {...stylex.props(styles.name)}>Status</span>
+          {icon}
+          {statusLabel(task)}
+        </button>
+        <p {...stylex.props(styles.row, styles.fact)}>
+          <span {...stylex.props(styles.name)}>Due</span>
+          {task.due}
+          {due !== task.due && <span style={{ color: dueColor(task, theme) }}>{due}</span>}
         </p>
-      )}
+        <p {...stylex.props(styles.row, styles.fact)}>
+          <span {...stylex.props(styles.name)}>Unit</span>
+          {task.unit}
+        </p>
+        <p {...stylex.props(styles.row, styles.fact)}>
+          <span {...stylex.props(styles.name)}>Files</span>
+          {task.uploaded ? `Uploaded ${task.uploaded}` : 'None yet'}
+        </p>
+      </div>
     </div>
   );
 };
 
-const blink = stylex.keyframes({ '50%': { opacity: 0 } });
+/** Below these widths the terminal app drops its sidebar, and puts a task's facts above its text. */
+const narrow = '@container (max-width: 51rem)';
+const small = '@container (max-width: 32.5rem)';
+const hover = '@media (hover: hover)';
+
+const line = { boxShadow: '0 -1px var(--t-border)' };
+const edge = stylex.keyframes({ from: line, to: line });
 
 const styles = stylex.create({
   screen: {
     position: 'relative',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.75rem',
-    height: { default: '33rem', [when.phone]: '30rem' },
-    padding: { default: '1.25rem 1.5rem 1rem', [when.phone]: '0.875rem' },
+    containerType: 'inline-size',
+    height: '33rem',
     borderRadius: '0.75rem',
     overflow: 'hidden',
+    // As in a terminal, a double click opens and does not select.
+    userSelect: 'none',
     color: 'var(--t-fg)',
     backgroundColor: 'var(--t-bg)',
-    fontSize: { default: '0.875rem', [when.phone]: '0.75rem' },
-    lineHeight: 1.6,
-    letterSpacing: '-0.01em',
+    fontSize: '0.84375rem',
+    fontWeight: 500,
+    lineHeight: 1.35,
+    letterSpacing: '-0.006em',
     outlineOffset: { default: 0, ':focus-visible': -2 },
     transitionProperty: 'background-color, color',
     transitionDuration: '200ms',
   },
-  header: { display: 'flex', justifyContent: 'space-between', gap: '1rem' },
-  banner: {
-    fontFamily: font.code,
-    fontSize: { default: '0.8125rem', [when.phone]: '0.5rem' },
-    lineHeight: 1.12,
-    letterSpacing: 0,
-    color: 'var(--t-accent)',
+  columns: { display: 'flex', height: '100%' },
+  side: {
+    display: { default: 'flex', [narrow]: 'none' },
+    flexDirection: 'column',
+    flex: 'none',
+    width: '13.5rem',
+    padding: '0.875rem 0.625rem 0.75rem',
   },
-  who: { textAlign: 'end' },
-  tabs: { display: 'flex', gap: '0.375rem' },
-  tab: {
-    paddingInline: '0.625em',
-    borderRadius: 3,
-    color: 'var(--t-dim)',
-    backgroundColor: { default: 'transparent', ':hover': { default: null, [when.hover]: 'var(--t-hover)' } },
-  },
-  on: {
-    color: 'var(--t-on)',
-    backgroundColor: { default: 'var(--t-accent)', ':hover': { default: null, [when.hover]: 'var(--t-accent)' } },
+  brand: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.5625rem',
+    height: '1.75rem',
+    marginBottom: '0.875rem',
+    paddingInlineStart: '0.5625rem',
     fontWeight: 600,
   },
-  panes: {
-    display: 'grid',
-    gridTemplateColumns: { default: '45fr 55fr', [when.phone]: '1fr' },
-    gap: '0.75rem',
-    flex: 1,
-    minHeight: 0,
-    marginTop: '0.375rem',
+  items: { display: 'grid', gap: 1 },
+  units: { marginTop: '1.375rem' },
+  heading: {
+    display: 'flex',
+    alignItems: 'center',
+    height: '1.5rem',
+    paddingInlineStart: '0.5625rem',
+    fontSize: '0.75rem',
+    color: 'var(--t-muted)',
   },
-  box: {
-    position: 'relative',
+  user: { marginTop: 'auto', paddingInlineStart: '0.5625rem', fontSize: '0.78125rem', color: 'var(--t-muted)' },
+  panel: {
+    display: 'flex',
+    flexDirection: 'column',
+    flex: 1,
+    minWidth: 0,
+    marginBlock: 8,
+    marginInlineEnd: 8,
+    marginInlineStart: { default: 0, [narrow]: 8 },
+    borderRadius: 10,
     borderWidth: 1,
     borderStyle: 'solid',
-    borderColor: 'var(--t-line)',
-    borderRadius: 7,
-    padding: '0.75rem 0.5rem',
-    minWidth: 0,
-  },
-  side: { paddingInline: '1rem', display: { default: 'block', [when.phone]: 'none' } },
-  legend: {
-    position: 'absolute',
-    top: '-0.85em',
-    insetInlineStart: '0.75rem',
-    paddingInline: '0.375rem',
-    color: 'var(--t-dim)',
-    backgroundColor: 'var(--t-bg)',
-    maxWidth: '80%',
+    borderColor: 'var(--t-border)',
+    backgroundColor: 'var(--t-panel)',
     overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
   },
-  focus: { borderColor: 'var(--t-accent)' },
+  top: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.5625rem',
+    flex: 'none',
+    height: '2.875rem',
+    paddingInlineStart: '1.25rem',
+    paddingInlineEnd: '0.75rem',
+    fontWeight: 570,
+    borderBlockEndWidth: 1,
+    borderBlockEndStyle: 'solid',
+    borderBlockEndColor: 'var(--t-border)',
+  },
+  back: { color: 'var(--t-muted)' },
+  crumb: { display: 'flex', gap: '0.5625rem' },
+  passed: { display: { default: 'flex', [small]: 'none' } },
+  steps: { display: { default: 'flex', [small]: 'none' } },
+  field: {
+    flex: 1,
+    minWidth: 0,
+    height: '100%',
+    outline: 'none',
+    userSelect: 'text',
+    fontWeight: 500,
+    // Below 16px, Safari on a phone zooms into a field.
+    fontSize: { default: 'inherit', '@media (hover: none)': '1rem' },
+    caretColor: 'var(--t-accent)',
+    '::placeholder': { color: 'var(--t-muted)', opacity: 1 },
+  },
+  tool: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.4375rem',
+    flex: 'none',
+    height: '1.75rem',
+    paddingInline: '0.375rem',
+    borderRadius: 6,
+    color: 'var(--t-muted)',
+    backgroundColor: { default: 'transparent', ':hover': { default: null, [hover]: 'var(--t-hover)' } },
+  },
+  list: {
+    flex: 1,
+    overflowY: 'auto',
+    padding: '0.5rem 0.5rem 1.125rem',
+    scrollbarWidth: 'none',
+  },
+  group: { marginBottom: '0.625rem' },
+  groupHead: {
+    // Stays in sight while its tasks go by.
+    position: 'sticky',
+    top: 0,
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.625rem',
+    height: '2.125rem',
+    marginBottom: 2,
+    paddingInline: '0.75rem',
+    borderRadius: 6,
+    fontSize: '0.8125rem',
+    fontWeight: 570,
+    backgroundColor: 'var(--t-hover)',
+  },
   row: {
-    display: 'grid',
-    gridTemplateColumns: 'auto 1fr auto',
-    gap: '0.75em',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.625rem',
     width: '100%',
-    paddingInline: '0.625rem',
-    paddingBlock: { default: '0.1875rem', [when.phone]: '0.3125rem' },
-    borderRadius: 3,
+    height: '2.375rem',
+    paddingInline: '0.75rem',
+    borderRadius: 6,
     textAlign: 'start',
-    backgroundColor: { default: 'transparent', ':hover': { default: null, [when.hover]: 'var(--t-hover)' } },
+    whiteSpace: 'nowrap',
+    fontWeight: 540,
+    outlineOffset: { default: null, ':focus-visible': -2 },
+    backgroundColor: { default: 'transparent', ':hover': { default: null, [hover]: 'var(--t-hover)' } },
   },
   selected: {
-    backgroundColor: { default: 'var(--t-select)', ':hover': { default: null, [when.hover]: 'var(--t-select)' } },
+    color: 'var(--t-fg)',
+    backgroundColor: { default: 'var(--t-selection)', ':hover': { default: null, [hover]: 'var(--t-selection)' } },
   },
-  cut: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  none: { padding: '1rem 0.625rem', color: 'var(--t-dim)' },
-  detail: { display: 'grid', gap: '0.625rem', justifyItems: 'start' },
-  pill: { paddingInline: '0.625em', borderRadius: 3, color: 'var(--t-on)', fontWeight: 600 },
-  input: { paddingBlock: '0.375rem', paddingInline: '0.75rem', whiteSpace: 'nowrap', overflow: 'hidden' },
-  footer: { display: 'flex', justifyContent: 'space-between', gap: '1rem', paddingInline: '0.25rem', whiteSpace: 'nowrap' },
-  count: { marginInlineEnd: '1em' },
-  wide: { display: { default: 'inline', [when.phone]: 'none' } },
-  over: {
-    position: 'absolute',
-    insetInline: { default: '12%', [when.phone]: '0.625rem' },
-    top: '50%',
-    transform: 'translateY(-50%)',
+  sideItem: { color: 'var(--t-soft)', height: '1.75rem', paddingInline: '0.5625rem', fontSize: '0.8125rem' },
+  sideIcon: { color: 'var(--t-muted)' },
+  lit: { color: 'var(--t-fg)' },
+  cut: { flex: '0 1 auto', overflow: 'hidden', textOverflow: 'ellipsis' },
+  grow: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  faint: { color: 'var(--t-faint)', fontWeight: 500 },
+  quiet: { color: 'var(--t-muted)', fontWeight: 500 },
+  muted: { color: 'var(--t-muted)' },
+  count: { fontSize: '0.75rem', fontWeight: 500, color: 'var(--t-muted)', fontVariantNumeric: 'tabular-nums' },
+  detail: { flex: 'none', fontSize: '0.78125rem', fontWeight: 500, color: 'var(--t-muted)', fontVariantNumeric: 'tabular-nums' },
+  code: { flex: 'none', fontSize: '0.8125rem', fontWeight: 500, color: 'var(--t-muted)' },
+  due: { width: { default: '6.25rem', [small]: 'auto' }, textAlign: 'end' },
+  wide: { display: { default: 'inline', [small]: 'none' } },
+  none: { display: 'grid', placeItems: 'center', height: '100%', fontSize: '0.875rem', color: 'var(--t-muted)' },
+  page: {
+    display: 'flex',
+    flexDirection: { default: 'row', [narrow]: 'column' },
+    flex: 1,
+    minHeight: 0,
+    overflowY: 'auto',
+    scrollbarWidth: 'none',
+    gap: { default: 0, [narrow]: '1.125rem' },
+    padding: { default: 0, [narrow]: '1.75rem 1.25rem 0' },
+  },
+  text: {
+    display: { default: 'flex', [narrow]: 'contents' },
+    flexDirection: 'column',
+    gap: '1.125rem',
+    flex: 1,
+    minWidth: 0,
+    padding: '2.125rem 2.8125rem 0',
+  },
+  title: { order: -2, fontSize: '1.4375rem', fontWeight: 620, lineHeight: 1.2, letterSpacing: '-0.02em' },
+  description: { fontSize: '0.90625rem', lineHeight: 1.5, color: 'var(--t-soft)', maxWidth: '38rem' },
+  lines: { display: 'grid', gap: '0.3125rem' },
+  before: {
+    height: '1.875rem',
+    width: 'calc(100% + 1.125rem)',
+    marginInline: '-0.5625rem',
+    paddingInline: '0.5625rem',
+  },
+  actions: {
+    // In sight however far the page has scrolled.
+    position: 'sticky',
+    bottom: 0,
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '0.5rem',
+    paddingBlock: '0.75rem',
+    backgroundColor: 'var(--t-panel)',
+    // A line above them, but only where the page has something to scroll.
+    animationName: edge,
+    animationTimeline: 'scroll()',
+  },
+  button: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.4375rem',
+    height: '1.75rem',
+    paddingInlineStart: '0.625rem',
+    paddingInlineEnd: '0.375rem',
+    borderRadius: 6,
+    fontSize: '0.8125rem',
+    fontWeight: 560,
+    whiteSpace: 'nowrap',
+    backgroundColor: 'var(--t-selection)',
+    boxShadow: 'inset 0 0 0 1px var(--t-edge)',
+  },
+  primary: { color: 'var(--t-on-primary)', backgroundColor: 'var(--t-primary)', boxShadow: 'none' },
+  facts: {
     display: 'grid',
-    gap: '0.875rem',
-    padding: { default: '1.25rem 1.5rem', [when.phone]: '1rem' },
-    backgroundColor: 'var(--t-panel)',
-    boxShadow: '0 1.5rem 4rem rgb(0 0 0 / 0.5)',
+    alignContent: 'start',
+    gap: 2,
+    flex: 'none',
+    order: { default: 0, [narrow]: -1 },
+    width: { default: '18.5rem', [narrow]: 'auto' },
+    marginInline: { default: 0, [narrow]: '-0.5625rem' },
+    padding: { default: '1.125rem 0.75rem 0 1.125rem', [narrow]: 0 },
+    borderInlineStartWidth: { default: 1, [narrow]: 0 },
+    borderInlineStartStyle: 'solid',
+    borderInlineStartColor: 'var(--t-border)',
   },
-  strong: { fontWeight: 620 },
-  keys: { display: 'flex', flexWrap: 'wrap', gap: '0.25rem 0.375rem', marginInlineStart: '-0.625em', marginTop: '0.125rem' },
-  last: { minHeight: '1.6em' },
-  palette: {
-    position: 'absolute',
-    insetInline: { default: '22%', [when.phone]: '1rem' },
-    top: '22%',
-    padding: '0.5rem',
-    backgroundColor: 'var(--t-panel)',
-    boxShadow: '0 1.5rem 4rem rgb(0 0 0 / 0.5)',
-  },
-  ask: { padding: '0.25rem 0.625rem 0.625rem' },
+  fact: { height: '2rem', paddingInline: '0.5625rem', fontSize: '0.8125rem' },
+  name: { width: '3.9375rem', flex: 'none', color: 'var(--t-muted)', fontWeight: 500 },
   toast: {
     position: 'absolute',
-    insetInlineEnd: '1.5rem',
-    bottom: '3.25rem',
-    padding: '0.375rem 0.875rem',
-    backgroundColor: 'var(--t-panel)',
-    borderColor: 'var(--t-accent)',
+    insetInlineEnd: '1.25rem',
+    bottom: '1.25rem',
+    padding: '0.5625rem 0.875rem',
+    borderRadius: 8,
+    fontSize: '0.8125rem',
+    backgroundColor: 'var(--t-raised)',
+    boxShadow: 'inset 0 0 0 1px var(--t-edge)',
   },
-  caret: {
-    display: 'inline-block',
-    width: '0.6em',
-    height: '1.15em',
-    verticalAlign: 'text-bottom',
-    backgroundColor: 'var(--t-accent)',
-    animationName: { default: blink, [when.calm]: 'none' },
-    animationDuration: '1.1s',
-    animationTimingFunction: 'step-end',
-    animationIterationCount: 'infinite',
-  },
-  dim: { color: 'var(--t-dim)' },
-  accent: { color: 'var(--t-accent)' },
+  gone: { visibility: 'hidden' },
 });

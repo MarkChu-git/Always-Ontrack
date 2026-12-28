@@ -143,6 +143,9 @@ jobs:
         run: scripts/ci/install-security-tools.sh syft "$RUNNER_TEMP/security" >> "$GITHUB_PATH"
 
       - name: Describe what is installed
+        env:
+          # The TUI bundle contains packages that are development dependencies.
+          SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES: 'true'
         run: syft scan dir:. --output cyclonedx-json=sbom.cdx.json
 
       - name: Require the production dependencies to appear in it

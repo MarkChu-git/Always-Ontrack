@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 import { parseRelease } from '../ui/src/lib/releases.ts';
 import { agentCommands, fields, parseAgentMessage, parseFeatures } from '../ui/src/lib/repo.ts';
 import { rank } from '../ui/src/search.ts';
+import { rows } from '../web/src/recorded.ts';
+import { TASKS } from '../web/src/home/tui-tasks.ts';
 
 const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
 
@@ -58,6 +60,22 @@ test('a command with several shapes says which input picks the shape', () => {
   expect(agentCommands().find(({ path }) => path === 'feedback.list')?.input_schema).toSatisfy(
     (schema) => fields(schema).some(({ name }) => name === 'project_id'),
   );
+});
+
+test('the agent gets the tasks that the terminal on the page shows', () => {
+  const day = (date: string) =>
+    new Date(date).toLocaleDateString('en-US', { month: 'short', day: '2-digit', timeZone: 'UTC' });
+  expect(rows.map(([abbr, status, due]) => [abbr, status, day(due)])).toEqual(
+    TASKS.filter(({ unit }) => unit === 'FIT1045').map(({ id, statusRaw, due }) => [id, statusRaw!, due]),
+  );
+});
+
+test('the status icons are drawn as in the terminal app', () => {
+  const shapes = (path: string) =>
+    readFileSync(new URL(path, import.meta.url), 'utf8').match(/(?<=_\w+: ')M[^']+/gu) ?? [];
+  const here = shapes('../web/src/home/icons.tsx');
+  expect(here.length).toBeGreaterThan(2);
+  expect(here).toEqual(shapes('../../src/tui/icons.tsx'));
 });
 
 test('search wants every word, and puts a title before a mention', () => {

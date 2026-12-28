@@ -348,6 +348,18 @@ export async function applySubmissionUpload(
       at: new Date().toISOString(),
     });
   }
+  /**
+   * What OnTrack answered stands even when this machine cannot write it down.
+   * The record then still says `in_progress`, so its key is refused rather than
+   * sent again.
+   */
+  const record = async (
+    state: 'succeeded' | 'rejected' | 'outcome_unknown',
+    output?: SubmissionUploadCompleted,
+  ): Promise<void> => {
+    if (!claim) return;
+    await updateExecution(claim, command, executionInput, state, output).catch(() => undefined);
+  };
   attempt = transitionSubmissionAttempt(attempt, {
     type: 'upload_started',
     at: new Date().toISOString(),
@@ -369,18 +381,14 @@ export async function applySubmissionUpload(
         type: 'upload_rejected',
         at: new Date().toISOString(),
       });
-      if (claim) {
-        await updateExecution(claim, command, executionInput, 'rejected');
-      }
+      await record('rejected');
       throw error;
     }
     attempt = transitionSubmissionAttempt(attempt, {
       type: 'upload_outcome_unknown',
       at: new Date().toISOString(),
     });
-    if (claim) {
-      await updateExecution(claim, command, executionInput, 'outcome_unknown');
-    }
+    await record('outcome_unknown');
     throw new AgentProtocolError({
       code: 'IDEMPOTENCY_OUTCOME_UNKNOWN',
       status: 'action_required',
@@ -461,8 +469,6 @@ export async function applySubmissionUpload(
             ? { status: 'failed' }
             : { status: 'skipped_until_submission_observed' },
   };
-  if (claim) {
-    await updateExecution(claim, command, executionInput, 'succeeded', output);
-  }
+  await record('succeeded', output);
   return { kind: 'completed', output };
 }

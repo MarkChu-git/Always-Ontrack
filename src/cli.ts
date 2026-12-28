@@ -287,7 +287,7 @@ Usage:
   ontrack watch [--unit-id ID] [--project-id ID] [--interval SEC] [--json]
 
 Notes:
-  - Running "ontrack" with no command opens the TUI in TTY terminals; use "ontrack welcome" for the legacy numbered launcher.
+  - Running "ontrack" with no command opens the TUI in TTY terminals; "ontrack welcome" opens the numbered launcher.
   - Default base URL is https://ontrack.infotech.monash.edu/api
   - This site currently reports SAML SSO.
   - --task-definition-id is the unambiguous selector. Deprecated --task-id remains available for legacy definition/instance ids.
@@ -4921,7 +4921,15 @@ async function main(argv: readonly string[]): Promise<void> {
     stdoutIsTTY: process.stdout.isTTY === true,
   });
   if (entry.mode === 'tui') {
-    await launchTui();
+    let shown = true;
+    try {
+      shown = await launchTui();
+    } catch (error) {
+      reportCliFailure(error);
+    }
+    // A request may still be open, and nobody is waiting for its answer.
+    if (shown) process.exit();
+    await handleWelcome();
     return;
   }
   if (entry.mode === 'welcome') {

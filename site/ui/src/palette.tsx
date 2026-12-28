@@ -53,7 +53,7 @@ export default function Palette({ isOpen, onOpenChange }: PaletteProps) {
         renderItem={(entry: Entry) => (
           <span {...stylex.props(styles.row)}>
             <span {...stylex.props(styles.label)}>{entry.label}</span>
-            <span {...stylex.props(styles.group)}>{entry.group}</span>
+            {entry.group && <span {...stylex.props(styles.group)}>{entry.group}</span>}
           </span>
         )}
       />

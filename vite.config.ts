@@ -36,11 +36,6 @@ export default defineConfig({
         files: ['test/**'],
         rules: { 'typescript/no-floating-promises': 'off' },
       },
-      {
-        // The OpenTUI test renderer types its settle helpers as synchronous; the awaits are needed.
-        files: ['scripts/smoke-tui.tsx'],
-        rules: { 'typescript/await-thenable': 'off' },
-      },
     ],
   },
   fmt: {

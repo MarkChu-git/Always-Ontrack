@@ -69,8 +69,12 @@
     outline-offset: 3px;
   }
   /* The palette has one field, and it always has the focus: the caret says so. */
-  [role='dialog'] input:focus-visible {
+  dialog input:focus-visible {
     outline: none !important;
+  }
+  /* Its footer explains the arrow keys, Enter and Escape. */
+  dialog .astryx-layout-footer {
+    display: none !important;
   }
   ::selection {
     background: rgb(77 155 255 / 0.35);

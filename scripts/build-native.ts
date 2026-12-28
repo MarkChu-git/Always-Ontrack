@@ -7,6 +7,7 @@
  */
 import { mkdir, stat } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { readManifest } from './ci/check-licenses.ts';
 
 export const NATIVE_CLI_PATH = resolve(
   import.meta.dir,
@@ -20,14 +21,24 @@ export const NATIVE_CLI_PATH = resolve(
  */
 const UNUSED_PACKAGES = ['vite', 'jiti'] as const;
 
+/** The TUI's drawing engine for other platforms. This machine's own goes inside. */
+function otherEngines(platform: string): string[] {
+  const { optionalDependencies = {} } = readManifest(resolve(import.meta.dir, '..'));
+  return Object.keys(optionalDependencies).filter((name) => !name.endsWith(platform));
+}
+
 /** Variables that can add this machine's modules or runtime flags to the build. */
 const AMBIENT_VARIABLES = ['NODE_PATH', 'NODE_OPTIONS', 'BUN_OPTIONS'] as const;
 
-export function nativeBuildCommand(entry: string, outfile: string): string[] {
+export function nativeBuildCommand(
+  entry: string,
+  outfile: string,
+  platform = `${process.platform}-${process.arch}`,
+): string[] {
   return [
     process.execPath,
     'compile',
-    ...UNUSED_PACKAGES.flatMap((name) => ['--external', name]),
+    ...[...UNUSED_PACKAGES, ...otherEngines(platform)].flatMap((name) => ['--external', name]),
     '--outfile',
     outfile,
     entry,

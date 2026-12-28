@@ -1,21 +1,31 @@
-/**
- * Theme tokens for the OnTrack TUI.
- * Status colors map 1:1 to OnTrack task status semantics.
- */
+/** Colours of the TUI. Greys carry the interface; colour means a status or a deadline. */
 export interface Theme {
-  name: string;
+  name: 'dark' | 'light';
+  /** Behind everything, and the sidebar. */
   bg: string;
+  /** The page that holds the content. */
   panel: string;
+  /** Menus and dialogs above the page. */
+  raised: string;
   border: string;
+  /** Border of anything raised, and of fields. */
+  edge: string;
   fg: string;
+  /** Running text next to a heading. */
+  soft: string;
   muted: string;
-  accent: string;
-  /** Background of the selected list row. */
+  /** Marks between texts. Too faint for anything to be read. */
+  faint: string;
+  /** Background of the selected and the hovered row. */
   selection: string;
-  /** Background of a hovered list row. */
   hover: string;
-  /** Text drawn on top of accent/status colored pills. */
-  onAccent: string;
+  /** Keyboard focus. */
+  accent: string;
+  /** The one filled button on a screen. */
+  primary: string;
+  onPrimary: string;
+  /** What a dialog lays over the page. */
+  shade: string;
   /** Overdue / due-soon due-date colors. */
   urgent: string;
   soon: string;
@@ -31,46 +41,63 @@ export interface Theme {
 
 export const darkTheme: Theme = {
   name: 'dark',
-  bg: '#0d1117',
-  panel: '#161b22',
-  border: '#30363d',
-  fg: '#e6edf3',
-  muted: '#7d8590',
-  accent: '#58a6ff',
-  selection: '#2d333b',
-  hover: '#21262d',
-  onAccent: '#0d1117',
-  urgent: '#f85149',
-  soon: '#d29922',
+  bg: '#08090a',
+  panel: '#0f1011',
+  raised: '#17181a',
+  border: '#1e1f22',
+  edge: '#2a2b2f',
+  fg: '#f7f8f8',
+  soft: '#d0d6e0',
+  muted: '#8a8f98',
+  faint: '#62666d',
+  selection: '#212226',
+  hover: '#151618',
+  accent: '#7c89f9',
+  primary: '#e6e7ea',
+  onPrimary: '#08090a',
+  shade: '#05050680',
+  urgent: '#eb5757',
+  soon: '#f2994a',
   status: {
-    not_started: '#7d8590',
-    working_on_it: '#58a6ff',
-    need_help: '#f85149',
-    ready_for_feedback: '#d29922',
-    assess_in_portfolio: '#bc8cff',
-    complete: '#3fb950',
+    not_started: '#8a8f98',
+    working_on_it: '#f0bf00',
+    need_help: '#eb5757',
+    ready_for_feedback: '#4cb782',
+    assess_in_portfolio: '#4ea7fc',
+    complete: '#7c89f9',
   },
 };
 
 export const lightTheme: Theme = {
   name: 'light',
-  bg: '#ffffff',
-  panel: '#f6f8fa',
-  border: '#d0d7de',
-  fg: '#1f2328',
-  muted: '#59636e',
-  accent: '#0969da',
-  selection: '#d0e3ff',
-  hover: '#eaeef2',
-  onAccent: '#ffffff',
-  urgent: '#cf222e',
-  soon: '#9a6700',
+  bg: '#f4f5f6',
+  panel: '#ffffff',
+  raised: '#ffffff',
+  border: '#e9eaec',
+  edge: '#d9dbdf',
+  fg: '#1b1c1e',
+  soft: '#3c4149',
+  muted: '#62666d',
+  faint: '#83878f',
+  selection: '#e6e7ea',
+  hover: '#f6f7f8',
+  accent: '#5e6ad2',
+  primary: '#1b1c1e',
+  onPrimary: '#ffffff',
+  shade: '#1b1c1e2e',
+  urgent: '#b83232',
+  soon: '#a04a08',
   status: {
-    not_started: '#59636e',
-    working_on_it: '#0969da',
-    need_help: '#cf222e',
-    ready_for_feedback: '#9a6700',
-    assess_in_portfolio: '#8250df',
-    complete: '#1a7f37',
+    not_started: '#62666d',
+    working_on_it: '#a16a00',
+    need_help: '#c93c3c',
+    ready_for_feedback: '#1f7f4c',
+    assess_in_portfolio: '#1d6fc4',
+    complete: '#5e6ad2',
   },
 };
+
+/** Whether a terminal background, as red, green and blue up to 255, is a light one. */
+export function isLight([red, green, blue]: readonly number[]): boolean {
+  return 0.299 * red! + 0.587 * green! + 0.114 * blue! > 140;
+}

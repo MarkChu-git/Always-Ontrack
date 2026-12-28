@@ -8,12 +8,15 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
+    ignore:
+      # Pixel supports React 19.2 only; raise React by hand once Pixel does.
+      - dependency-name: react
+        update-types: [version-update:semver-minor, version-update:semver-major]
     groups:
-      # @opentui/react pins its own @opentui/core; upgrading them apart leaves
-      # two copies that fail typechecking.
-      opentui:
+      # Pixel and its native engines must be the same version.
+      pixel:
         patterns:
-          - '@opentui/*'
+          - '@zenbu-labs/*'
       development-dependencies:
         dependency-type: development
 

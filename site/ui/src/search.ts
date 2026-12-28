@@ -2,7 +2,7 @@
 export interface Entry {
   id: string;
   label: string;
-  /** The page it is on, or what kind of thing it is. */
+  /** The page it is on, or what kind of thing it is. Empty for a page. */
   group: string;
   /** Words that find it and are not shown. */
   text: string;

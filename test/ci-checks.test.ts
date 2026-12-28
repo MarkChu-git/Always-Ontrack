@@ -29,6 +29,15 @@ async function writePackage(directory: string, manifest: object): Promise<void> 
   await writeFile(join(directory, 'package.json'), JSON.stringify(manifest));
 }
 
+/** The walk over a made-up project, without where each package was found. */
+function licensesOf(root: string, bundled: readonly string[] = []) {
+  return collectProductionLicenses(root, bundled).map(({ name, version, license }) => ({
+    name,
+    version,
+    license,
+  }));
+}
+
 test('a licence expression is allowed only when one of its choices is fully allowed', () => {
   assert.equal(isAllowedLicense('MIT'), true);
   assert.equal(isAllowedLicense('(MIT OR GPL-3.0-only)'), true);
@@ -63,17 +72,37 @@ test('the licence walk covers transitive production packages and skips developme
       license: 'GPL-3.0-only',
     });
 
-    assert.deepEqual(collectProductionLicenses(root), [
+    assert.deepEqual(licensesOf(root), [
       { name: 'direct', version: '1.0.0', license: 'MIT' },
       { name: 'nested', version: '2.0.0', license: 'GPL-3.0-only' },
     ]);
   });
 });
 
+test('the licence walk covers optional packages and what the TUI bundle contains', async () => {
+  await withTemp(async (root) => {
+    await writePackage(root, {
+      optionalDependencies: { engine: '1.0.0', 'engine-for-elsewhere': '1.0.0' },
+      devDependencies: { drawing: '1.0.0' },
+    });
+    for (const [name, manifest] of [
+      ['engine', { license: 'MIT' }],
+      ['drawing', { license: 'ISC', dependencies: { inner: '1.0.0' } }],
+      ['inner', { license: 'MIT' }],
+    ] as const) {
+      await writePackage(join(root, 'node_modules', name), { name, version: '1.0.0', ...manifest });
+    }
+    assert.deepEqual(
+      licensesOf(root, ['drawing']).map(({ name }) => name),
+      ['drawing', 'engine', 'inner'],
+    );
+  });
+});
+
 test('a missing required production package is an error, a missing optional one is not', async () => {
   await withTemp(async (root) => {
     await writePackage(root, { dependencies: { absent: '1.0.0' } });
-    assert.throws(() => collectProductionLicenses(root), /absent is not installed/);
+    assert.throws(() => licensesOf(root), /absent is not installed/);
   });
 });
 
@@ -85,7 +114,7 @@ test('a package without a licence string is reported as undeclared', async () =>
       version: '1.0.0',
       license: { type: 'MIT' },
     });
-    assert.deepEqual(collectProductionLicenses(root), [
+    assert.deepEqual(licensesOf(root), [
       { name: 'legacy', version: '1.0.0', license: 'UNDECLARED' },
     ]);
   });
@@ -182,19 +211,19 @@ test('a bill of materials must list every production package at its installed ve
     bomFormat: 'CycloneDX',
     components: [
       { name: 'zod', version: '4.6.7' },
-      { group: '@opentui', name: 'core', version: '0.5.14' },
-      { name: '@opentui/react', version: '0.5.14' },
+      { group: '@zenbu-labs', name: 'pixel', version: '0.5.0' },
+      { name: '@zenbu-labs/pixel-native-linux-x64', version: '0.5.0' },
       { name: 'unversioned' },
     ],
   };
   assert.deepEqual(
     [...sbomComponents(document)],
-    ['zod@4.6.7', '@opentui/core@0.5.14', '@opentui/react@0.5.14'],
+    ['zod@4.6.7', '@zenbu-labs/pixel@0.5.0', '@zenbu-labs/pixel-native-linux-x64@0.5.0'],
   );
   assert.deepEqual(
     missingFromSbom(document, [
       { name: 'zod', version: '4.6.7' },
-      { name: '@opentui/core', version: '0.5.14' },
+      { name: '@zenbu-labs/pixel', version: '0.5.0' },
       { name: 'zod', version: '4.0.0' },
       { name: 'react', version: '19.3.0' },
     ]),

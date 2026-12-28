@@ -5,13 +5,11 @@ import { GUIDES } from '@site/ui/lib/site';
 export interface Page {
   href: string;
   title: string;
-  group: string;
 }
 
-const guides: Page[] = GUIDES.map(({ slug, title }) => ({ href: `/docs/${slug}/`, title, group: 'Guides' }));
 export const PAGES: Page[] = [
-  ...guides,
-  { href: '/docs/agent-commands/', title: 'Agent commands', group: 'Reference' },
+  ...GUIDES.map(({ slug, title }) => ({ href: `/docs/${slug}/`, title })),
+  { href: '/docs/agent-commands/', title: 'Agent commands' },
 ];
 
 export const commands: AgentCommand[] = agentCommands();

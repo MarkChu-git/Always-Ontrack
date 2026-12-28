@@ -4,14 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'bun:test';
 import { packAndVerify } from '../scripts/pack-and-verify.ts';
-
-const packedCliSource = `#!/usr/bin/env bun
-if (process.argv.includes('--help')) {
-  console.log('ontrack help works');
-} else {
-  process.stdout.write('Not signed in\\n');
-  process.on('SIGINT', () => process.exit(0));
-}`;
+import { packedCliSource } from './support/packed-cli.ts';
 
 async function writePackageDirectory(root: string): Promise<void> {
   await mkdir(join(root, 'dist', 'lib'), { recursive: true });

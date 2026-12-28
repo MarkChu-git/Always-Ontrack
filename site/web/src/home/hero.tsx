@@ -1,4 +1,3 @@
-import { Inline } from '@site/ui/code';
 import { CopyCommand } from '@site/ui/copy';
 import type { Release } from '@site/ui/lib/releases';
 import { INSTALL } from '@site/ui/lib/site';
@@ -13,6 +12,7 @@ import { Tui } from './tui';
 export function Hero({ latest }: { latest: Release | undefined }) {
   const stand = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const screen = useRef<HTMLDivElement>(null);
   const [isPlaying, setPlaying] = useState(true);
 
   return (
@@ -22,8 +22,7 @@ export function Hero({ latest }: { latest: Release | undefined }) {
         <div {...stylex.props(styles.words)}>
           <h1 {...stylex.props(type.display)}>Never miss a task again.</h1>
           <p {...stylex.props(type.lead, styles.lead)}>
-            Your OnTrack units, due dates and feedback in one terminal. Yours to drive, or your
-            agent’s.
+            Your OnTrack units, due dates and feedback in the terminal, for you and your agent.
           </p>
           <div {...stylex.props(styles.actions)}>
             <CopyCommand command={INSTALL} />
@@ -37,31 +36,25 @@ export function Hero({ latest }: { latest: Release | undefined }) {
       <div {...stylex.props(page.column)}>
         <div ref={panel} {...stylex.props(styles.window)}>
           <div {...stylex.props(type.small, styles.top)}>
-            <span>ontrack</span>
-            <span {...stylex.props(styles.hint)}>
-              {isPlaying ? 'Playing by itself. Click to take over.' : 'It’s yours. Try ↓, enter, esc.'}
-            </span>
             {latest && (
               <a href="/changelog" {...stylex.props(control.link, styles.version)}>
                 v{latest.version}
               </a>
             )}
+            <button
+              type="button"
+              onClick={() => (isPlaying ? screen.current!.focus() : setPlaying(true))}
+              {...stylex.props(control.link, styles.play)}
+            >
+              {isPlaying ? 'Try it' : 'Replay'}
+            </button>
           </div>
-          <Tui isPlaying={isPlaying} onTakeOver={() => setPlaying(false)} />
+          <Tui root={screen} isPlaying={isPlaying} onTakeOver={() => setPlaying(false)} />
         </div>
-        {latest?.changes[0] && (
-          <p {...stylex.props(type.small, type.quiet, styles.news)}>
-            <a href="/changelog" {...stylex.props(control.link)}>
-              New in {latest.version}: <Inline text={latest.changes[0].text} />
-            </a>
-          </p>
-        )}
       </div>
     </section>
   );
 }
-
-const rise = stylex.keyframes({ from: { opacity: 0 } });
 
 const styles = stylex.create({
   hero: { position: 'relative', isolation: 'isolate', overflow: 'clip', paddingBottom: '2rem' },
@@ -110,12 +103,7 @@ const styles = stylex.create({
     paddingInline: '1rem',
     color: color.quiet,
   },
-  hint: { marginInlineStart: 'auto', display: { default: 'inline', [when.phone]: 'none' }, color: color.quiet },
-  version: { marginInlineStart: { default: 0, [when.phone]: 'auto' }, fontVariantNumeric: 'tabular-nums' },
-  news: {
-    marginTop: '1.25rem',
-    paddingInline: '1.125rem',
-    animationName: { default: rise, [when.calm]: 'none' },
-    animationDuration: '500ms',
-  },
+  version: { fontVariantNumeric: 'tabular-nums' },
+  // Nothing plays for somebody who asked for less motion.
+  play: { marginInlineStart: 'auto', display: { default: 'inline', [when.calm]: 'none' } },
 });

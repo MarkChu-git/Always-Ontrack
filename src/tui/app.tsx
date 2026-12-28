@@ -1,1337 +1,777 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { InputRenderable } from '@opentui/core';
-import { useKeyboard, useRenderer } from '@opentui/react';
-import type { AuthDiagnosticSink } from '../lib/auth-diagnostic';
+/** The task screens: what is open, what the keys do there, and what to draw. */
+import { basename } from 'node:path';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Box, useTerminalColors } from '@zenbu-labs/pixel/core';
+import {
+  Book,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  FileCheck,
+  FolderDown,
+  LogOut,
+  RefreshCw,
+  Search,
+  SunMoon,
+  Upload,
+  X,
+} from 'lucide';
 import type { StudentStatusTrigger } from '../lib/types';
 import { DEFAULT_TUI_AUTH, type TuiAuthActions } from './auth';
-import { bucketStatus, createOnTrackTaskLoader, type LoadState, type TaskLoader } from './data';
+import { bucketStatus, type LoadState } from './data';
+import { useDeliberate } from './deliberate';
+import { Icon, Spinner, StatusIcon } from './icons';
+import { useInput } from './keys';
 import { LoginWizard } from './login';
-import { createSetStatusRunner, type SetStatusRunner } from './status';
-import { isFilesRequiredRejection } from '../lib/set-task-status';
-import { createSubmitActions, type SubmitActions } from './submit';
+import { Menu, type MenuItem } from './menu';
+import { useQuit, useScreen } from './root';
+import { SIDEBAR_WIDTH, Sidebar, VIEW_ICON } from './sidebar';
+import { useStore, type Notice, type Services, type Store } from './store';
 import { SubmitWizard } from './submit-wizard';
+import { TaskList } from './task-list';
+import { TaskPage, type TaskAction } from './task-page';
+import { TRIGGERS, humanizeStatus, type TuiTask } from './tasks';
+import { darkTheme, isLight, lightTheme } from './theme';
 import {
-  createTaskExtrasActions,
-  type SubmissionStatusInfo,
-  type TaskExtrasActions,
-} from './task-extras';
-import { darkTheme, lightTheme, type Theme } from './theme';
+  Button,
+  Dialog,
+  KeyCap,
+  Label,
+  TextField,
+  ThemeProvider,
+  useSelection,
+  useTheme,
+} from './ui';
 import {
-  STATUS_ICON,
-  STATUS_LABEL,
-  STATUS_SHORT_LABEL,
-  humanizeStatus,
-  type TaskStatus,
-  type TuiTask,
-} from './tasks';
+  VIEWS,
+  compare,
+  groupTasks,
+  matchesQuery,
+  printable,
+  sessionNotice,
+  splitTitle,
+  viewOf,
+  type ViewId,
+} from './view-model';
 
-type Mode = 'main' | 'detail' | 'palette' | 'login' | 'submit';
-type TabId = 'all' | 'active' | 'ready' | 'done';
+/**
+ * What lies above the page. The status menu holds its task: a refresh may
+ * reorder the list underneath.
+ */
+type Overlay =
+  | { readonly kind: 'commands' | 'sign-out' }
+  | { readonly kind: 'status'; readonly task: TuiTask }
+  | null;
 
-const TABS: { id: TabId; label: string; match: (t: TuiTask) => boolean }[] = [
-  { id: 'all', label: 'All', match: () => true },
-  {
-    id: 'active',
-    label: 'Active',
-    match: (t) =>
-      t.status === 'not_started' || t.status === 'working_on_it' || t.status === 'need_help',
-  },
-  {
-    id: 'ready',
-    label: 'Ready',
-    match: (t) => t.status === 'ready_for_feedback' || t.status === 'assess_in_portfolio',
-  },
-  { id: 'done', label: 'Done', match: (t) => t.status === 'complete' },
-];
+export type AppProps = Partial<Services> & { readonly auth?: TuiAuthActions };
 
-interface Command {
-  name: string;
-  description: string;
-  run: () => void;
-}
-
-function matches(task: TuiTask, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (q === '') return true;
+export function App({ auth = DEFAULT_TUI_AUTH, ...services }: AppProps) {
+  const { background } = useTerminalColors();
+  /** Until the student picks a theme, it follows the terminal. */
+  const [chosen, setChosen] = useState<'dark' | 'light' | null>(null);
+  const light = chosen === null ? background !== null && isLight(background) : chosen === 'light';
   return (
-    task.title.toLowerCase().includes(q) ||
-    task.unit.toLowerCase().includes(q) ||
-    STATUS_LABEL[task.status].toLowerCase().includes(q)
-  );
-}
-
-/** Subsequence match, opencode-palette style: "th" matches "theme". */
-function fuzzyMatch(query: string, text: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (q === '') return true;
-  let i = 0;
-  for (const ch of text.toLowerCase()) {
-    if (ch === q[i]) i += 1;
-    if (i === q.length) return true;
-  }
-  return false;
-}
-
-/** Keyboard/click accelerators for the detail pane's student status triggers. */
-const TRIGGER_ACTIONS: { key: string; trigger: StudentStatusTrigger }[] = [
-  { key: 'w', trigger: 'working_on_it' },
-  { key: 'h', trigger: 'need_help' },
-  { key: 'n', trigger: 'not_started' },
-  { key: 'r', trigger: 'ready_for_feedback' },
-  { key: 'a', trigger: 'assess_in_portfolio' },
-];
-
-function dueBadge(task: TuiTask, theme: Theme): { text: string; fg: string } {
-  if (task.status === 'complete') return { text: 'done', fg: theme.status.complete };
-  if (task.dueInDays === null) return { text: 'no date', fg: theme.muted };
-  const days = task.dueInDays;
-  if (days < 0) return { text: `${-days}d overdue`, fg: theme.urgent };
-  if (days === 0) return { text: 'today', fg: theme.soon };
-  if (days <= 3) return { text: `in ${days}d`, fg: theme.soon };
-  return { text: `in ${days}d`, fg: theme.muted };
-}
-
-/** Colour-coded pill for the time left until the next sign-in is due. */
-function sessionBadge(
-  signInDueAt: string | null,
-  theme: Theme,
-): { text: string; fg: string } | null {
-  if (!signInDueAt) return null;
-  const ms = Date.parse(signInDueAt) - Date.now();
-  if (!Number.isFinite(ms)) return null;
-  if (ms <= 0) return { text: 'session expired', fg: theme.urgent };
-  const minutes = Math.floor(ms / 60_000);
-  if (minutes < 60) return { text: `${Math.max(1, minutes)}m left`, fg: theme.soon };
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return { text: `${hours}h left`, fg: theme.soon };
-  return { text: `${Math.floor(hours / 24)}d left`, fg: theme.status.complete };
-}
-
-function StatusPill({ task, theme }: { task: TuiTask; theme: Theme }) {
-  // Colour comes from the bucket; the label stays the honest raw status.
-  const label = task.statusRaw ? humanizeStatus(task.statusRaw) : STATUS_LABEL[task.status];
-  return (
-    <box
-      style={{
-        backgroundColor: theme.status[task.status],
-        paddingLeft: 1,
-        paddingRight: 1,
-        alignSelf: 'flex-start',
-      }}
-    >
-      <text>
-        <strong fg={theme.onAccent}>
-          {STATUS_ICON[task.status]} {label}
-        </strong>
-      </text>
-    </box>
-  );
-}
-
-function Header({
-  theme,
-  watchOn,
-  onToggleWatch,
-  username,
-  signInDueAt,
-  unitLabel,
-  onCycleUnit,
-}: {
-  theme: Theme;
-  watchOn: boolean;
-  onToggleWatch: () => void;
-  username: string | null;
-  signInDueAt: string | null;
-  unitLabel: string;
-  onCycleUnit: () => void;
-}) {
-  const lifetime = sessionBadge(signInDueAt, theme);
-  return (
-    <box
-      style={{
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingLeft: 1,
-        paddingRight: 1,
-        backgroundColor: theme.panel,
-      }}
-    >
-      <ascii-font text="OnTrack" font="tiny" color={theme.accent} backgroundColor={theme.panel} />
-      <box style={{ flexDirection: 'column', alignItems: 'flex-end', gap: 0 }}>
-        <box style={{ flexDirection: 'row' }}>
-          <text>
-            <span fg={username ? theme.status.complete : theme.muted}>● </span>
-            <span fg={theme.fg}>{username ?? 'not signed in'}</span>
-            {lifetime ? (
-              <>
-                <span fg={theme.muted}> · </span>
-                <span fg={lifetime.fg}>{lifetime.text}</span>
-              </>
-            ) : null}
-            <span fg={theme.muted}> · </span>
-          </text>
-          <text onMouseDown={onCycleUnit}>
-            <span fg={theme.accent}>{unitLabel}</span>
-          </text>
-        </box>
-        <box
-          onMouseDown={onToggleWatch}
-          style={{
-            backgroundColor: watchOn ? theme.accent : theme.hover,
-            paddingLeft: 1,
-            paddingRight: 1,
-          }}
-        >
-          <text fg={watchOn ? theme.onAccent : theme.muted}>
-            {watchOn ? '● watching' : '○ watch off'}
-          </text>
-        </box>
-      </box>
-    </box>
-  );
-}
-
-function Tabs({
-  theme,
-  tab,
-  counts,
-  onSelect,
-}: {
-  theme: Theme;
-  tab: TabId;
-  counts: Record<TabId, number>;
-  onSelect: (tab: TabId) => void;
-}) {
-  return (
-    <box style={{ flexDirection: 'row', gap: 1, paddingLeft: 1, marginTop: 1 }}>
-      {TABS.map((t) => {
-        const active = t.id === tab;
-        return (
-          <box
-            key={t.id}
-            onMouseDown={() => onSelect(t.id)}
-            style={{
-              backgroundColor: active ? theme.accent : theme.hover,
-              paddingLeft: 1,
-              paddingRight: 1,
-            }}
-          >
-            <text>
-              <span fg={active ? theme.onAccent : theme.fg}>{t.label}</span>
-              <span fg={active ? theme.onAccent : theme.muted}> {counts[t.id]}</span>
-            </text>
-          </box>
-        );
-      })}
-    </box>
-  );
-}
-
-function TaskRow({
-  task,
-  selected,
-  hovered,
-  theme,
-  onHover,
-  onOpen,
-}: {
-  task: TuiTask;
-  selected: boolean;
-  hovered: boolean;
-  theme: Theme;
-  onHover: () => void;
-  onOpen: () => void;
-}) {
-  const badge = dueBadge(task, theme);
-  return (
-    <box
-      onMouseOver={onHover}
-      onMouseDown={onOpen}
-      style={{
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        paddingLeft: 1,
-        paddingRight: 1,
-        backgroundColor: selected ? theme.selection : hovered ? theme.hover : undefined,
-      }}
-    >
-      <text>
-        <span fg={theme.status[task.status]}>{STATUS_ICON[task.status]} </span>
-        <span fg={theme.fg}>{task.title}</span>
-      </text>
-      <text fg={badge.fg}>{badge.text}</text>
-    </box>
-  );
-}
-
-function TaskDetailBody({ task, theme }: { task: TuiTask; theme: Theme }) {
-  const badge = dueBadge(task, theme);
-  return (
-    <box style={{ flexDirection: 'column', gap: 1 }}>
-      <StatusPill task={task} theme={theme} />
-      <text>
-        <span fg={theme.muted}>Due </span>
-        <span fg={theme.fg}>{task.due}</span>
-        <span fg={badge.fg}> {badge.text}</span>
-        {task.dueInDays !== null ? <span fg={theme.muted}> ({task.dateSource})</span> : null}
-      </text>
-      <text>
-        <span fg={theme.muted}>Unit </span>
-        <span fg={theme.fg}>{task.unit}</span>
-      </text>
-      {task.description !== '' ? <text fg={theme.fg}>{task.description}</text> : null}
-      {task.prerequisites.length > 0 ? (
-        <text>
-          <span fg={theme.muted}>Requires </span>
-          <span fg={theme.accent}>{task.prerequisites.join(', ')}</span>
-        </text>
-      ) : null}
-    </box>
-  );
-}
-
-function StatusBar({ theme, tasks }: { theme: Theme; tasks: TuiTask[] }) {
-  const counts = useMemo(() => {
-    const map = new Map<TaskStatus, number>();
-    for (const t of tasks) map.set(t.status, (map.get(t.status) ?? 0) + 1);
-    return map;
-  }, [tasks]);
-
-  const parts = (['ready_for_feedback', 'need_help', 'working_on_it'] as TaskStatus[]).filter((s) =>
-    counts.get(s),
-  );
-
-  return (
-    <box
-      style={{
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        paddingLeft: 1,
-        paddingRight: 1,
-        backgroundColor: theme.panel,
-      }}
-    >
-      <text>
-        {parts.length === 0 ? (
-          <span fg={theme.muted}>all clear</span>
-        ) : (
-          parts.map((s, i) => (
-            <span key={s}>
-              <span fg={theme.status[s]}>{STATUS_ICON[s]}</span>
-              <span fg={theme.muted}>
-                {' '}
-                {counts.get(s)} {STATUS_SHORT_LABEL[s]}
-                {i < parts.length - 1 ? '  ' : ''}
-              </span>
-            </span>
-          ))
-        )}
-      </text>
-      <text>
-        <span fg={theme.accent}>↑↓</span>
-        <span fg={theme.muted}> select </span>
-        <span fg={theme.accent}>enter</span>
-        <span fg={theme.muted}> open </span>
-        <span fg={theme.accent}>ctrl+←→</span>
-        <span fg={theme.muted}> tabs </span>
-        <span fg={theme.accent}>ctrl+k</span>
-        <span fg={theme.muted}> palette</span>
-      </text>
-    </box>
-  );
-}
-
-/** Full-screen states used before the task catalogue becomes available. */
-function NoticeScreen({
-  theme,
-  title,
-  lines,
-  hint,
-}: {
-  theme: Theme;
-  title: string;
-  lines: string[];
-  hint: string;
-}) {
-  return (
-    <box style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <box
-        style={{
-          border: true,
-          borderStyle: 'rounded',
-          borderColor: theme.border,
-          backgroundColor: theme.panel,
-          padding: 2,
-          flexDirection: 'column',
-          gap: 1,
-          width: 64,
-        }}
-      >
-        <text>
-          <strong fg={theme.fg}>{title}</strong>
-        </text>
-        {lines.map((line) => (
-          <text key={line} fg={theme.muted}>
-            {line}
-          </text>
-        ))}
-        <text fg={theme.accent}>{hint}</text>
-      </box>
-    </box>
-  );
-}
-
-export function App({
-  load: injectedLoad,
-  auth = DEFAULT_TUI_AUTH,
-  setStatus: injectedSetStatus,
-  extras: injectedExtras,
-  submit: injectedSubmit,
-}: {
-  load?: TaskLoader;
-  auth?: TuiAuthActions;
-  setStatus?: SetStatusRunner;
-  extras?: TaskExtrasActions;
-  submit?: SubmitActions;
-}) {
-  const renderer = useRenderer();
-  const [theme, setTheme] = useState<Theme>(darkTheme);
-  const [screen, setScreen] = useState<LoadState>({ kind: 'loading' });
-  const [reloadTick, setReloadTick] = useState(0);
-  const [mode, setMode] = useState<Mode>('main');
-  const [tab, setTab] = useState<TabId>('all');
-  const [unitFilter, setUnitFilter] = useState<string | null>(null);
-  const [query, setQuery] = useState('');
-  const [paletteQuery, setPaletteQuery] = useState('');
-  const [selected, setSelected] = useState(0);
-  const [hovered, setHovered] = useState<number | null>(null);
-  const [paletteSelected, setPaletteSelected] = useState(0);
-  const [watchOn, setWatchOn] = useState(true);
-  const [toast, setToast] = useState<string | null>(null);
-  const [authWarning, setAuthWarning] = useState<string | null>(null);
-  /** Trigger selected in the detail pane, awaiting an explicit confirm. */
-  const [pendingTrigger, setPendingTrigger] = useState<StudentStatusTrigger | null>(null);
-  /** Latest submission-status read per task id, shown on the detail pane. */
-  const [submissionInfo, setSubmissionInfo] = useState<Record<string, SubmissionStatusInfo>>({});
-  const inputRef = useRef<InputRenderable>(null);
-  const paletteInputRef = useRef<InputRenderable>(null);
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const authWarningTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Double-invoke guard for destructive-ish /logout: first run arms, second
-  // within 4s executes. Ref (not state) so the memoized command sees it.
-  const logoutArmed = useRef(false);
-  const logoutArmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** Detail extras are fetched once per task until a write invalidates them. */
-  const extrasRequested = useRef<Set<string>>(new Set());
-
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
-    if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 2500);
-  }, []);
-  const reportDiagnostic = useCallback<AuthDiagnosticSink>((diagnostic) => {
-    setAuthWarning(diagnostic.message);
-    if (authWarningTimer.current) clearTimeout(authWarningTimer.current);
-    authWarningTimer.current = setTimeout(() => setAuthWarning(null), 8000);
-  }, []);
-  const load = useMemo(
-    () => injectedLoad ?? createOnTrackTaskLoader(reportDiagnostic),
-    [injectedLoad, reportDiagnostic],
-  );
-  const setStatus = useMemo(
-    () => injectedSetStatus ?? createSetStatusRunner(reportDiagnostic),
-    [injectedSetStatus, reportDiagnostic],
-  );
-  const extras = useMemo(
-    () => injectedExtras ?? createTaskExtrasActions(reportDiagnostic),
-    [injectedExtras, reportDiagnostic],
-  );
-  const submit = useMemo(
-    () => injectedSubmit ?? createSubmitActions(reportDiagnostic),
-    [injectedSubmit, reportDiagnostic],
-  );
-
-  useEffect(() => {
-    let live = true;
-    void load().then((state) => {
-      if (live) setScreen(state);
-    });
-    return () => {
-      live = false;
-    };
-  }, [load, reloadTick]);
-
-  // Focus is imperative and race-prone in OpenTUI; re-assert it on mode
-  // changes instead of relying only on the `focused` prop. Leaving `main`
-  // must explicitly blur the filter input, or it keeps swallowing keystrokes
-  // while an overlay (detail pane) is up.
-  useEffect(() => {
-    if (mode === 'main') inputRef.current?.focus();
-    else inputRef.current?.blur();
-    if (mode === 'palette') paletteInputRef.current?.focus();
-    // A pending status confirmation never survives a mode change.
-    setPendingTrigger(null);
-  }, [mode]);
-
-  // Never leave a pending toast timer behind on unmount.
-  useEffect(
-    () => () => {
-      if (toastTimer.current) clearTimeout(toastTimer.current);
-      if (authWarningTimer.current) clearTimeout(authWarningTimer.current);
-      if (logoutArmTimer.current) clearTimeout(logoutArmTimer.current);
-    },
-    [],
-  );
-
-  // Re-render once a minute so the header's session-lifetime pill decays while
-  // the app idles (the pill is computed from the load-time signInDueAt snapshot).
-  const [, setClockTick] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => setClockTick((n) => n + 1), 60_000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const clearFilterInput = () => {
-    setQuery('');
-    if (inputRef.current) inputRef.current.value = '';
-  };
-
-  const toggleWatch = () => {
-    setWatchOn((w) => {
-      showToast(`watch ${w ? 'off' : 'on'}`);
-      return !w;
-    });
-  };
-
-  /** Patch one task row with the server-returned status (never an optimistic one). */
-  const patchTaskStatus = (taskId: string, statusRaw: string) => {
-    setScreen((prev) =>
-      prev.kind === 'ready'
-        ? {
-            ...prev,
-            tasks: prev.tasks.map((t) =>
-              t.id === taskId ? { ...t, statusRaw, status: bucketStatus(statusRaw) } : t,
-            ),
-          }
-        : prev,
-    );
-  };
-
-  /** Patch one task row with prerequisite display names from the read path. */
-  const patchTaskPrerequisites = (taskId: string, names: string[]) => {
-    setScreen((prev) =>
-      prev.kind === 'ready'
-        ? {
-            ...prev,
-            tasks: prev.tasks.map((t) => (t.id === taskId ? { ...t, prerequisites: names } : t)),
-          }
-        : prev,
-    );
-  };
-
-  /** Any action answering auth_required drops the app to the sign-in screen. */
-  const handleAuthRequired = () => {
-    setMode('main');
-    setScreen({ kind: 'auth_required' });
-    showToast('session expired — sign in again');
-  };
-
-  /** Run one detail-pane artifact download and report the saved path. */
-  const runDownload = (kind: 'taskPdf' | 'resources' | 'submissionPdf', task: TuiTask) => {
-    showToast('downloading…');
-    const promise =
-      kind === 'taskPdf'
-        ? extras.downloadTaskPdf(task)
-        : kind === 'resources'
-          ? extras.downloadResources(task)
-          : extras.downloadSubmissionPdf(task);
-    void promise
-      .then((result) => {
-        if (result.kind === 'auth_required') {
-          handleAuthRequired();
-          return;
-        }
-        if (result.kind === 'error') {
-          showToast(result.message);
-          return;
-        }
-        if (result.value === null) {
-          showToast('no resource archive for this task');
-          return;
-        }
-        showToast(`saved → ${result.value.path}`);
-      })
-      .catch(() => showToast('download failed'));
-  };
-
-  const applyTrigger = (task: TuiTask, trigger: StudentStatusTrigger) => {
-    setPendingTrigger(null);
-    showToast(`setting ${humanizeStatus(trigger)}…`);
-    void setStatus({ task, trigger })
-      .then((outcome) => {
-        switch (outcome.kind) {
-          case 'applied':
-            patchTaskStatus(task.id, outcome.after);
-            showToast(`status: ${humanizeStatus(outcome.after)}`);
-            break;
-          case 'remapped':
-            // The server wins: render the returned status, say it was remapped.
-            patchTaskStatus(task.id, outcome.after);
-            showToast(`server remapped to ${humanizeStatus(outcome.after)}`);
-            break;
-          case 'refused':
-            showToast(
-              `refused — still ${task.statusRaw ? humanizeStatus(task.statusRaw) : 'unchanged'}`,
-            );
-            break;
-          case 'rejected':
-            // An auth-classified rejection is an expired session, not a
-            // refusal: drop to the sign-in screen like the other actions.
-            if (outcome.error.authFailure !== 'other') {
-              handleAuthRequired();
-              break;
-            }
-            showToast(
-              isFilesRequiredRejection(outcome.error, trigger)
-                ? 'refused: upload the required files first'
-                : `rejected by the server (${outcome.error.status})`,
-            );
-            break;
-          case 'unknown':
-            // Unknown-outcome rule: never auto-retry; point at a later check.
-            showToast('outcome unknown — not retried; reopen the task to verify');
-            break;
-          case 'auth_required':
-            handleAuthRequired();
-            break;
-        }
-      })
-      .catch(() => showToast('status change failed'));
-  };
-
-  const tasks = screen.kind === 'ready' ? screen.tasks : [];
-  const units = useMemo(() => [...new Set(tasks.map((t) => t.unit))].sort(), [tasks]);
-  const unitLabel = unitFilter ?? (units.length > 1 ? 'all units' : (units[0] ?? '—'));
-
-  const cycleUnit = () => {
-    if (units.length === 0) return;
-    const order: (string | null)[] = [null, ...units];
-    const i = order.indexOf(unitFilter);
-    const next = order[(i + 1) % order.length];
-    setUnitFilter(next);
-    setSelected(0);
-    showToast(next === null ? 'all units' : `unit: ${next}`);
-  };
-
-  const cycleTab = (dir: 1 | -1) => {
-    setTab((current) => {
-      const i = TABS.findIndex((t) => t.id === current);
-      const next = TABS[(i + dir + TABS.length) % TABS.length];
-      return next.id;
-    });
-    setSelected(0);
-  };
-
-  const visible = useMemo(
-    () =>
-      tasks.filter(
-        (t) =>
-          (unitFilter === null || t.unit === unitFilter) &&
-          TABS.find((x) => x.id === tab)!.match(t) &&
-          matches(t, query),
-      ),
-    [tasks, unitFilter, tab, query],
-  );
-  // Clamp defensively: an arrow key pressed during the loading screen computes
-  // against an empty list (length-1 = -1) and must not park selection at -1.
-  const selectedTask = visible[Math.min(Math.max(selected, 0), Math.max(visible.length - 1, 0))];
-
-  const tabCounts = useMemo(() => {
-    const counts = {} as Record<TabId, number>;
-    for (const t of TABS) counts[t.id] = tasks.filter(t.match).length;
-    return counts;
-  }, [tasks]);
-
-  const selectedInfo = selectedTask ? submissionInfo[selectedTask.id] : undefined;
-  // Ref mirrors for the keyboard/palette paths that can observe stale closures.
-  const selectedTaskRef = useRef(selectedTask);
-  selectedTaskRef.current = selectedTask;
-  const selectedInfoRef = useRef(selectedInfo);
-  selectedInfoRef.current = selectedInfo;
-
-  // Lazily pull prerequisites + submission status when a detail pane opens;
-  // a write (submit) invalidates the entry so the next open refetches.
-  useEffect(() => {
-    if (mode !== 'detail' || !selectedTask) return;
-    const task = selectedTask;
-    const taskId = task.id;
-    if (extrasRequested.current.has(taskId)) return;
-    extrasRequested.current.add(taskId);
-    void extras.prerequisites(task).then((result) => {
-      if (result.kind === 'auth_required') {
-        handleAuthRequired();
-        return;
-      }
-      if (result.kind !== 'ok') return; // keep whatever the catalogue provided
-      const names = result.value.map((p) => {
-        const match = tasks.find(
-          (t) => t.projectId === task.projectId && t.taskDefinitionId === p.taskDefinitionId,
-        );
-        const label = match ? match.title : `#${p.taskDefinitionId}`;
-        return p.requiredStatus === 'unknown' ? label : `${label} (${p.requiredStatus})`;
-      });
-      patchTaskPrerequisites(taskId, names);
-    });
-    void extras.submissionStatus(task).then((result) => {
-      if (result.kind === 'auth_required') {
-        handleAuthRequired();
-        return;
-      }
-      if (result.kind !== 'ok') return;
-      setSubmissionInfo((prev) => ({ ...prev, [taskId]: result.value }));
-    });
-  }, [mode, selectedTask?.id]);
-
-  // A processing submission PDF is polled until the server finishes rendering.
-  useEffect(() => {
-    if (mode !== 'detail' || !selectedTask) return;
-    if (selectedInfo?.pdfState !== 'processing') return;
-    const task = selectedTask;
-    const taskId = task.id;
-    const timer = setInterval(() => {
-      void extras.submissionStatus(task).then((result) => {
-        if (result.kind === 'auth_required') {
-          handleAuthRequired();
-          return;
-        }
-        if (result.kind !== 'ok') return; // keep polling on the next tick
-        setSubmissionInfo((prev) => ({ ...prev, [taskId]: result.value }));
-      });
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [mode, selectedTask?.id, selectedInfo?.pdfState]);
-
-  // Command closures only touch stable refs/setters, so memoize once and keep
-  // visibleCommands' dependency list honest.
-  const commands = useMemo<Command[]>(
-    () => [
-      {
-        name: 'login',
-        description: 'Sign in with Monash SSO',
-        run: () => setMode('login'),
-      },
-      {
-        name: 'logout',
-        description: 'Sign out and clear the local session (run twice to confirm)',
-        run: () => {
-          if (!logoutArmed.current) {
-            logoutArmed.current = true;
-            showToast('run /logout again within 4s to confirm');
-            if (logoutArmTimer.current) clearTimeout(logoutArmTimer.current);
-            logoutArmTimer.current = setTimeout(() => {
-              logoutArmed.current = false;
-            }, 4000);
-            return;
-          }
-          logoutArmed.current = false;
-          if (logoutArmTimer.current) clearTimeout(logoutArmTimer.current);
-          showToast('signing out…');
-          void auth
-            .logout(reportDiagnostic)
-            .then((result) => {
-              setScreen({ kind: 'auth_required' });
-              setMode('main');
-              showToast(
-                result.remoteSignOutFailed
-                  ? 'signed out locally — remote sign-out failed'
-                  : 'signed out',
-              );
-            })
-            .catch(() => {
-              showToast('sign-out cleanup failed — retry');
-            });
-        },
-      },
-      {
-        name: 'submit',
-        description: 'Submit files for the selected task',
-        run: () => {
-          if (!selectedTaskRef.current) {
-            showToast('no task selected');
-            return;
-          }
-          setMode('submit');
-        },
-      },
-      { name: 'watch', description: 'Toggle watch mode', run: toggleWatch },
-      {
-        name: 'theme',
-        description: 'Switch dark / light theme',
-        run: () => {
-          setTheme((t) => {
-            const next = t.name === 'dark' ? lightTheme : darkTheme;
-            showToast(`theme: ${next.name}`);
-            return next;
-          });
-        },
-      },
-      {
-        name: 'quit',
-        description: 'Exit the TUI',
-        run: () => {
-          renderer.destroy();
-          process.exit(0);
-        },
-      },
-    ],
-    [auth],
-  );
-
-  const visibleCommands = useMemo(() => {
-    const q = paletteQuery.trim().toLowerCase();
-    if (q === '') return commands;
-    return commands.filter((c) => fuzzyMatch(q, c.name) || fuzzyMatch(q, c.description));
-  }, [paletteQuery, commands]);
-
-  const runCommand = (raw: string) => {
-    const name = raw.replace(/^\//, '').trim().toLowerCase();
-    const cmd = commands.find((c) => c.name === name);
-    if (cmd) {
-      cmd.run();
-    } else {
-      showToast(`unknown command: /${name}`);
-    }
-  };
-
-  useKeyboard((key) => {
-    // The wizards own the keyboard while mounted (self-drawn fields).
-    if (mode === 'login' || mode === 'submit') return;
-    if (key.ctrl && key.name === 'k') {
-      setMode((m) => (m === 'palette' ? 'main' : 'palette'));
-      setPaletteQuery('');
-      setPaletteSelected(0);
-      return;
-    }
-    if (screen.kind === 'error' || screen.kind === 'auth_required') {
-      if (key.name === 'r') setReloadTick((n) => n + 1);
-      if (key.name === 'l' && screen.kind === 'auth_required') setMode('login');
-      return;
-    }
-    if (key.ctrl && (key.name === 'right' || key.name === 'left')) {
-      if (mode === 'main') cycleTab(key.name === 'right' ? 1 : -1);
-      return;
-    }
-    if (key.name === 'escape') {
-      if (mode === 'palette') {
-        setMode('main');
-      } else if (mode === 'detail') {
-        // A pending trigger confirmation eats the first ESC; the second closes.
-        if (pendingTrigger) {
-          setPendingTrigger(null);
-        } else {
-          setMode('main');
-        }
-      } else if (query !== '') {
-        clearFilterInput();
-      }
-      return;
-    }
-    if (mode === 'detail' && selectedTask) {
-      if (key.name === 'return' && pendingTrigger) {
-        applyTrigger(selectedTask, pendingTrigger);
-        return;
-      }
-      if (key.name === 's') {
-        setMode('submit');
-        return;
-      }
-      if (key.name === 'd') {
-        runDownload('taskPdf', selectedTask);
-        return;
-      }
-      if (key.name === 'z') {
-        runDownload('resources', selectedTask);
-        return;
-      }
-      if (key.name === 'u') {
-        if (selectedInfoRef.current?.pdfState === 'ready') {
-          runDownload('submissionPdf', selectedTask);
-        } else {
-          showToast('submission PDF is not ready yet');
-        }
-        return;
-      }
-      const trigger = TRIGGER_ACTIONS.find((a) => a.key === key.sequence)?.trigger;
-      if (trigger && trigger !== selectedTask.statusRaw) {
-        setPendingTrigger(trigger);
-      }
-      return;
-    }
-    if (mode === 'palette') {
-      if (key.name === 'up') setPaletteSelected((i) => Math.max(i - 1, 0));
-      if (key.name === 'down')
-        setPaletteSelected((i) => Math.min(i + 1, visibleCommands.length - 1));
-      return;
-    }
-    if (mode === 'main') {
-      if (key.name === 'up') setSelected((i) => Math.max(i - 1, 0));
-      if (key.name === 'down') setSelected((i) => Math.max(0, Math.min(i + 1, visible.length - 1)));
-    }
-  });
-
-  // InputRenderable's option type declares onSubmit with SubmitEvent, while the
-  // React wrapper passes the ENTER string value; `unknown` satisfies both.
-  const onSubmitInput = (value: unknown) => {
-    const v = String(value).trim();
-    if (v.startsWith('/')) {
-      runCommand(v);
-      clearFilterInput();
-      return;
-    }
-    if (selectedTask) setMode('detail');
-  };
-
-  const ready = screen.kind === 'ready';
-
-  return (
-    <box
-      style={{
-        flexDirection: 'column',
-        width: '100%',
-        height: '100%',
-        backgroundColor: theme.bg,
-      }}
-    >
-      <Header
-        theme={theme}
-        watchOn={watchOn}
-        onToggleWatch={toggleWatch}
-        username={screen.kind === 'ready' ? screen.identity.username : null}
-        signInDueAt={screen.kind === 'ready' ? screen.signInDueAt : null}
-        unitLabel={unitLabel}
-        onCycleUnit={cycleUnit}
+    <ThemeProvider value={light ? lightTheme : darkTheme}>
+      <Screens
+        services={{ ...services, auth }}
+        onTheme={() => setChosen(light ? 'dark' : 'light')}
       />
+    </ThemeProvider>
+  );
+}
 
-      {!ready ? (
-        <NoticeScreen
-          theme={theme}
-          title={
-            screen.kind === 'loading'
-              ? 'Loading tasks…'
-              : screen.kind === 'auth_required'
-                ? 'Not signed in'
-                : 'Failed to load tasks'
-          }
-          lines={
-            screen.kind === 'loading'
-              ? ['Reading the stored session and projecting your Student Task View.']
-              : screen.kind === 'auth_required'
-                ? [
-                    'The TUI needs a stored OnTrack session.',
-                    'Press l to sign in: this machine, pairing, or terminal username/password.',
-                  ]
-                : [screen.message]
-          }
-          hint={
-            screen.kind === 'loading'
-              ? ''
-              : screen.kind === 'auth_required'
-                ? 'l sign in · r retry · ctrl+c quit'
-                : 'r retry · ctrl+c quit'
-          }
+function Screens({ services, onTheme }: { services: Services; onTheme: () => void }) {
+  const theme = useTheme();
+  const store = useStore(services);
+  const { state } = store;
+  /** Held here, so that neither a refresh nor the end of the session takes it away. */
+  const [uploading, setUploading] = useState<TuiTask | null>(null);
+  return (
+    <Box style={{ width: '100%', height: '100%', background: theme.bg }}>
+      {state.kind === 'auth_required' ? (
+        <LoginWizard
+          run={(hooks, request) => {
+            // A load still on its way must not take the screen from the student.
+            store.signedOut();
+            return services.auth.login(hooks, request);
+          }}
+          pairingAvailable={services.auth.pairingAvailable ?? true}
+          onDiagnostic={store.report}
+          onSignedIn={() => store.refresh()}
+          onRefresh={() => void store.refresh()}
+        />
+      ) : state.kind === 'ready' ? (
+        <Workspace
+          store={store}
+          state={state}
+          uploading={uploading !== null}
+          onUpload={setUploading}
+          onTheme={onTheme}
         />
       ) : (
+        <Waiting
+          problem={state.kind === 'error' ? state.message : null}
+          retry={() => void store.refresh()}
+          retrying={store.refreshing}
+          signIn={store.signedOut}
+        />
+      )}
+      {uploading ? (
+        <SubmitWizard
+          task={uploading}
+          submit={store.submit}
+          loadStatus={() => store.extras.submissionStatus(uploading)}
+          onAuthRequired={() => {
+            setUploading(null);
+            store.expired();
+          }}
+          onClose={(uploaded) => {
+            setUploading(null);
+            if (uploaded) store.submitted(uploading);
+          }}
+        />
+      ) : null}
+      <Toasts store={store} />
+    </Box>
+  );
+}
+
+function Waiting({
+  problem,
+  retry,
+  retrying,
+  signIn,
+}: {
+  problem: string | null;
+  retry: () => void;
+  retrying: boolean;
+  signIn: () => void;
+}) {
+  const theme = useTheme();
+  const quit = useQuit();
+  const { x, y } = useScreen();
+  useInput('page', {
+    onKey(key) {
+      if (key.name === 'q') quit();
+      if (problem === null || retrying) return;
+      if (key.name === 'enter' || key.text.toLowerCase() === 'r') retry();
+      else if (key.text.toLowerCase() === 's') signIn();
+    },
+  });
+  return (
+    <Box
+      style={{
+        flexGrow: 1,
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: y(18),
+        padding: { left: x(36), right: x(36) },
+      }}
+    >
+      {problem === null || retrying ? (
+        <Box style={{ gap: x(10), alignItems: 'center' }}>
+          <Spinner color={theme.muted} track={theme.border} />
+          <Label color={theme.muted}>Loading tasks</Label>
+        </Box>
+      ) : (
         <>
-          <Tabs
-            theme={theme}
-            tab={tab}
-            counts={tabCounts}
-            onSelect={(t) => {
-              setTab(t);
-              setSelected(0);
-            }}
-          />
-
-          <box style={{ flexDirection: 'row', flexGrow: 1, padding: 1, gap: 1 }}>
-            <box
-              title={`Tasks (${visible.length})`}
-              titleColor={theme.muted}
-              style={{
-                border: true,
-                borderStyle: 'rounded',
-                borderColor: theme.border,
-                width: '45%',
-                flexDirection: 'column',
-                backgroundColor: theme.panel,
-              }}
-            >
-              {visible.length === 0 ? (
-                <box style={{ padding: 1 }}>
-                  <text fg={theme.muted}>
-                    {query !== '' || tab !== 'all' || unitFilter !== null
-                      ? 'no tasks match the current filters'
-                      : 'all clear — no tasks due'}
-                  </text>
-                </box>
-              ) : (
-                visible.map((task, i) => (
-                  <TaskRow
-                    key={task.id}
-                    task={task}
-                    selected={i === selected && mode !== 'palette'}
-                    hovered={i === hovered}
-                    theme={theme}
-                    onHover={() => setHovered(i)}
-                    onOpen={() => {
-                      setSelected(i);
-                      setMode('detail');
-                    }}
-                  />
-                ))
-              )}
-            </box>
-
-            {selectedTask ? (
-              <box
-                title={selectedTask.title}
-                titleColor={theme.fg}
-                style={{
-                  border: true,
-                  borderStyle: 'rounded',
-                  borderColor: theme.border,
-                  flexGrow: 1,
-                  padding: 1,
-                  backgroundColor: theme.panel,
-                }}
-              >
-                <TaskDetailBody task={selectedTask} theme={theme} />
-              </box>
-            ) : (
-              <box
-                style={{
-                  border: true,
-                  borderStyle: 'rounded',
-                  borderColor: theme.border,
-                  flexGrow: 1,
-                  backgroundColor: theme.panel,
-                  padding: 1,
-                }}
-              >
-                <text fg={theme.muted}>nothing selected</text>
-              </box>
-            )}
-          </box>
-
-          <box
-            style={{
-              border: true,
-              borderStyle: 'rounded',
-              borderColor: mode === 'main' ? theme.accent : theme.border,
-              marginLeft: 1,
-              marginRight: 1,
-              flexDirection: 'row',
-              paddingLeft: 1,
-              backgroundColor: theme.panel,
-            }}
-          >
-            <text fg={theme.accent}>❯ </text>
-            <input
-              ref={inputRef}
-              placeholder="Filter tasks…  (type / for commands)"
-              focused={mode === 'main'}
-              onInput={(value: string) => {
-                setQuery(value);
-                setSelected(0);
-              }}
-              onSubmit={onSubmitInput}
-              style={{
-                flexGrow: 1,
-                backgroundColor: theme.panel,
-                focusedBackgroundColor: theme.panel,
-              }}
-            />
-          </box>
-
-          <StatusBar theme={theme} tasks={tasks} />
+          <Label size={15} wrap style={{ maxWidth: x(560) }}>
+            {problem}
+          </Label>
+          <Box style={{ flexWrap: 'wrap', justifyContent: 'center', gap: x(8), flexShrink: 0 }}>
+            <Button label="Sign in" hotkey="S" onPress={signIn} />
+            <Button label="Try again" hotkey="R" kind="primary" onPress={retry} />
+          </Box>
         </>
       )}
+    </Box>
+  );
+}
 
-      {mode === 'detail' && selectedTask ? (
-        <box
-          onMouseDown={() => setMode('main')}
-          style={{
-            position: 'absolute',
-            top: 5,
-            left: 8,
-            right: 8,
-            bottom: 4,
-            border: true,
-            borderStyle: 'rounded',
-            borderColor: theme.accent,
-            backgroundColor: theme.bg,
-            padding: 1,
-            flexDirection: 'column',
-            gap: 1,
-          }}
-        >
-          <text>
-            <strong fg={theme.fg}>{selectedTask.title}</strong>
-          </text>
-          <TaskDetailBody task={selectedTask} theme={theme} />
-          <text>
-            <span fg={theme.muted}>Submission </span>
-            {selectedInfo ? (
-              <>
-                <span fg={selectedInfo.submissionObserved ? theme.status.complete : theme.muted}>
-                  {selectedInfo.submissionObserved ? 'observed' : 'none yet'}
-                </span>
-                <span fg={theme.muted}> · pdf </span>
-                <span
-                  fg={
-                    selectedInfo.pdfState === 'ready'
-                      ? theme.status.complete
-                      : selectedInfo.pdfState === 'processing'
-                        ? theme.soon
-                        : theme.muted
-                  }
-                >
-                  {selectedInfo.pdfState}
-                </span>
-                {selectedInfo.submissionDate ? (
-                  <span fg={theme.muted}> · {selectedInfo.submissionDate}</span>
-                ) : null}
-              </>
-            ) : (
-              <span fg={theme.muted}>checking…</span>
-            )}
-          </text>
-          <box style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 1 }}>
-            {(
-              [
-                { keyLabel: 's', label: 'Submit files', run: () => setMode('submit') },
-                {
-                  keyLabel: 'd',
-                  label: 'Task PDF',
-                  run: () => runDownload('taskPdf', selectedTask),
-                },
-                {
-                  keyLabel: 'z',
-                  label: 'Resources',
-                  run: () => runDownload('resources', selectedTask),
-                },
-                ...(selectedInfo?.pdfState === 'ready'
-                  ? [
-                      {
-                        keyLabel: 'u',
-                        label: 'Submission PDF',
-                        run: () => runDownload('submissionPdf', selectedTask),
-                      },
-                    ]
-                  : []),
-              ] as const
-            ).map((action) => (
-              <box
-                key={action.keyLabel}
-                onMouseDown={(event) => {
-                  // Keep the click from reaching the pane's close-on-click.
-                  event.stopPropagation();
-                  action.run();
-                }}
-                style={{
-                  backgroundColor: theme.hover,
-                  paddingLeft: 1,
-                  paddingRight: 1,
-                }}
-              >
-                <text>
-                  <span fg={theme.accent}>[{action.keyLabel}] </span>
-                  <span fg={theme.fg}>{action.label}</span>
-                </text>
-              </box>
-            ))}
-          </box>
-          <box style={{ flexDirection: 'column', gap: 0 }}>
-            <text fg={theme.muted}>Set status:</text>
-            <box style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 1 }}>
-              {TRIGGER_ACTIONS.filter((a) => a.trigger !== selectedTask.statusRaw).map((action) => {
-                const pending = pendingTrigger === action.trigger;
-                return (
-                  <box
-                    key={action.trigger}
-                    onMouseDown={(event) => {
-                      // Keep the click from reaching the pane's close-on-click.
-                      event.stopPropagation();
-                      if (pending) {
-                        applyTrigger(selectedTask, action.trigger);
-                      } else {
-                        setPendingTrigger(action.trigger);
-                      }
-                    }}
-                    style={{
-                      backgroundColor: pending ? theme.accent : theme.hover,
-                      paddingLeft: 1,
-                      paddingRight: 1,
-                    }}
-                  >
-                    <text>
-                      <span fg={pending ? theme.onAccent : theme.accent}>[{action.key}] </span>
-                      <span fg={pending ? theme.onAccent : theme.fg}>
-                        {humanizeStatus(action.trigger)}
-                      </span>
-                    </text>
-                  </box>
-                );
-              })}
-            </box>
-          </box>
-          {pendingTrigger ? (
-            <text>
-              <span fg={theme.soon}>Apply {humanizeStatus(pendingTrigger)}? </span>
-              <span fg={theme.muted}>enter / click again to confirm · esc cancel</span>
-            </text>
-          ) : (
-            <text fg={theme.muted}>esc / click to close</text>
-          )}
-        </box>
-      ) : null}
+function Workspace({
+  store,
+  state,
+  uploading,
+  onUpload,
+  onTheme,
+}: {
+  store: Store;
+  state: Extract<LoadState, { kind: 'ready' }>;
+  uploading: boolean;
+  onUpload: (task: TuiTask) => void;
+  onTheme: () => void;
+}) {
+  const theme = useTheme();
+  const quit = useQuit();
+  const { x, y, s, width, height, cells } = useScreen();
+  const { tasks } = state;
+  const [view, setView] = useState<ViewId>('active');
+  const [unit, setUnit] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [overlay, setOverlay] = useState<Overlay>(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+  const covered = overlay !== null || uploading;
+  // Not while something is open above the page: a session found to be over
+  // would take the student away from it.
+  const { refreshIfOld } = store;
+  useEffect(() => {
+    if (!covered) refreshIfOld();
+  }, [now, covered, refreshIfOld]);
 
-      {mode === 'palette' ? (
-        <box
-          style={{
-            position: 'absolute',
-            top: 2,
-            left: '15%',
-            width: '70%',
-            border: true,
-            borderStyle: 'rounded',
-            borderColor: theme.accent,
-            backgroundColor: theme.bg,
-            flexDirection: 'column',
-            padding: 1,
-          }}
-        >
-          <box style={{ flexDirection: 'row' }}>
-            <text fg={theme.accent}>/ </text>
-            <input
-              placeholder="Type a command…"
-              ref={paletteInputRef}
-              focused
-              onInput={(value: string) => {
-                setPaletteQuery(value);
-                setPaletteSelected(0);
-              }}
-              onSubmit={() => {
-                const cmd = visibleCommands[Math.min(paletteSelected, visibleCommands.length - 1)];
-                setMode('main');
-                if (cmd) cmd.run();
-              }}
-              style={{ flexGrow: 1 }}
-            />
-          </box>
-          {visibleCommands.length === 0 ? (
-            <text fg={theme.muted}> no matching commands</text>
-          ) : (
-            visibleCommands.map((cmd, i) => (
-              <box
-                key={cmd.name}
-                onMouseOver={() => setPaletteSelected(i)}
-                onMouseDown={() => {
-                  setMode('main');
-                  cmd.run();
-                }}
-                style={{
-                  flexDirection: 'row',
-                  paddingLeft: 1,
-                  backgroundColor: i === paletteSelected ? theme.selection : undefined,
-                }}
-              >
-                <text>
-                  <span fg={i === paletteSelected ? theme.accent : theme.fg}>/{cmd.name}</span>
-                  <span fg={theme.muted}> {cmd.description}</span>
-                </text>
-              </box>
-            ))
-          )}
-        </box>
-      ) : null}
+  const units = useMemo(
+    () => [...new Set(tasks.map((task) => task.unit))].toSorted(compare),
+    [tasks],
+  );
+  const groups = useMemo(
+    () =>
+      groupTasks(
+        tasks.filter(
+          (task) =>
+            viewOf(view).has(task) &&
+            (unit === null || task.unit === unit) &&
+            matchesQuery(task, query),
+        ),
+      ),
+    [tasks, view, unit, query],
+  );
+  const listed = useMemo(() => groups.flatMap((group) => group.tasks), [groups]);
+  const { at: place, select } = useSelection(listed);
+  const selected = listed[place];
+  const open = openId === null ? undefined : tasks.find((task) => task.id === openId);
+  const target = open ?? selected;
 
-      {authWarning ? (
-        <box
-          style={{
-            position: 'absolute',
-            top: 1,
-            right: 2,
-            width: 72,
-            border: true,
-            borderStyle: 'rounded',
-            borderColor: theme.urgent,
-            backgroundColor: theme.bg,
-            paddingLeft: 1,
-            paddingRight: 1,
-          }}
-        >
-          <text fg={theme.urgent}>⚠ {authWarning}</text>
-        </box>
-      ) : null}
+  const show = (next: ViewId) => {
+    setView(next);
+    setOpenId(null);
+    select();
+  };
+  const showUnit = (next: string | null) => {
+    setUnit(next);
+    setOpenId(null);
+    select();
+  };
+  const search = (text: string) => {
+    setQuery(text);
+    select();
+  };
+  const step = (by: number) => {
+    const at = target ? listed.indexOf(target) : -1;
+    // An open task that has left the list still has its place in it.
+    const from = at >= 0 ? at : place - (by > 0 ? 1 : 0);
+    const next = listed[Math.min(Math.max(from + by, 0), listed.length - 1)];
+    if (!next) return;
+    select(next.id);
+    if (open) setOpenId(next.id);
+  };
+  const cycleView = (by: 1 | -1) => {
+    const at = VIEWS.findIndex(({ id }) => id === view);
+    show(VIEWS[(at + by + VIEWS.length) % VIEWS.length]!.id);
+  };
+  const openTask = (task: TuiTask) => {
+    select(task.id);
+    setOpenId(task.id);
+    setSearching(false);
+  };
 
-      {toast ? (
-        <box
-          style={{
-            position: 'absolute',
-            top: authWarning ? 6 : 1,
-            right: 2,
-            border: true,
-            borderStyle: 'rounded',
-            borderColor: theme.accent,
-            backgroundColor: theme.bg,
-            paddingLeft: 1,
-            paddingRight: 1,
-          }}
-        >
-          <text fg={theme.fg}>{toast}</text>
-        </box>
-      ) : null}
+  const submission = target ? store.submissions[target.id] : undefined;
+  const hasPdf =
+    submission !== undefined && submission !== 'unreadable' && submission.pdfState === 'ready';
+  const actions: (TaskAction & { icon: typeof Upload; glyph: string })[] = target
+    ? [
+        {
+          key: 'u',
+          label: 'Upload files',
+          icon: Upload,
+          glyph: '↑',
+          run: () => onUpload(target),
+        },
+        {
+          key: 'd',
+          label: 'Task sheet',
+          icon: Download,
+          glyph: '↓',
+          run: () => void store.download('taskPdf', target),
+        },
+        {
+          key: 'r',
+          label: 'Resources',
+          icon: FolderDown,
+          glyph: '↓',
+          run: () => void store.download('resources', target),
+        },
+        ...(hasPdf
+          ? [
+              {
+                key: 'p',
+                label: 'My submission',
+                icon: FileCheck,
+                glyph: '↓',
+                run: () => void store.download('submissionPdf', target),
+              },
+            ]
+          : []),
+      ]
+    : [];
 
-      {mode === 'login' ? (
-        <LoginWizard
-          theme={theme}
-          run={auth.login}
-          pairingAvailable={auth.pairingAvailable ?? true}
-          onDiagnostic={reportDiagnostic}
-          onSignedIn={(name) => {
-            setMode('main');
-            showToast(`signed in as ${name}`);
-            setReloadTick((n) => n + 1);
-          }}
-          onCancel={() => setMode('main')}
+  useInput('page', {
+    onKey(key) {
+      if (key.ctrl) {
+        if (key.name === 'k') setOverlay({ kind: 'commands' });
+        else if (key.name === 'r') void store.refresh();
+        return;
+      }
+      switch (key.name) {
+        case 'up':
+          step(-1);
+          return;
+        case 'down':
+          step(1);
+          return;
+        case 'enter':
+          if (!open && selected) openTask(selected);
+          return;
+        case 'escape':
+          if (open) setOpenId(null);
+          else if (searching || query !== '') {
+            setSearching(false);
+            search('');
+          } else if (unit !== null) showUnit(null);
+          return;
+        case 'tab':
+          cycleView(key.shift ? -1 : 1);
+          return;
+      }
+      if (searching) return;
+      // Caps Lock changes nothing: the keys are shown in capitals.
+      const letter = key.text.toLowerCase();
+      const numbered = VIEWS[Number(letter) - 1];
+      if (letter === 'j') step(1);
+      else if (letter === 'k') step(-1);
+      else if (letter === '/') {
+        setOpenId(null);
+        setSearching(true);
+      } else if (letter === 's' && target) setOverlay({ kind: 'status', task: target });
+      else if (letter === 'q' && !open) quit();
+      else if (numbered) show(numbered.id);
+      else actions.find((action) => action.key === letter)?.run();
+    },
+  });
+
+  const statusItem = (task: TuiTask, trigger: StudentStatusTrigger): MenuItem => {
+    const bucket = bucketStatus(trigger);
+    return {
+      id: trigger,
+      label: humanizeStatus(trigger),
+      icon: <StatusIcon status={bucket} color={theme.status[bucket]} behind={theme.raised} />,
+      current: trigger === task.statusRaw,
+      run: () => {
+        if (trigger !== task.statusRaw) void store.changeStatus(task, trigger);
+      },
+    };
+  };
+  const icon = (node: typeof Upload, glyph: string): ReactNode => (
+    <Icon node={node} glyph={glyph} color={theme.muted} />
+  );
+  const commands = (): MenuItem[] => [
+    ...(target
+      ? [
+          ...actions.map((action) => ({
+            id: action.key,
+            section: splitTitle(target.title).name,
+            label: action.label,
+            icon: icon(action.icon, action.glyph),
+            hotkey: action.key.toUpperCase(),
+            run: action.run,
+          })),
+          {
+            id: 'status',
+            section: splitTitle(target.title).name,
+            label: 'Change status',
+            icon: (
+              <StatusIcon
+                status={target.status}
+                color={theme.status[target.status]}
+                behind={theme.raised}
+              />
+            ),
+            hotkey: 'S',
+            run: () => setOverlay({ kind: 'status', task: target }),
+          },
+        ]
+      : []),
+    ...VIEWS.map(({ id, label }, index) => ({
+      id: `view:${id}`,
+      section: 'Views',
+      label,
+      icon: icon(VIEW_ICON[id].node, VIEW_ICON[id].glyph),
+      hotkey: String(index + 1),
+      current: id === view,
+      run: () => show(id),
+    })),
+    ...(units.length > 1
+      ? [null, ...units].map((name) => ({
+          id: `unit:${name ?? ''}`,
+          section: 'Units',
+          label: name ?? 'All units',
+          icon: icon(Book, '▪'),
+          current: name === unit,
+          run: () => showUnit(name),
+        }))
+      : []),
+    {
+      id: 'refresh',
+      section: 'Ontrack',
+      label: 'Refresh',
+      icon: icon(RefreshCw, '↻'),
+      hotkey: 'Ctrl R',
+      run: () => void store.refresh(),
+    },
+    {
+      id: 'theme',
+      section: 'Ontrack',
+      label: theme.name === 'dark' ? 'Light theme' : 'Dark theme',
+      icon: icon(SunMoon, '◐'),
+      run: onTheme,
+    },
+    {
+      id: 'sign-out',
+      section: 'Ontrack',
+      label: 'Sign out',
+      icon: icon(LogOut, '→'),
+      run: () => setOverlay({ kind: 'sign-out' }),
+    },
+    {
+      id: 'quit',
+      section: 'Ontrack',
+      label: 'Quit',
+      icon: icon(X, '×'),
+      hotkey: 'Q',
+      run: quit,
+    },
+    ...tasks
+      .filter((task) => task.id !== target?.id)
+      .map((task) => ({
+        id: task.id,
+        section: 'Tasks',
+        label: splitTitle(task.title).name,
+        detail: `${task.unit} ${splitTitle(task.title).code}`.trim(),
+        icon: (
+          <StatusIcon
+            status={task.status}
+            color={theme.status[task.status]}
+            behind={theme.raised}
+          />
+        ),
+        run: () => openTask(task),
+      })),
+  ];
+
+  const close = () => setOverlay(null);
+  /** The task as it is now: a refresh may have changed it since the menu opened. */
+  const newest = (task: TuiTask) => tasks.find((one) => one.id === task.id) ?? task;
+  const at = open ? listed.indexOf(open) : -1;
+  const roomy = width >= x(820);
+  const narrow = width < x(420);
+  const notice = sessionNotice(state.signInDueAt, now);
+  return (
+    <>
+      {roomy ? (
+        <Sidebar
+          tasks={tasks}
+          units={units}
+          view={view}
+          unit={unit}
+          username={state.identity.username ?? ''}
+          notice={notice}
+          onView={show}
+          onUnit={showUnit}
         />
       ) : null}
-
-      {mode === 'submit' && selectedTask ? (
-        <SubmitWizard
-          theme={theme}
-          task={selectedTask}
-          submit={submit}
-          loadStatus={() => extras.submissionStatus(selectedTask)}
-          onAuthRequired={handleAuthRequired}
-          onClose={(submitted) => {
-            // A finished write invalidates the cached extras for this task.
-            extrasRequested.current.delete(selectedTask.id);
-            if (submitted) {
-              setSubmissionInfo((prev) => {
-                const next = { ...prev };
-                delete next[selectedTask.id];
-                return next;
-              });
-              setMode('main');
-              setReloadTick((n) => n + 1);
-            } else {
-              setMode('detail');
-            }
+      <Box
+        style={{
+          flexGrow: 1,
+          flexShrink: 1,
+          flexBasis: 0,
+          flexDirection: 'column',
+          margin: { top: y(8), bottom: y(8), right: x(8), left: x(roomy ? 0 : 8) },
+          background: theme.panel,
+          cornerRadius: s(10),
+          // The background sets the page apart where a border would cost whole lines.
+          ...(cells ? {} : { border: { width: 1, color: theme.border } }),
+          overflow: 'hidden',
+        }}
+      >
+        <Box
+          style={{
+            height: height < y(420) ? y(36) : y(46),
+            flexShrink: 0,
+            alignItems: 'center',
+            gap: x(9),
+            padding: { left: x(20), right: x(12) },
+            border: { bottom: [1, theme.border] },
           }}
+        >
+          {unit === null || (open && narrow) ? null : (
+            <>
+              <Crumb label={unit} onPress={open ? () => setOpenId(null) : undefined} />
+              <Label color={theme.faint}>›</Label>
+            </>
+          )}
+          <Crumb label={viewOf(view).label} onPress={open ? () => setOpenId(null) : undefined} />
+          {open ? (
+            <>
+              <Label color={theme.faint}>›</Label>
+              <Label weight={570} grow>
+                {splitTitle(open.title).code || splitTitle(open.title).name}
+              </Label>
+              {at >= 0 && !narrow ? (
+                <Label size={12.5} color={theme.muted}>{`${at + 1} / ${listed.length}`}</Label>
+              ) : null}
+              {narrow ? null : (
+                <Box style={{ flexShrink: 0 }}>
+                  <HeaderButton onPress={() => step(1)}>
+                    <Icon node={ChevronDown} glyph="↓" color={theme.muted} />
+                    <KeyCap>J</KeyCap>
+                  </HeaderButton>
+                  <HeaderButton onPress={() => step(-1)}>
+                    <Icon node={ChevronUp} glyph="↑" color={theme.muted} />
+                    <KeyCap>K</KeyCap>
+                  </HeaderButton>
+                </Box>
+              )}
+            </>
+          ) : searching || query !== '' ? (
+            <Box
+              onClick={() => setSearching(true)}
+              style={{ flexGrow: 1, flexShrink: 1, minWidth: 0, padding: { left: x(9) } }}
+            >
+              <TextField
+                value={query}
+                focused={searching && !covered}
+                placeholder="Search tasks"
+                onChange={search}
+              />
+            </Box>
+          ) : (
+            <Box style={{ flexGrow: 1 }} />
+          )}
+          {notice && !roomy && !narrow && !open ? (
+            <Label size={12.5} color={theme.soon}>
+              {notice}
+            </Label>
+          ) : null}
+          {store.refreshing ? <Spinner color={theme.muted} track={theme.border} size={14} /> : null}
+          {open || searching || query !== '' ? null : (
+            <HeaderButton onPress={() => setSearching(true)}>
+              <Icon node={Search} glyph="⌕" color={theme.muted} />
+              <KeyCap>/</KeyCap>
+            </HeaderButton>
+          )}
+          <HeaderButton onPress={() => setOverlay({ kind: 'commands' })}>
+            <KeyCap>Ctrl K</KeyCap>
+          </HeaderButton>
+        </Box>
+        {open ? (
+          <TaskPage
+            key={open.id}
+            task={open}
+            tasks={tasks}
+            submission={store.submissions[open.id]}
+            prerequisites={store.prerequisites[open.id] ?? []}
+            actions={actions}
+            onStatus={() => setOverlay({ kind: 'status', task: open })}
+            onOpen={openTask}
+            readDetails={store.readDetails}
+            watchPdf={store.watchPdf}
+          />
+        ) : listed.length > 0 ? (
+          <TaskList
+            groups={groups}
+            query={query}
+            selected={selected?.id}
+            width={width - x(roomy ? SIDEBAR_WIDTH : 0)}
+            showUnit={units.length > 1 && unit === null}
+            onSelect={(task) => select(task.id)}
+            onOpen={openTask}
+          />
+        ) : (
+          <Box style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center' }}>
+            <Label size={14} color={theme.muted}>
+              {query === '' ? 'No tasks' : 'No tasks match'}
+            </Label>
+          </Box>
+        )}
+      </Box>
+      {overlay?.kind === 'commands' ? (
+        <Menu items={commands()} placeholder="Search or run a command" onClose={close} />
+      ) : null}
+      {overlay?.kind === 'status' ? (
+        <Menu
+          items={TRIGGERS.map((trigger) => statusItem(newest(overlay.task), trigger))}
+          placeholder="Change status"
+          initial={
+            TRIGGERS.find((trigger) => trigger === overlay.task.statusRaw) ?? 'working_on_it'
+          }
+          onClose={close}
         />
       ) : null}
-    </box>
+      {overlay?.kind === 'sign-out' ? (
+        <Confirm
+          question="Sign out of Ontrack?"
+          answer="Sign out"
+          onClose={close}
+          onConfirm={() => void store.signOut()}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** A step on the way here. The last one is where the student is, and does nothing. */
+function Crumb({ label, onPress }: { label: string; onPress?: () => void }) {
+  const theme = useTheme();
+  return (
+    <Box onClick={onPress} style={{ flexShrink: 1, pointerShape: onPress ? 'pointer' : 'default' }}>
+      <Label
+        weight={570}
+        color={onPress ? theme.muted : theme.fg}
+        style={{ flexShrink: 1, ellipsis: true }}
+      >
+        {label}
+      </Label>
+    </Box>
+  );
+}
+
+function HeaderButton({ children, onPress }: { children: ReactNode; onPress: () => void }) {
+  const theme = useTheme();
+  const { s, x, line } = useScreen();
+  return (
+    <Box
+      onClick={onPress}
+      style={{
+        height: line(28),
+        flexShrink: 0,
+        gap: x(7),
+        alignItems: 'center',
+        padding: { left: x(6), right: x(6) },
+        cornerRadius: s(6),
+        hoverBackground: theme.hover,
+        pointerShape: 'pointer',
+      }}
+    >
+      {children}
+    </Box>
+  );
+}
+
+function Confirm({
+  question,
+  answer,
+  onConfirm,
+  onClose,
+}: {
+  question: string;
+  answer: string;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  const { x, y } = useScreen();
+  const { confirm } = useDeliberate(null);
+  const agree = () =>
+    confirm(() => {
+      onClose();
+      onConfirm();
+    });
+  useInput('dialog', {
+    onKey(key) {
+      if (key.name === 'escape') onClose();
+      else if (key.name === 'enter') agree();
+    },
+  });
+  return (
+    <Dialog width={380} onClose={onClose}>
+      <Box
+        style={{
+          flexDirection: 'column',
+          gap: y(20),
+          padding: { left: x(20), right: x(20), top: y(20), bottom: y(18) },
+        }}
+      >
+        <Label size={15} weight={600}>
+          {question}
+        </Label>
+        <Box style={{ gap: x(8), justifyContent: 'end' }}>
+          <Button label="Cancel" hotkey="Esc" kind="quiet" onPress={onClose} />
+          <Button label={answer} hotkey="↵" kind="primary" onPress={agree} />
+        </Box>
+      </Box>
+    </Dialog>
+  );
+}
+
+function Toasts({ store: { notice, warning } }: { store: Store }) {
+  const { x, y, width } = useScreen();
+  return (
+    <Box
+      style={{
+        position: 'absolute',
+        // In a narrow pane, above the buttons of an open task.
+        inset: { right: x(20), bottom: y(width < x(860) ? 64 : 20) },
+        zIndex: 20,
+        flexDirection: 'column',
+        alignItems: 'end',
+        gap: y(8),
+      }}
+    >
+      {warning ? <Toast text={warning} kind="problem" /> : null}
+      {notice ? <Toast {...notice} /> : null}
+    </Box>
+  );
+}
+
+function Toast({ text, path, kind }: Notice) {
+  const theme = useTheme();
+  const { s, x, y, cells, width } = useScreen();
+  return (
+    <Box
+      style={{
+        maxWidth: Math.min(width - 2 * x(20), x(640)),
+        alignItems: 'center',
+        gap: x(9),
+        padding: { left: x(14), right: x(14), top: y(9), bottom: y(9) },
+        cornerRadius: s(8),
+        // Without a border, only the colour sets it apart from a white page.
+        background: cells ? theme.selection : theme.raised,
+        ...(cells ? {} : { border: { width: 1, color: theme.edge } }),
+      }}
+    >
+      {kind === 'busy' ? <Spinner color={theme.muted} track={theme.edge} /> : null}
+      {path === undefined ? (
+        <Label size={13} color={kind === 'problem' ? theme.urgent : theme.fg} wrap>
+          {text}
+        </Label>
+      ) : (
+        <Saved text={text} path={printable(path)} />
+      )}
+    </Box>
+  );
+}
+
+/** The folder gives way when there is no room, so that the name of the file always shows. */
+function Saved({ text, path }: { text: string; path: string }) {
+  const start = text.length + 1;
+  const end = start + Buffer.byteLength(path.slice(0, path.length - basename(path).length));
+  return (
+    <Label size={13} style={{ flexShrink: 1, ellipsis: { range: [start, end], at: 'start' } }}>
+      {`${text} ${path}`}
+    </Label>
   );
 }

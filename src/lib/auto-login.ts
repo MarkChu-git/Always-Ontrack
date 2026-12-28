@@ -62,6 +62,8 @@ export interface SsoLoginOptions {
   browserAdapter?: BrowserLaunchAdapter;
   /** Tells the user why this sign-in could not use the SSO browser profile. */
   onNotice?: (message: string) => void;
+  /** Stops the sign-in and closes its browser. */
+  signal?: AbortSignal;
 }
 
 /** One CLI-presented MFA option extracted from page controls. */
@@ -105,7 +107,10 @@ export class SsoFallbackError extends Error {
 class SsoCaptureDeadline {
   private readonly expiresAt: number;
 
-  constructor(timeoutMs: number) {
+  constructor(
+    timeoutMs: number,
+    private readonly signal?: AbortSignal,
+  ) {
     this.expiresAt = Date.now() + Math.max(0, timeoutMs);
   }
 
@@ -113,22 +118,38 @@ class SsoCaptureDeadline {
     return Math.max(0, this.expiresAt - Date.now());
   }
 
-  async run<T>(operation: () => Promise<T>): Promise<T> {
+  /**
+   * Await one operation until the deadline or a cancel, whichever comes first.
+   * `closeLate` releases what an operation still opens after that.
+   */
+  async run<T>(
+    operation: () => Promise<T>,
+    closeLate?: (opened: T) => Promise<void>,
+  ): Promise<T> {
+    this.signal?.throwIfAborted();
     const remainingMs = this.remainingMs();
     if (remainingMs === 0) {
       throw this.timeoutError();
     }
 
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<never>((_, reject) => {
+    let cancel = (): void => undefined;
+    const interrupted = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(this.timeoutError()), remainingMs);
+      cancel = () => reject(this.signal?.reason);
+      this.signal?.addEventListener("abort", cancel, { once: true });
     });
+    const running = Promise.resolve().then(operation);
     try {
-      return await Promise.race([Promise.resolve().then(operation), timeout]);
-    } finally {
-      if (timer) {
-        clearTimeout(timer);
+      return await Promise.race([running, interrupted]);
+    } catch (error) {
+      if (closeLate) {
+        void running.then(closeLate, () => undefined);
       }
+      throw error;
+    } finally {
+      clearTimeout(timer);
+      this.signal?.removeEventListener("abort", cancel);
     }
   }
 
@@ -528,7 +549,7 @@ export function classifySsoFallback(error: unknown): SsoFallbackReason {
   ) {
     return "selector_missing";
   }
-  if (message.includes("timeout")) {
+  if (message.includes("timeout") || message.includes("timed out")) {
     return "timeout";
   }
   if (message.includes("browser")) {
@@ -823,6 +844,8 @@ export interface AutoLoginOptions {
   systemBrowserProfileAdapter?: SystemBrowserProfileAdapter;
   /** Tells the user why this sign-in could not use the SSO browser profile. */
   onNotice?: (message: string) => void;
+  /** Stops the capture and closes its browser. */
+  signal?: AbortSignal;
 }
 
 /** Candidate system browser profile location used for direct session reuse probe. */
@@ -2830,6 +2853,7 @@ async function maybeHandleMfaMethodSelection(
     | ((options: MfaMethodOption[]) => Promise<number | null | undefined>)
     | undefined,
   onStep?: (step: SsoStep) => void,
+  signal?: AbortSignal,
 ): Promise<boolean> {
   if (state.mfaSelectionDone) {
     return false;
@@ -2870,6 +2894,9 @@ async function maybeHandleMfaMethodSelection(
     } catch {
       // keep default recommended path
     }
+    // Without an answer the recommended method is used, which can send a push
+    // to the phone. After a cancel there must be neither.
+    signal?.throwIfAborted();
   }
 
   const selectedOption = detectedOptions[selectedId - 1];
@@ -3040,6 +3067,7 @@ async function advanceGuidedSsoOnPage(
     | undefined,
   onMfaNumberChallenge: ((numbers: string[]) => void) | undefined,
   onStep?: (step: SsoStep) => void,
+  signal?: AbortSignal,
 ): Promise<void> {
   const scopes = collectScopes(page);
   const credentialScopes = collectCredentialScopes(page);
@@ -3117,6 +3145,7 @@ async function advanceGuidedSsoOnPage(
       state,
       chooseMfaMethod,
       onStep,
+      signal,
     );
     if (handledSelection) {
       try {
@@ -3330,7 +3359,7 @@ async function openPersistentSsoCapture(
         profileDir,
         launchOptions,
       );
-    });
+    }, closeBrowserAtMost);
     return {
       context,
       persistent: true,
@@ -3339,7 +3368,10 @@ async function openPersistentSsoCapture(
       close: () => closeBrowserAtMost(context, 10_000),
     };
   } catch (error) {
-    if (error instanceof SsoFallbackError && error.reason === "timeout") {
+    if (
+      options.signal?.aborted ||
+      (error instanceof SsoFallbackError && error.reason === "timeout")
+    ) {
       throw error;
     }
     options.onNotice?.(
@@ -3392,13 +3424,15 @@ async function openThrowawaySsoCapture(
   deadline: SsoCaptureDeadline,
 ): Promise<SsoCaptureBrowser> {
   // Browser launch plan supports env override, system browser, then bundled Chromium.
-  const launch = await deadline.run(() =>
-    launchBrowserForCapture({
-      headless: options.headless ?? false,
-      browserAdapter: options.browserAdapter,
-      browserPlan: options.browserPlan,
-      startupTimeoutMs: Math.max(1, deadline.remainingMs()),
-    }),
+  const launch = await deadline.run(
+    () =>
+      launchBrowserForCapture({
+        headless: options.headless ?? false,
+        browserAdapter: options.browserAdapter,
+        browserPlan: options.browserPlan,
+        startupTimeoutMs: Math.max(1, deadline.remainingMs()),
+      }),
+    (late) => closeBrowserAtMost(late.browser),
   );
   const browser = launch.browser;
   try {
@@ -3443,7 +3477,7 @@ async function captureSsoCredentialsInternal(
   },
 ): Promise<LoginCredentials> {
   const timeoutMs = options.timeoutMs ?? 5 * 60 * 1000;
-  const deadline = new SsoCaptureDeadline(timeoutMs);
+  const deadline = new SsoCaptureDeadline(timeoutMs, options.signal);
   const targetOrigin = new URL(options.apiBaseUrl).origin;
   const captureBrowser =
     (guidedLogin?.useSsoProfile === false
@@ -3596,6 +3630,7 @@ async function captureSsoCredentialsInternal(
               guidedLogin.requestMfaCode,
               guidedLogin.onMfaNumberChallenge,
               guidedLogin.onStep,
+              options.signal,
             ),
           );
         }
@@ -4244,11 +4279,14 @@ export async function captureSsoCredentialsWithGuidedLogin(
         headless: options.headless,
         browserAdapter: options.browserAdapter,
         onNotice: options.onNotice,
+        signal: options.signal,
       },
       {
         username: options.username,
         password: options.password,
         onStep: (step) => {
+          // Every step comes before something is sent, so a cancel ends here.
+          options.signal?.throwIfAborted();
           if (step === "username") askedForUsername = true;
           onStep?.(step);
         },

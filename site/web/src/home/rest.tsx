@@ -67,13 +67,13 @@ export function Install() {
       <div ref={stand} {...stylex.props(styles.stand)} />
       <hr {...stylex.props(styles.ledge)} />
       <div {...stylex.props(page.column, styles.install)}>
-        <h2 {...stylex.props(type.display)}>Get on track.</h2>
+        <h2 {...stylex.props(type.display)}>Install</h2>
         <CopyCommand command={INSTALL} isLarge />
         <p {...stylex.props(type.small, type.quiet)}>
-          macOS, Linux and Windows, with Bun. Or paste one message, and your agent sets it up.
+          Needs Bun 1.5 on macOS, Linux or Windows. No fullscreen app on Windows or musl Linux.
         </p>
         <button type="button" onClick={copy} {...stylex.props(control.base, control.glass)}>
-          <span role="status">{isCopied ? 'Copied. Paste it to your agent' : 'Copy the message'}</span>
+          <span role="status">{isCopied ? 'Copied' : 'Copy setup prompt for your agent'}</span>
         </button>
       </div>
     </section>

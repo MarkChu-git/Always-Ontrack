@@ -251,9 +251,10 @@ an expired access token is routine. `ontrack auth status` reports it as
 `expiresAt`, and adds `renewableUntil` while a stored refresh cookie for the
 same user can still renew the session: that is when the next sign-in is due.
 Until then an expired access token has the status `renewable`, not `expired`.
-The TUI header counts down to that time rather than to the access token's
-expiry, shows no countdown for a refresh cookie that names no expiry, and says
-`session expired` once nothing can renew the session.
+The TUI sidebar says how long is left until then, once that is under two days,
+rather than until the access token's expiry. It says nothing for a refresh
+cookie that names no expiry, and `Session expired` once nothing can renew the
+session.
 
 The API client authenticates with these headers:
 
@@ -293,13 +294,16 @@ and never prints it.
 
 ## TUI login
 
-The TUI (`ontrack` with no arguments, or `bun run tui`) has an in-TUI login
-wizard. It recommends a browser on this machine and still offers pairing or
-terminal username/password. Pairing renders the link and code in the wizard and
-reuses any existing OnTrack session in your own browser; this-machine capture
-opens a controlled browser window; terminal uses self-drawn username/password
-fields and keeps MFA in the wizard (hidden browser fills Okta). Pairing is
-omitted when the relay URL is empty; this-machine and terminal remain.
+Without a session, the TUI (`ontrack` with no arguments, or `bun run tui`)
+starts at sign-in, with the same three methods and numbers:
+
+- `1` browser: opens a controlled browser window on this machine.
+- `2` pairing: shows a link and a code; `L` and `C` copy them. Left out when the
+  relay URL is empty.
+- `3` password: asks for the username and password, and for MFA, in the TUI. A
+  hidden browser fills Okta.
+
+`Esc` cancels an attempt or goes back.
 
 ## Logout
 

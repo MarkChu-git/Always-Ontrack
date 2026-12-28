@@ -1,544 +1,750 @@
 /**
- * Submission wizard. A staged state machine rendered over the app:
- * loading (submission status) → editing (evidence files + comment) →
- * preflight → dispatching → receipt | failed | unknown.
+ * The upload dialog: choose the files, confirm, send, see what came of it.
  *
- * Discipline mirrors the login wizard (see AGENTS.md): fields are
- * self-drawn, and the keyboard handler reads state through ref mirrors,
- * never through render closures.
- *
- * Write-path rules inherited from the shared lib: the dispatch fires exactly
- * once per wizard attempt (guarded by the stage machine and a fresh
- * idempotency key minted as each preflight opens), and an unknown transport outcome
- * is never auto-retried — the wizard shows the journal key and points at the
- * detail pane's status line instead.
+ * An upload cannot be taken back, so it is sent once per confirmation and never
+ * again without a new one. When OnTrack does not answer, the outcome is unknown
+ * and the dialog says so; it offers no second try.
  */
-import { useEffect, useRef, useState } from 'react';
 import { randomUUID } from 'node:crypto';
-import { useKeyboard, usePaste } from '@opentui/react';
-import { decodePasteBytes, stripAnsiSequences } from '@opentui/core';
-import { AgentProtocolError } from '../lib/agent-protocol';
+import { homedir } from 'node:os';
+import { basename, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { Box, type NodeHandle } from '@zenbu-labs/pixel/core';
+import { CircleAlert, CircleCheck, CircleQuestionMark, Square, SquareCheck } from 'lucide';
+import { ArtifactSafetyError } from '../lib/artifact-safety';
 import { OnTrackHttpError } from '../lib/auth';
+import {
+  deriveDefaultSubmissionTrigger,
+  type SubmissionUploadComment,
+} from '../lib/submission-upload';
 import type { SubmissionTrigger } from '../lib/types';
 import { redactSensitiveText } from '../lib/utils';
-import type { SubmitActions, SubmitOutcome } from './submit';
+import { useDeliberate } from './deliberate';
+import { Icon, Spinner, StatusIcon } from './icons';
+import { useInput } from './keys';
+import { useScreen } from './root';
+import { failureOf, isUnconfirmed, type SubmitActions, type SubmitOutcome } from './submit';
 import type { ExtrasResult, SubmissionStatusInfo } from './task-extras';
-import type { Theme } from './theme';
-import type { TuiTask, UploadSlot } from './tasks';
+import { humanizeStatus, type TuiTask, type UploadSlot } from './tasks';
+import { Button, Dialog, KeyCap, Label, Row, TextField, useReveal, useTheme } from './ui';
+import { splitTitle } from './view-model';
+
+/** Whether OnTrack already has files for this task. */
+type Earlier = 'none' | 'some' | 'unknown';
+
+/** What the local check said about a path. */
+type Check =
+  | { readonly kind: 'ok'; readonly size: number }
+  | { readonly kind: 'problem'; readonly message: string; readonly outside: boolean };
+
+/** What the student confirms. Nothing in it can change once it is on screen. */
+interface Review {
+  readonly key: string;
+  readonly earlier: Earlier;
+  readonly files: readonly {
+    readonly slot: UploadSlot;
+    readonly path: string;
+    readonly size: number;
+  }[];
+}
+
+type Uploaded = Exclude<SubmitOutcome, { kind: 'auth_required' }>;
 
 type Stage =
-  | { kind: 'loading' }
-  | { kind: 'editing' }
-  | { kind: 'preflight' }
-  | { kind: 'dispatching' }
-  | { kind: 'receipt'; outcome: Extract<SubmitOutcome, { kind: 'completed' | 'replayed' }> }
-  | { kind: 'failed'; message: string }
-  | { kind: 'unknown'; operationId: string; summary: string };
-
-/** Trigger choices on the preflight step; 'auto' derives from task status. */
-const TRIGGER_CHOICES: { id: SubmissionTrigger | 'auto'; label: string }[] = [
-  { id: 'auto', label: 'auto (server default)' },
-  { id: 'need_help', label: 'need help' },
-  { id: 'ready_for_feedback', label: 'ready for feedback' },
-];
-
-const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
-
-function humanizeBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-/** Free-form submissions (no server requirements) get a single evidence slot. */
-function slotsFor(task: TuiTask): UploadSlot[] {
-  return task.uploadRequirements.length > 0
-    ? task.uploadRequirements
-    : [{ key: 'file0', name: 'Evidence file' }];
-}
+  | { readonly kind: 'files' }
+  | { readonly kind: 'review' | 'sending' | 'unknown'; readonly review: Review }
+  | { readonly kind: 'uploaded'; readonly review: Review; readonly outcome: Uploaded }
+  | { readonly kind: 'failed'; readonly message: string };
 
 export function SubmitWizard({
-  theme,
   task,
   submit,
   loadStatus,
   onClose,
   onAuthRequired,
 }: {
-  theme: Theme;
   task: TuiTask;
   submit: SubmitActions;
   loadStatus: () => Promise<ExtrasResult<SubmissionStatusInfo>>;
-  /** submitted=true asks the app to refresh the catalogue on close. */
-  onClose: (submitted: boolean) => void;
+  /** `uploaded` is true when OnTrack has new files, or may have. */
+  onClose: (uploaded: boolean) => void;
   onAuthRequired: () => void;
 }) {
-  const slots = slotsFor(task);
-  const [stage, setStageState] = useState<Stage>({ kind: 'loading' });
-  const [mode, setMode] = useState<'upload' | 'upload-new-files'>('upload');
-  const [statusNote, setStatusNote] = useState<string | null>(null);
-  const [paths, setPathsState] = useState<string[]>(slots.map(() => ''));
-  const [pathErrors, setPathErrorsState] = useState<(string | null)[]>(slots.map(() => null));
-  const [sizes, setSizesState] = useState<(number | null)[]>(slots.map(() => null));
-  const [focusIdx, setFocusIdxState] = useState(0);
-  const [allowExternal, setAllowExternalState] = useState(false);
-  const [comment, setCommentState] = useState('');
-  const [triggerIdx, setTriggerIdxState] = useState(0);
-  const [spin, setSpin] = useState(0);
+  const theme = useTheme();
+  const { x, y, line, height } = useScreen();
+  const slots: readonly UploadSlot[] =
+    task.uploadRequirements.length > 0
+      ? task.uploadRequirements
+      : [{ key: 'file0', name: 'Evidence file' }];
 
-  // Ref mirrors: the keyboard handler's single source of truth.
-  const stageRef = useRef(stage);
-  const pathsRef = useRef(paths);
-  const focusIdxRef = useRef(focusIdx);
-  const allowExternalRef = useRef(allowExternal);
-  const commentRef = useRef(comment);
-  const triggerIdxRef = useRef(triggerIdx);
-  const modeRef = useRef(mode);
-  const setStage = (next: Stage | ((prev: Stage) => Stage)) => {
-    stageRef.current = typeof next === 'function' ? next(stageRef.current) : next;
-    setStageState(stageRef.current);
-  };
-  const setPaths = (next: (prev: string[]) => string[]) => {
-    pathsRef.current = next(pathsRef.current);
-    setPathsState(pathsRef.current);
-  };
-  const setFocusIdx = (next: number | ((prev: number) => number)) => {
-    focusIdxRef.current = typeof next === 'function' ? next(focusIdxRef.current) : next;
-    setFocusIdxState(focusIdxRef.current);
-  };
-  const setAllowExternal = (next: boolean) => {
-    allowExternalRef.current = next;
-    setAllowExternalState(next);
-  };
-  const setComment = (next: (prev: string) => string) => {
-    commentRef.current = next(commentRef.current);
-    setCommentState(commentRef.current);
-  };
-  const setTriggerIdx = (next: (prev: number) => number) => {
-    triggerIdxRef.current = next(triggerIdxRef.current);
-    setTriggerIdxState(triggerIdxRef.current);
+  const [stage, setStage] = useState<Stage>({ kind: 'files' });
+  const [paths, setPaths] = useState<readonly string[]>(() => slots.map(() => ''));
+  const [comment, setComment] = useState('');
+  /** The slot with the cursor; one past the last slot is the comment. */
+  const [field, setField] = useState(0);
+  const [anywhere, setAnywhere] = useState(false);
+  const [checks, setChecks] = useState<Readonly<Record<string, Check>>>({});
+  const [askForMissing, setAskForMissing] = useState(false);
+  const [checking, setChecking] = useState(false);
+  /** The student chose the other status than the one OnTrack would set. */
+  const [otherStatus, setOtherStatus] = useState(false);
+
+  const alive = useRef(true);
+  const earlier = useRef<Promise<Earlier>>(undefined);
+  /** Counts attempts to continue, so that an edit made meanwhile calls one off. */
+  const attempt = useRef(0);
+  const sent = useRef<string>(undefined);
+  const deliberate = useDeliberate(stage.kind);
+  const { list, row } = useReveal(`${stage.kind}:${field}`);
+
+  const signIn = () => {
+    alive.current = false;
+    onAuthRequired();
   };
 
-  /** Current attempt's dispatch claim key; re-minted on every preflight entry. */
-  const operationIdRef = useRef(`tui:${randomUUID()}`);
-  const liveRef = useRef(true);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-  const onAuthRequiredRef = useRef(onAuthRequired);
-  onAuthRequiredRef.current = onAuthRequired;
-
-  useEffect(
-    () => () => {
-      liveRef.current = false;
-    },
-    [],
-  );
-
-  // Read the current submission state once: an observed submission switches
-  // the wizard to upload-new-files, exactly like the CLI's mode split.
   useEffect(() => {
-    let cancelled = false;
-    void loadStatus().then((result) => {
-      if (cancelled || !liveRef.current) return;
-      if (result.kind === 'auth_required') {
-        onAuthRequiredRef.current();
-        return;
-      }
-      if (result.kind === 'error') {
-        setStatusNote('status unreadable — a first upload will be attempted');
-        setStage({ kind: 'editing' });
-        return;
-      }
-      const observed = result.value.submissionObserved;
-      setMode(observed ? 'upload-new-files' : 'upload');
-      modeRef.current = observed ? 'upload-new-files' : 'upload';
-      setStatusNote(
-        observed
-          ? 'existing submission found — files will replace it'
-          : 'no submission on the server yet',
-      );
-      setStage({ kind: 'editing' });
-    });
+    alive.current = true;
+    earlier.current = loadStatus().then(
+      (result): Earlier => {
+        if (result.kind === 'auth_required' && alive.current) signIn();
+        if (result.kind !== 'ok') return 'unknown';
+        return result.value.submissionObserved ? 'some' : 'none';
+      },
+      () => 'unknown',
+    );
     return () => {
-      cancelled = true;
+      alive.current = false;
     };
   }, []);
 
-  const busy = stage.kind === 'loading' || stage.kind === 'dispatching';
-  useEffect(() => {
-    if (!busy) return;
-    const timer = setInterval(() => setSpin((n) => n + 1), 120);
-    return () => clearInterval(timer);
-  }, [busy]);
-
-  const fieldCount = slots.length + 1; // paths… + comment
-
-  /** Validate every path through the artifact policy; true when all pass. */
-  const validateAll = async (): Promise<boolean> => {
-    const current = pathsRef.current;
-    const errors: (string | null)[] = current.map((p) => (p.trim() ? null : 'required'));
-    const nextSizes: (number | null)[] = current.map(() => null);
-    await Promise.all(
-      current.map(async (path, i) => {
-        if (errors[i]) return;
-        try {
-          const inspected = await submit.inspect(path.trim(), allowExternalRef.current);
-          nextSizes[i] = inspected.size;
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          errors[i] = redactSensitiveText(message);
-        }
-      }),
-    );
-    if (!liveRef.current) return false;
-    setPathErrorsState(errors);
-    setSizesState(nextSizes);
-    return errors.every((e) => e === null);
+  const checkOf = (path: string): Check | undefined => checks[checkId(cleanPath(path), anywhere)];
+  const inspect = async (path: string, allowExternal: boolean): Promise<Check> => {
+    const check = await submit
+      .inspect(path, allowExternal)
+      .then(({ size }): Check => ({ kind: 'ok', size }), problemWith);
+    if (alive.current) {
+      setChecks((now) => ({ ...now, [checkId(path, allowExternal)]: check }));
+    }
+    return check;
   };
 
-  const dispatch = async () => {
-    const triggerChoice = TRIGGER_CHOICES[triggerIdxRef.current].id;
-    setStage({ kind: 'dispatching' });
+  const callOff = () => {
+    deliberate.seen();
+    attempt.current += 1;
+    setChecking(false);
+  };
+  const setPath = (at: number, path: string) => {
+    callOff();
+    setPaths((now) => now.map((one, index) => (index === at ? path : one)));
+  };
+  const write = (text: string) => {
+    callOff();
+    setComment(text);
+  };
+  /** Move the cursor. The file left behind is checked while the student goes on. */
+  const moveTo = (next: number) => {
+    if (next === field) return;
+    const path = cleanPath(paths[field] ?? '');
+    if (path !== '') {
+      setPaths((now) => now.map((one, index) => (index === field ? path : one)));
+      if (!checkOf(path)) void inspect(path, anywhere);
+    }
+    setField(next);
+  };
+  const toggleAnywhere = () => {
+    callOff();
+    setAnywhere(!anywhere);
+    for (const path of new Set(paths.map(cleanPath))) {
+      if (path !== '') void inspect(path, !anywhere);
+    }
+  };
+
+  const review = async () => {
+    if (checking) return;
+    const wanted = paths.map(cleanPath);
+    // OnTrack refuses the files for such a task unless the student says what to look at.
+    const needed = task.portfolioOnly ? [...wanted, comment.trim()] : wanted;
+    const missing = needed.indexOf('');
+    if (missing !== -1) {
+      if (missing === field) setAskForMissing(true);
+      else moveTo(missing);
+      return;
+    }
+    const mine = ++attempt.current;
+    setPaths(wanted);
+    setChecking(true);
+    const [before = 'unknown', results] = await Promise.all([
+      earlier.current,
+      Promise.all(wanted.map((path) => inspect(path, anywhere))),
+    ]);
+    if (!alive.current || mine !== attempt.current) return;
+    setChecking(false);
+    const files: Review['files'][number][] = [];
+    for (const [at, check] of results.entries()) {
+      if (check.kind === 'problem') {
+        setField(at);
+        return;
+      }
+      files.push({ slot: slots[at]!, path: wanted[at]!, size: check.size });
+    }
+    setStage({ kind: 'review', review: { key: `tui:${randomUUID()}`, earlier: before, files } });
+  };
+
+  const statusOf = ({ earlier: before }: Review): SubmissionTrigger => {
+    const usual =
+      (before === 'some'
+        ? undefined
+        : deriveDefaultSubmissionTrigger({ status: task.statusRaw ?? task.status })) ??
+      'ready_for_feedback';
+    if (!otherStatus) return usual;
+    return usual === 'need_help' ? 'ready_for_feedback' : 'need_help';
+  };
+  const changeStatus = () => {
+    deliberate.seen();
+    setOtherStatus(!otherStatus);
+  };
+
+  const send = async (review: Review) => {
+    if (sent.current === review.key) return;
+    sent.current = review.key;
+    setStage({ kind: 'sending', review });
     try {
       const outcome = await submit.run({
         task,
-        mode: modeRef.current,
-        files: slots.map((slot, i) => ({ key: slot.key, path: pathsRef.current[i].trim() })),
-        allowExternalFile: allowExternalRef.current,
-        trigger: triggerChoice === 'auto' ? undefined : triggerChoice,
-        comment: commentRef.current.trim() || undefined,
-        idempotencyKey: operationIdRef.current,
+        mode: review.earlier === 'some' ? 'upload-new-files' : 'upload',
+        files: review.files.map(({ slot, path }) => ({ key: slot.key, path })),
+        allowExternalFile: anywhere,
+        trigger: otherStatus ? statusOf(review) : undefined,
+        comment: comment.trim() || undefined,
+        idempotencyKey: review.key,
       });
-      if (!liveRef.current) return;
-      if (outcome.kind === 'auth_required') {
-        onAuthRequiredRef.current();
-        return;
-      }
-      setStage({ kind: 'receipt', outcome });
+      if (!alive.current) return;
+      if (outcome.kind === 'auth_required') signIn();
+      else setStage({ kind: 'uploaded', review, outcome });
     } catch (error) {
-      if (!liveRef.current) return;
-      if (error instanceof AgentProtocolError && error.code === 'IDEMPOTENCY_OUTCOME_UNKNOWN') {
-        setStage({
-          kind: 'unknown',
-          operationId: operationIdRef.current,
-          summary: error.summary,
-        });
-        return;
-      }
-      if (error instanceof OnTrackHttpError) {
-        // An auth-classified rejection is an expired session, not a refusal.
-        if (error.authFailure !== 'other') {
-          onAuthRequiredRef.current();
-          return;
-        }
-        setStage({
-          kind: 'failed',
-          message: `rejected by the server (HTTP ${error.status})`,
-        });
-        return;
-      }
-      const message = error instanceof Error ? error.message : String(error);
-      setStage({ kind: 'failed', message: redactSensitiveText(message) });
+      if (!alive.current) return;
+      if (error instanceof OnTrackHttpError && error.authFailure !== 'other') signIn();
+      else if (isUnconfirmed(error)) setStage({ kind: 'unknown', review });
+      else setStage({ kind: 'failed', message: failureOf(error) });
     }
   };
 
-  const close = (submitted: boolean) => onCloseRef.current(submitted);
+  const toFiles = () => setStage({ kind: 'files' });
+  const written = paths.some((path) => path !== '') || comment !== '';
+  const back = () => {
+    if (stage.kind === 'review') toFiles();
+    // Going back twice must not also throw away what was entered.
+    else if (stage.kind === 'files' && written) deliberate.confirm(() => onClose(false));
+    else if (stage.kind !== 'sending') {
+      onClose(stage.kind === 'uploaded' || stage.kind === 'unknown');
+    }
+  };
+  /** A path has been refused for where it is, or the student has already allowed that. */
+  const choosesFolders =
+    anywhere ||
+    paths.some((path) => {
+      const check = checkOf(path);
+      return check?.kind === 'problem' && check.outside;
+    });
 
-  useKeyboard((key) => {
-    const current = stageRef.current;
-    if (current.kind === 'loading') {
-      // Only the status read is in flight — safe to abandon; the load
-      // effect's cancelled flag swallows the late resolution.
-      if (key.name === 'escape') close(false);
-      return;
-    }
-    if (current.kind === 'dispatching') {
-      return; // never interrupt an in-flight dispatch
-    }
-    if (key.name === 'escape') {
-      if (current.kind === 'preflight') {
-        setStage({ kind: 'editing' });
-      } else if (current.kind === 'editing') {
-        close(false);
-      } else {
-        close(current.kind === 'receipt');
+  useInput('dialog', {
+    onKey(key) {
+      if (key.name === 'escape') {
+        back();
+        return;
       }
-      return;
-    }
-    if (current.kind === 'receipt' || current.kind === 'unknown') {
-      if (key.name === 'return') close(current.kind === 'receipt');
-      return;
-    }
-    if (current.kind === 'failed') {
-      if (key.name === 'r') setStage({ kind: 'editing' });
-      return;
-    }
-    if (current.kind === 'preflight') {
-      if (key.name === 't') {
-        setTriggerIdx((i) => (i + 1) % TRIGGER_CHOICES.length);
-      } else if (key.name === 'return') {
-        void dispatch();
+      if (key.name === 'enter') {
+        if (stage.kind === 'files') void review();
+        else if (stage.kind === 'review') deliberate.confirm(() => void send(stage.review));
+        else if (stage.kind === 'uploaded' || stage.kind === 'unknown') deliberate.confirm(back);
+        return;
       }
-      return;
-    }
-    // editing
-    if (key.name === 'up') {
-      setFocusIdx((i) => Math.max(i - 1, 0));
-      return;
-    }
-    if (key.name === 'down') {
-      setFocusIdx((i) => Math.min(i + 1, fieldCount - 1));
-      return;
-    }
-    if (key.name === 'x' && key.ctrl) {
-      setAllowExternal(!allowExternalRef.current);
-      return;
-    }
-    if (key.name === 'return') {
-      void validateAll().then((ok) => {
-        if (ok && liveRef.current) {
-          // Fresh claim key per attempt, minted as preflight opens so the
-          // displayed key is the one dispatch claims; retrying after a
-          // definitive rejection must not collide with the previous key's
-          // fingerprint in the execution journal.
-          operationIdRef.current = `tui:${randomUUID()}`;
-          setStage({ kind: 'preflight' });
-        }
-      });
-      return;
-    }
-    const onComment = focusIdxRef.current === slots.length;
-    if (key.name === 'backspace') {
-      if (onComment) {
-        setComment((c) => c.slice(0, -1));
-      } else {
-        const idx = focusIdxRef.current;
-        setPaths((prev) => prev.map((p, i) => (i === idx ? p.slice(0, -1) : p)));
+      deliberate.seen();
+      const letter = key.text.toLowerCase();
+      if (stage.kind === 'review' && letter === 't') changeStatus();
+      else if (stage.kind === 'failed' && letter === 'r') toFiles();
+      if (stage.kind !== 'files') {
+        if (key.name === 'up') list.current?.scrollBy(-y(36));
+        else if (key.name === 'down') list.current?.scrollBy(y(36));
+        return;
       }
-      return;
-    }
-    if (key.sequence && key.sequence.length === 1) {
-      if (onComment) {
-        setComment((c) => c + key.sequence);
-      } else {
-        const idx = focusIdxRef.current;
-        const ch = key.sequence;
-        setPaths((prev) => prev.map((p, i) => (i === idx ? p + ch : p)));
-      }
-    }
+      const fields = slots.length + 1;
+      if (key.name === 'up') moveTo(Math.max(field - 1, 0));
+      else if (key.name === 'down') moveTo(Math.min(field + 1, fields - 1));
+      else if (key.name === 'tab') moveTo((field + (key.shift ? -1 : 1) + fields) % fields);
+      else if (key.ctrl && key.name === 'x' && choosesFolders) toggleAnywhere();
+    },
+    /** Only what arrived before the field had the cursor; the field takes the rest itself. */
+    onPaste(text) {
+      if (stage.kind !== 'files') return;
+      if (field === slots.length) write(comment + text);
+      else setPath(field, paths[field]! + text);
+    },
   });
 
-  // Bracketed paste never reaches useKeyboard (it is not a keypress); route it
-  // into the focused field so paths and comments can be pasted.
-  usePaste((event) => {
-    if (stageRef.current.kind !== 'editing') return;
-    const text = stripAnsiSequences(decodePasteBytes(event.bytes)).replace(/[\r\n]+/g, '');
-    if (!text) return;
-    if (focusIdxRef.current === slots.length) {
-      setComment((c) => c + text);
-    } else {
-      const idx = focusIdxRef.current;
-      setPaths((prev) => prev.map((p, i) => (i === idx ? p + text : p)));
-    }
-  });
-
-  const spinner = SPINNER[spin % SPINNER.length];
-  const border = { border: true, borderStyle: 'rounded' as const, borderColor: theme.accent };
+  const notes =
+    stage.kind === 'uploaded'
+      ? receiptNotes(stage.outcome)
+      : stage.kind === 'review' || stage.kind === 'sending'
+        ? replacementNotes(stage.review.earlier)
+        : [];
+  const { code, name } = splitTitle(task.title);
+  const heading = {
+    files: null,
+    review: null,
+    sending: null,
+    uploaded: { text: 'Uploaded', icon: CircleCheck, glyph: '✓', color: theme.status.complete },
+    failed: { text: 'Upload failed', icon: CircleAlert, glyph: '!', color: theme.urgent },
+    unknown: {
+      text: 'Upload not confirmed',
+      icon: CircleQuestionMark,
+      glyph: '?',
+      color: theme.soon,
+    },
+  }[stage.kind];
 
   return (
-    <box
+    <Dialog
+      width={600}
+      top={height < y(620) ? 18 : 108}
+      onClose={
+        stage.kind === 'review' || stage.kind === 'uploaded' || (stage.kind === 'files' && !written)
+          ? back
+          : undefined
+      }
+    >
+      <Box
+        style={{
+          flexShrink: 0,
+          alignItems: 'center',
+          gap: x(8),
+          padding: { left: x(20), right: x(20), top: y(18), bottom: y(10) },
+        }}
+      >
+        <Label size={13} color={theme.muted} style={{ flexShrink: 1, ellipsis: true }}>
+          {`${task.unit} ${code || name}`}
+        </Label>
+        <Label size={13} color={theme.faint}>
+          ›
+        </Label>
+        {heading ? <Icon node={heading.icon} glyph={heading.glyph} color={heading.color} /> : null}
+        <Label size={13} weight={570}>
+          {heading?.text ?? 'Upload files'}
+        </Label>
+      </Box>
+
+      <Box
+        // A new step starts at its top.
+        key={stage.kind === 'files' ? 'files' : 'outcome'}
+        ref={list}
+        style={{
+          flexDirection: 'column',
+          flexShrink: 1,
+          gap: y(stage.kind === 'files' ? 14 : 2),
+          overflow: 'scroll',
+          padding: { left: x(20), right: x(20), top: y(6), bottom: y(18) },
+        }}
+      >
+        {stage.kind === 'files' ? (
+          <>
+            {slots.map((slot, at) => {
+              const path = paths[at]!;
+              const check = checkOf(path);
+              return (
+                <Field
+                  key={slot.key}
+                  ref={field === at ? row : undefined}
+                  name={slot.name}
+                  placeholder="File path"
+                  value={path}
+                  focused={field === at}
+                  size={check?.kind === 'ok' ? formatBytes(check.size) : undefined}
+                  problem={
+                    check?.kind === 'problem'
+                      ? check.message
+                      : askForMissing && path.trim() === ''
+                        ? 'This file is required'
+                        : undefined
+                  }
+                  onChange={(value) => setPath(at, value)}
+                  onFocus={() => moveTo(at)}
+                >
+                  <FilePath path={path} />
+                </Field>
+              );
+            })}
+            {choosesFolders ? (
+              <Row height={30} inset={0} onPress={toggleAnywhere}>
+                <Icon
+                  node={anywhere ? SquareCheck : Square}
+                  glyph={anywhere ? '☑' : '☐'}
+                  color={anywhere ? theme.accent : theme.muted}
+                />
+                <Label size={13} grow>
+                  Allow files from other folders
+                </Label>
+                <KeyCap>Ctrl X</KeyCap>
+              </Row>
+            ) : null}
+            <Field
+              ref={field === slots.length ? row : undefined}
+              name="Comment"
+              placeholder={task.portfolioOnly ? 'What do you want feedback on?' : 'Optional'}
+              value={comment}
+              focused={field === slots.length}
+              problem={
+                task.portfolioOnly && askForMissing && comment.trim() === ''
+                  ? 'This task needs a comment'
+                  : undefined
+              }
+              onChange={write}
+              onFocus={() => moveTo(slots.length)}
+            >
+              <Label size={13} grow>
+                {comment}
+              </Label>
+            </Field>
+          </>
+        ) : stage.kind === 'failed' ? (
+          <Label size={14} wrap>
+            {stage.message}
+          </Label>
+        ) : stage.kind === 'unknown' ? (
+          <Box style={{ flexDirection: 'column', gap: y(14) }}>
+            <Label size={14} wrap>
+              The files were sent, but OnTrack did not answer. They may have arrived. Check the task
+              in OnTrack before you upload again.
+            </Label>
+            <Box style={{ flexDirection: 'column', gap: y(4) }}>
+              <Label size={13} color={theme.muted}>
+                Operation key
+              </Label>
+              <Label size={12.5} mono wrap>
+                {stage.review.key}
+              </Label>
+            </Box>
+          </Box>
+        ) : (
+          <>
+            {stage.review.files.map(({ slot, path, size }) => (
+              <Fact key={slot.key} name={slot.name}>
+                <FilePath path={path} />
+                <Label size={13} color={theme.muted}>
+                  {formatBytes(size)}
+                </Label>
+              </Fact>
+            ))}
+            {stage.kind === 'uploaded' ? null : (
+              <StatusChoice
+                status={statusOf(stage.review)}
+                onPress={stage.kind === 'review' ? changeStatus : undefined}
+              />
+            )}
+            {comment.trim() === '' ? null : (
+              <Fact name="Comment">
+                <Label size={13} wrap style={{ flexGrow: 1 }}>
+                  {comment.trim()}
+                </Label>
+              </Fact>
+            )}
+            {notes.length === 0 ? null : (
+              <Box style={{ flexDirection: 'column', gap: y(4), margin: { top: y(10) } }}>
+                {notes.map((note) => (
+                  <Label
+                    key={note}
+                    size={13}
+                    color={stage.kind === 'uploaded' ? theme.soon : theme.muted}
+                    wrap
+                  >
+                    {note}
+                  </Label>
+                ))}
+              </Box>
+            )}
+          </>
+        )}
+      </Box>
+
+      <Box
+        style={{
+          flexShrink: 0,
+          alignItems: 'center',
+          justifyContent: 'end',
+          gap: x(8),
+          padding: { left: x(20), right: x(20), top: y(12), bottom: y(12) },
+          border: { top: [1, theme.border] },
+        }}
+      >
+        {stage.kind === 'files' ? (
+          <>
+            {checking ? <Spinner color={theme.muted} track={theme.edge} /> : null}
+            <Button label="Cancel" hotkey="Esc" kind="quiet" onPress={back} />
+            <Button label="Continue" hotkey="↵" kind="primary" onPress={() => void review()} />
+          </>
+        ) : stage.kind === 'review' ? (
+          <>
+            <Button label="Back" hotkey="Esc" kind="quiet" onPress={back} />
+            <Button
+              label="Upload"
+              hotkey="↵"
+              kind="primary"
+              onPress={() => deliberate.confirm(() => void send(stage.review))}
+            />
+          </>
+        ) : stage.kind === 'sending' ? (
+          <Box
+            style={{
+              height: line(28),
+              alignItems: 'center',
+              gap: x(9),
+            }}
+          >
+            <Spinner color={theme.muted} track={theme.edge} />
+            <Label size={13} color={theme.muted}>
+              Uploading
+            </Label>
+          </Box>
+        ) : stage.kind === 'failed' ? (
+          <>
+            <Button label="Close" hotkey="Esc" kind="quiet" onPress={back} />
+            <Button
+              label="Back to files"
+              hotkey="R"
+              kind="primary"
+              onPress={() => deliberate.confirm(toFiles)}
+            />
+          </>
+        ) : (
+          <Button
+            label="Close"
+            hotkey="↵"
+            kind="primary"
+            onPress={() => deliberate.confirm(back)}
+          />
+        )}
+      </Box>
+    </Dialog>
+  );
+}
+
+function Field({
+  name,
+  placeholder,
+  value,
+  focused,
+  size,
+  problem,
+  children,
+  onChange,
+  onFocus,
+  ref,
+}: {
+  name: string;
+  placeholder: string;
+  value: string;
+  focused: boolean;
+  size?: string;
+  problem?: string;
+  /** The value as it reads without the cursor in it. */
+  children: ReactNode;
+  onChange: (value: string) => void;
+  onFocus: () => void;
+  ref?: Ref<NodeHandle>;
+}) {
+  const theme = useTheme();
+  const { s, x, y, line, cells } = useScreen();
+  return (
+    <Box
+      ref={ref}
+      onClick={onFocus}
+      style={{ flexDirection: 'column', flexShrink: 0, gap: y(6), pointerShape: 'text' }}
+    >
+      <Label size={13} weight={540} color={focused ? theme.fg : theme.muted} wrap>
+        {name}
+      </Label>
+      <Box
+        style={{
+          height: line(34),
+          alignItems: 'center',
+          gap: x(10),
+          padding: { left: x(10), right: x(10) },
+          cornerRadius: s(6),
+          background: cells ? (focused ? theme.edge : theme.selection) : theme.panel,
+          // A border takes a whole line above and below where only text is drawn.
+          ...(cells
+            ? {}
+            : { border: { width: 1, color: focused ? theme.accent : theme.edge } as const }),
+        }}
+      >
+        {focused || value === '' ? (
+          <TextField
+            value={value}
+            onChange={onChange}
+            placeholder={placeholder}
+            focused={focused}
+          />
+        ) : (
+          children
+        )}
+        {size ? (
+          <Label size={12.5} color={theme.muted}>
+            {size}
+          </Label>
+        ) : null}
+      </Box>
+      {problem ? (
+        <Label size={12.5} color={theme.urgent} wrap>
+          {problem}
+        </Label>
+      ) : null}
+    </Box>
+  );
+}
+
+function Fact({
+  name,
+  children,
+  onPress,
+}: {
+  name: string;
+  children: ReactNode;
+  onPress?: () => void;
+}) {
+  const theme = useTheme();
+  const { s, x, y } = useScreen();
+  return (
+    <Box
+      onClick={onPress}
       style={{
-        position: 'absolute',
-        top: 3,
-        left: 10,
-        right: 10,
-        bottom: 3,
-        ...border,
-        backgroundColor: theme.bg,
-        padding: 1,
-        flexDirection: 'column',
-        gap: 1,
+        flexShrink: 0,
+        alignItems: 'start',
+        gap: x(10),
+        padding: { top: y(6), bottom: y(6) },
+        cornerRadius: s(6),
+        hoverBackground: onPress ? theme.hover : undefined,
+        pointerShape: onPress ? 'pointer' : 'default',
       }}
     >
-      <text>
-        <strong fg={theme.fg}>Submit: {task.title}</strong>
-        <span fg={theme.muted}>
-          {' '}
-          {mode === 'upload-new-files' ? 'replace files' : 'first upload'}
-        </span>
-      </text>
-
-      {stage.kind === 'loading' ? (
-        <text fg={theme.muted}>{spinner} reading the current submission state…</text>
-      ) : null}
-
-      {stage.kind === 'editing' ? (
-        <>
-          {statusNote ? <text fg={theme.muted}>{statusNote}</text> : null}
-          <text fg={theme.muted}>Evidence slots:</text>
-          {slots.map((slot, i) => {
-            const focused = focusIdx === i;
-            const error = pathErrors[i];
-            const size = sizes[i];
-            return (
-              <box
-                key={slot.key}
-                onMouseDown={(event) => {
-                  event.stopPropagation();
-                  setFocusIdx(i);
-                }}
-                style={{ flexDirection: 'column', paddingLeft: 1 }}
-              >
-                <text>
-                  <span fg={focused ? theme.accent : theme.muted}>{focused ? '▸ ' : '  '}</span>
-                  <span fg={theme.accent}>{slot.key}</span>
-                  <span fg={theme.muted}> {slot.name}</span>
-                  {size !== null ? (
-                    <span fg={theme.status.complete}> ✓ {humanizeBytes(size)}</span>
-                  ) : null}
-                </text>
-                <text>
-                  <span fg={theme.muted}> </span>
-                  <span fg={focused ? theme.fg : theme.muted}>
-                    {paths[i] || (focused ? 'type or paste the file path…' : '—')}
-                  </span>
-                </text>
-                {error ? (
-                  <text>
-                    <span fg={theme.muted}> </span>
-                    <span fg={theme.urgent}>{error}</span>
-                  </text>
-                ) : null}
-              </box>
-            );
-          })}
-          <box
-            onMouseDown={(event) => {
-              event.stopPropagation();
-              setAllowExternal(!allowExternal);
-            }}
-          >
-            <text>
-              <span fg={theme.accent}>{allowExternal ? '[x]' : '[ ]'} </span>
-              <span fg={theme.fg}>allow files outside the project directory</span>
-              <span fg={theme.muted}> (ctrl+x)</span>
-            </text>
-          </box>
-          <box
-            onMouseDown={(event) => {
-              event.stopPropagation();
-              setFocusIdx(slots.length);
-            }}
-            style={{ paddingLeft: 1 }}
-          >
-            <text>
-              <span fg={focusIdx === slots.length ? theme.accent : theme.muted}>
-                {focusIdx === slots.length ? '▸ ' : '  '}
-              </span>
-              <span fg={theme.muted}>comment (optional): </span>
-              <span fg={theme.fg}>{comment}</span>
-            </text>
-          </box>
-          <text fg={theme.muted}>↑↓ switch field · enter validate · esc cancel</text>
-        </>
-      ) : null}
-
-      {stage.kind === 'preflight' ? (
-        <>
-          <text fg={theme.muted}>Preflight — dispatched exactly once on confirm:</text>
-          {slots.map((slot, i) => (
-            <text key={slot.key}>
-              <span fg={theme.accent}> {slot.key}</span>
-              <span fg={theme.fg}> {paths[i]}</span>
-              {sizes[i] !== null ? (
-                <span fg={theme.muted}> ({humanizeBytes(sizes[i]!)})</span>
-              ) : null}
-            </text>
-          ))}
-          <text>
-            <span fg={theme.muted}> trigger </span>
-            <span fg={theme.fg}>{TRIGGER_CHOICES[triggerIdx].label}</span>
-            <span fg={theme.muted}> (t to change)</span>
-          </text>
-          <text>
-            <span fg={theme.muted}> comment </span>
-            <span fg={theme.fg}>{comment.trim() || '—'}</span>
-          </text>
-          <text>
-            <span fg={theme.muted}> key </span>
-            <span fg={theme.muted}>{operationIdRef.current}</span>
-          </text>
-          <text fg={theme.soon}>enter dispatch · esc back</text>
-        </>
-      ) : null}
-
-      {stage.kind === 'dispatching' ? (
-        <text fg={theme.muted}>{spinner} dispatching the upload (exactly once)…</text>
-      ) : null}
-
-      {stage.kind === 'receipt' ? (
-        <>
-          {stage.outcome.kind === 'replayed' ? (
-            <text fg={theme.soon}>
-              This exact submission was already dispatched — replayed the stored result instead of
-              sending again.
-            </text>
-          ) : (
-            <>
-              <text>
-                <span fg={theme.status.complete}>✓ response accepted</span>
-                <span fg={theme.muted}>
-                  {'  '}
-                  {stage.outcome.output.files.length} slot(s) · state {stage.outcome.output.state} (
-                  {stage.outcome.output.verification})
-                </span>
-              </text>
-              <text fg={theme.muted}>
-                trigger: {stage.outcome.output.trigger ?? 'ready_for_feedback (server default)'}
-              </text>
-              <text fg={theme.muted}>
-                comment:{' '}
-                {stage.outcome.output.comment.status === 'posted' ||
-                stage.outcome.output.comment.status === 'sent_with_submission'
-                  ? 'posted'
-                  : stage.outcome.output.comment.status === 'failed'
-                    ? 'requested but failed (the upload itself is safe)'
-                    : stage.outcome.output.comment.status === 'skipped_until_submission_observed'
-                      ? 'queued until the submission is observed'
-                      : 'not requested'}
-              </text>
-              <text fg={theme.muted}>
-                The server now renders the submission PDF — track it from the detail pane.
-              </text>
-            </>
-          )}
-          <text fg={theme.accent}>enter / esc close</text>
-        </>
-      ) : null}
-
-      {stage.kind === 'failed' ? (
-        <>
-          <text fg={theme.urgent}>Submission failed: {stage.message}</text>
-          <text fg={theme.muted}>Nothing was applied server-side that we could confirm.</text>
-          <text fg={theme.muted}>r back to files · esc cancel</text>
-        </>
-      ) : null}
-
-      {stage.kind === 'unknown' ? (
-        <>
-          <text fg={theme.soon}>Outcome unknown — not retried automatically.</text>
-          <text fg={theme.muted}>{stage.summary}</text>
-          <text>
-            <span fg={theme.muted}>journal key </span>
-            <span fg={theme.fg}>{stage.operationId}</span>
-          </text>
-          <text fg={theme.muted}>
-            Next: close this wizard and check the submission status in the detail pane before
-            deciding to upload again.
-          </text>
-          <text fg={theme.accent}>enter / esc close</text>
-        </>
-      ) : null}
-    </box>
+      <Label size={13} color={theme.muted} style={{ width: x(126), ellipsis: true }}>
+        {name}
+      </Label>
+      {children}
+    </Box>
   );
+}
+
+/** The name is what tells files apart, so the folder is the part that gives way. */
+function FilePath({ path }: { path: string }) {
+  const theme = useTheme();
+  const folder = Buffer.byteLength(path.slice(0, path.length - basename(path).length));
+  return (
+    <Label
+      size={13}
+      weight={540}
+      grow
+      spans={[{ start: 0, end: folder, color: theme.muted }]}
+      style={{ ellipsis: folder > 0 ? { range: [0, folder], at: 'start' } : true }}
+    >
+      {path}
+    </Label>
+  );
+}
+
+function StatusChoice({ status, onPress }: { status: SubmissionTrigger; onPress?: () => void }) {
+  const theme = useTheme();
+  const { x, line } = useScreen();
+  return (
+    <Fact name="Status" onPress={onPress}>
+      {/* The height of the text, so that the key beside it does not move the row. */}
+      <Box style={{ height: line(16), flexGrow: 1, alignItems: 'center', gap: x(10) }}>
+        <StatusIcon status={status} color={theme.status[status]} behind={theme.raised} />
+        <Label size={13} weight={540} grow>
+          {humanizeStatus(status)}
+        </Label>
+        {onPress ? <KeyCap>T</KeyCap> : null}
+      </Box>
+    </Fact>
+  );
+}
+
+/** One identity for a path under one rule, so a late answer never lands on another. */
+const checkId = (path: string, anywhere: boolean) => `${anywhere ? 'any' : 'here'}:${path}`;
+
+/**
+ * The path meant by what was typed, pasted or dropped. Terminals quote or escape
+ * a dropped file for the shell, and file managers copy an address. Only text that
+ * is wrapped or escaped from end to end is changed; anything else stays as it is.
+ */
+function cleanPath(text: string): string {
+  const path = text.trim();
+  if (path.startsWith('file://')) {
+    try {
+      return fileURLToPath(path);
+    } catch {
+      return path;
+    }
+  }
+  // Backslashes separate folders there, and quotes cannot be part of a name.
+  if (process.platform === 'win32') return /^"([^"]*)"$/u.exec(path)?.[1] ?? path;
+  const quoted = /^"((?:[^"\\]|\\.)*)"$/u.exec(path);
+  if (quoted) return quoted[1]!.replace(/\\(["\\$`])/gu, '$1');
+  const single = /^'((?:[^']|'\\'')*)'$/u.exec(path);
+  if (single) return single[1]!.replaceAll(`'\\''`, `'`);
+  if (path.startsWith('~/')) return cleanPath(join(homedir(), path.slice(2)));
+  return /^(?:[^\s\\]|\\.)+$/u.test(path) ? path.replace(/\\(.)/gu, '$1') : path;
+}
+
+function problemWith(error: unknown): Check {
+  if (error instanceof ArtifactSafetyError) {
+    const outside = error.message.includes('workspace boundary');
+    const reason = error.message.replace(/^Artifact path rejected: /u, '');
+    return {
+      kind: 'problem',
+      outside,
+      message: outside
+        ? 'This file is outside the folder Ontrack was started in'
+        : redactSensitiveText(reason.charAt(0).toUpperCase() + reason.slice(1)),
+    };
+  }
+  const code = error instanceof Error && 'code' in error ? error.code : undefined;
+  const message =
+    code === 'ENOENT' || code === 'ENOTDIR'
+      ? 'File not found'
+      : code === 'EACCES' || code === 'EPERM'
+        ? 'You do not have permission to read this file'
+        : redactSensitiveText(error instanceof Error ? error.message : String(error));
+  return { kind: 'problem', outside: false, message };
+}
+
+function replacementNotes(earlier: Earlier): string[] {
+  if (earlier === 'none') return [];
+  return [
+    earlier === 'some'
+      ? 'Replaces the files you uploaded before'
+      : 'Replaces any files you uploaded before',
+  ];
+}
+
+/** What the student would otherwise not know: everything that did not go as asked. */
+function receiptNotes(outcome: Uploaded): string[] {
+  if (outcome.kind === 'replayed')
+    return ['These files were already uploaded, so nothing was sent'];
+  const { verification, comment } = outcome.output;
+  const lost: Partial<Record<SubmissionUploadComment['status'], string>> = {
+    failed: 'The comment could not be posted',
+    skipped_until_submission_observed: 'The comment was not posted',
+  };
+  return [
+    ...(verification === 'observed'
+      ? []
+      : ['OnTrack accepted the files but does not show them yet']),
+    ...(lost[comment.status] ? [lost[comment.status]!] : []),
+  ];
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }

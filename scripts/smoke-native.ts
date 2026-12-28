@@ -1,7 +1,8 @@
 /**
  * Start a copy of the compiled executable the way a user would: outside the
- * checkout, with no PATH, session or network. Covers the Agent output and the TUI, whose native
- * renderer has to load from inside the executable.
+ * checkout, with no PATH, session or network. Covers the Agent output and the
+ * TUI, whose drawing engine has to load from inside the executable. Windows has
+ * no engine, so there the numbered launcher has to open instead.
  */
 import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

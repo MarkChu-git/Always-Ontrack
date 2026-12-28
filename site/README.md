@@ -20,13 +20,13 @@ bun run check && bun test   # after a build
 
 | On the site | Comes from |
 | --- | --- |
-| Changelog, "Lately", "New in" | GitHub Releases, read while the site runs. `feat:` and `fix:` entries, and any `## Highlights` or `## Breaking` section. |
+| Changelog, "Lately", the version over the terminal | GitHub Releases, read while the site runs. `feat:` and `fix:` entries, and any `## Highlights` or `## Breaking` section. |
 | "Everything you open OnTrack for" | The "What it does" table in `README.md` |
 | The message for agents | "Use it with your coding agent" in `README.md` |
 | Guides | `README.md` and `docs/*.md` |
 | Agent commands | `contracts/agent-commands.json` |
-| The terminal on the page | Its data and colours are those of `src/tui/` |
-| Command output in the figures | `bun run record`, which runs the real CLI against the test server |
+| The terminal on the page | Its views, groups, words and colours are those of `src/tui/`. Its layout, icons and sample tasks are in `web/src/home/`. |
+| Command output in the figures | `bun run record`, which runs the real CLI against the test server with the sample tasks of the terminal |
 
 A new guide needs one line in `ui/src/lib/site.ts`.
 

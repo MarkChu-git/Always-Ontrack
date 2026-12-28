@@ -6,8 +6,12 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-/** 252 kB at 2.5.0; the budget leaves about a fifth of headroom. */
-export const MAX_PACKED_BYTES = 300_000;
+/**
+ * 363 kB with the Pixel TUI, up from 252 kB at 2.5.0: `dist/tui/index.js` holds
+ * Pixel and React, where OpenTUI and React used to be installed next to it.
+ * The budget leaves about a tenth of headroom.
+ */
+export const MAX_PACKED_BYTES = 400_000;
 
 export function checkPackedSize(
   directory: string,

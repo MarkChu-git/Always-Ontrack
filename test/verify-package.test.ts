@@ -11,6 +11,7 @@ import {
   verifyInstalledTui,
   verifyPackageTarball,
 } from '../scripts/verify-package.ts';
+import { leaveOnAnyKey, packedCliSource } from './support/packed-cli.ts';
 
 test('terminateSubprocess waits for SIGTERM before escalating to SIGKILL', async () => {
   let resolveExit: (code: number) => void = () => undefined;
@@ -142,13 +143,18 @@ test('validateTarEntryTypes allows only regular files and directories', () => {
   }
 });
 
-const packedCliSource = `#!/usr/bin/env bun
-if (process.argv.includes('--help')) {
-  console.log('ontrack help works');
-} else {
-  process.stdout.write('Not signed in\\n');
-  process.on('SIGINT', () => process.exit(0));
-}`;
+test('verifyInstalledTui needs the expected first screen and a terminal put back to normal', async () => {
+  await assertTuiSmokeFailure(
+    `${leaveOnAnyKey} process.stdout.write('\\x1b[?1049h\\x1b[?25l\\x1b[1mSign\\x1b[0;2m in');`,
+    /left the terminal changed: alternate screen, hidden cursor/,
+    { timeoutMs: 5_000 },
+  );
+  await assertTuiSmokeFailure(
+    `${leaveOnAnyKey} process.stdout.write('Select action number');`,
+    /did not finish its TUI smoke test/,
+    { timeoutMs: 300, terminationGraceMs: 100 },
+  );
+});
 
 async function writePackageArchive(
   root: string,
@@ -192,7 +198,7 @@ test('verifyPackageTarball verifies the archive and runs the packed CLI from an 
     const result = await verifyPackageTarball(await writePackageArchive(root));
 
     assert.match(result.cliOutput, /ontrack help works/);
-    assert.match(result.tuiOutput, /Not signed in/);
+    assert.match(result.tuiOutput, /Sign in/);
     assert.equal(result.tuiEntrypoint, 'runTui');
     assert.deepEqual([...result.entries].sort(), [...validEntries].sort());
   } finally {

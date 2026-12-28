@@ -1,604 +1,675 @@
-/**
- * Login wizard. The user first chooses this-machine capture, pairing, or
- * terminal username/password. Pairing shows the link and code while it waits;
- * this-machine capture pops a visible browser on a display; terminal uses
- * self-drawn credential fields and parks MFA callbacks (method pick, TOTP,
- * Okta Verify number) in the wizard.
- *
- * OpenTUI inputs have no secure-echo mode, so password-style fields are
- * self-drawn. Bracketed paste is not a keypress, so those fields also wire
- * `usePaste` (decode with `decodePasteBytes` + `stripAnsiSequences`).
- *
- * The actual browser/pairing/guided flow lives behind the injectable
- * LoginRunner; this component only renders the picker, credentials, progress,
- * MFA, and classified failure, and bridges esc/r keyboard intent.
- *
- * The keyboard handler reads state through the ref mirror, never through
- * render closures: under testRender the useKeyboard handler can observe a
- * stale render closure after a state update. Refs are always current in both
- * renderers.
- */
-import { useEffect, useRef, useState } from 'react';
-import { useKeyboard, usePaste } from '@opentui/react';
-import { decodePasteBytes, stripAnsiSequences } from '@opentui/core';
-import type { MfaMethodOption, SsoFallbackReason, SsoStep } from '../lib/auto-login';
+/** Signing in: choose how, answer what Monash asks, and hand back the username. */
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Box, Text, type NodeHandle } from '@zenbu-labs/pixel/core';
+import { AppWindow, Check, Copy, KeyRound, Link, type IconNode } from 'lucide';
 import type { AuthDiagnosticSink } from '../lib/auth-diagnostic';
+import type { SsoFallbackReason, SsoStep } from '../lib/auto-login';
 import { LOGIN_METHOD_NUMBER, availableLoginMethods, type LoginMethod } from '../lib/login-method';
 import {
   isLoginFailure,
+  type LoginFailure,
   type LoginRequest,
   type LoginRunner,
+  type MfaMethodOption,
   type PairingSessionInfo,
 } from './auth';
-import type { Theme } from './theme';
+import { useDeliberate } from './deliberate';
+import { Icon, Spinner } from './icons';
+import { useInput } from './keys';
+import { useCopy, useQuit, useScreen } from './root';
+import { Mark } from './sidebar';
+import { Button, KeyCap, Label, SelectedMark, TextField, useTheme } from './ui';
+
+interface Running {
+  readonly kind: 'running';
+  readonly method: LoginMethod;
+  readonly step: SsoStep;
+  readonly pairing: PairingSessionInfo | null;
+  /** The numbers to look for in Okta Verify. */
+  readonly numbers: readonly string[];
+}
 
 type Stage =
-  | { kind: 'choose'; selected: LoginMethod }
-  | { kind: 'credentials'; field: 'username' | 'password' }
+  | { readonly kind: 'choose'; readonly selected: LoginMethod }
+  | { readonly kind: 'credentials'; readonly field: 'username' | 'password' }
+  | Running
   | {
-      kind: 'running';
-      method: LoginMethod;
-      pairing: PairingSessionInfo | null;
-      step: SsoStep;
-      numbers: string[] | null;
+      readonly kind: 'mfa_select';
+      readonly options: readonly MfaMethodOption[];
+      readonly selected: number;
+      readonly answer: (id: number) => void;
     }
-  | { kind: 'mfa_select'; options: MfaMethodOption[]; selected: number }
-  | { kind: 'mfa_code'; label: string }
   | {
-      kind: 'failed';
-      method: LoginMethod;
-      reason: SsoFallbackReason;
-      step?: string;
-      message: string;
-    };
+      readonly kind: 'mfa_code';
+      readonly label: string;
+      readonly answer: (code: string) => void;
+    }
+  | { readonly kind: 'failed'; readonly method: LoginMethod; readonly failure: LoginFailure };
 
-const submittingPassword = 'Submitting password…';
-const STEP_LABEL: Record<SsoStep, string> = {
-  username: 'Submitting username…',
-  password: submittingPassword,
-  mfa_select: 'Reading security methods…',
-  mfa_code: 'Waiting for verification code…',
-  mfa_wait: 'Approve the request in Okta Verify on your phone…',
-  completed: 'SSO flow completed.',
-  fallback: 'Switching sign-in strategy…',
+const METHOD: Record<LoginMethod, { label: string; icon: IconNode; glyph: string }> = {
+  browser: { label: 'Continue in a browser', icon: AppWindow, glyph: '□' },
+  pair: { label: 'Continue with a pairing link', icon: Link, glyph: '∞' },
+  terminal: { label: 'Continue with a password', icon: KeyRound, glyph: '*' },
 };
 
-/** Honest, user-actionable labels for the classified fallback reasons. */
-const REASON_LABEL: Record<SsoFallbackReason, string> = {
-  captcha: 'Captcha challenge detected — solve it via `ontrack login` in a terminal',
-  unsupported_mfa: 'This MFA method is not supported by the browser flow',
-  selector_missing: 'The SSO page layout changed unexpectedly',
-  timeout: 'Timed out waiting for the sign-in to complete',
-  browser_unavailable: 'No usable browser engine found on this machine',
-  automation_error: 'The sign-in flow hit an error',
+const PROBLEM: Record<SsoFallbackReason, string> = {
+  captcha: 'Monash asked for a captcha',
+  unsupported_mfa: 'This security method is not supported',
+  selector_missing: 'The Monash sign-in page has changed',
+  timeout: 'Sign-in timed out',
+  browser_unavailable: 'The browser did not start',
+  automation_error: 'Sign-in failed',
 };
 
-const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+/** The heading says it all for the others. */
+const EXPLAINED: readonly SsoFallbackReason[] = ['browser_unavailable', 'automation_error'];
+
+const COLUMN = 340;
+const MAX_DOTS = 32;
+
+function progress({ method, step, pairing, numbers }: Running): string {
+  if (step === 'completed') return 'Loading tasks';
+  if (method === 'browser') return 'Waiting for the browser';
+  if (method === 'pair') return pairing ? 'Open this link on any device' : 'Creating a link';
+  if (step === 'mfa_code') return 'Checking the code';
+  if (step !== 'mfa_wait') return 'Signing in';
+  return numbers.length > 0
+    ? 'Tap this number in Okta Verify'
+    : 'Approve the request in Okta Verify';
+}
+
+/** A browser error can quote what was typed into the page. */
+function withoutPassword(text: string, request: LoginRequest): string {
+  if (request.method !== 'terminal') return text;
+  const quoted = JSON.stringify(request.password).slice(1, -1);
+  return text.replaceAll(quoted, '•••').replaceAll(request.password, '•••');
+}
 
 export function LoginWizard({
-  theme,
   run,
-  onSignedIn,
-  onCancel,
+  pairingAvailable,
   onDiagnostic,
-  pairingAvailable = true,
+  onSignedIn,
+  onRefresh,
 }: {
-  theme: Theme;
   run: LoginRunner;
-  onSignedIn: (username: string) => void;
-  onCancel: () => void;
+  pairingAvailable: boolean;
   onDiagnostic: AuthDiagnosticSink;
-  pairingAvailable?: boolean;
+  /** A promise settles once the tasks were loaded, which takes this screen away. */
+  onSignedIn: (username: string) => void | Promise<void>;
+  /** Look for a session again: one from another terminal, or one a network error hid. */
+  onRefresh: () => void;
 }) {
-  const methods = availableLoginMethods(pairingAvailable);
-  const methodsRef = useRef(methods);
-  methodsRef.current = methods;
-  const [stage, setStageState] = useState<Stage>({
-    kind: 'choose',
-    selected: methods[0]?.id ?? 'browser',
-  });
-  const [username, setUsernameState] = useState('');
-  const [password, setPasswordState] = useState('');
-  const [mfaCode, setMfaCodeState] = useState('');
-  const [spin, setSpin] = useState(0);
-  const [attempt, setAttempt] = useState(0);
+  const theme = useTheme();
+  const quit = useQuit();
+  const { x, y } = useScreen();
+  const methods = availableLoginMethods(pairingAvailable).map(({ id }) => id);
+  const [stage, setStage] = useState<Stage>({ kind: 'choose', selected: methods[0]! });
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const details = useRef<NodeHandle>(null);
+  const deliberate = useDeliberate(stage.kind);
 
-  // Ref mirrors: the keyboard handler's single source of truth (see header).
-  const stageRef = useRef(stage);
-  const usernameRef = useRef(username);
-  const passwordRef = useRef(password);
-  const mfaCodeRef = useRef(mfaCode);
-  const setStage = (next: Stage | ((prev: Stage) => Stage)) => {
-    stageRef.current = typeof next === 'function' ? next(stageRef.current) : next;
-    setStageState(stageRef.current);
-  };
-  const setUsername = (next: (prev: string) => string) => {
-    usernameRef.current = next(usernameRef.current);
-    setUsernameState(usernameRef.current);
-  };
-  const setPassword = (next: (prev: string) => string) => {
-    passwordRef.current = next(passwordRef.current);
-    setPasswordState(passwordRef.current);
-  };
-  const setMfaCode = (next: (prev: string) => string) => {
-    mfaCodeRef.current = next(mfaCodeRef.current);
-    setMfaCodeState(mfaCodeRef.current);
-  };
-  const methodRef = useRef<LoginMethod>(methods[0]?.id ?? 'browser');
-  const requestRef = useRef<LoginRequest>({ method: 'browser' });
+  /** The attempt under way. Aborting ends it, and nothing it still says reaches the screen. */
+  const attempt = useRef<AbortController | null>(null);
+  useEffect(() => () => attempt.current?.abort(), []);
 
-  // Async runner callbacks outlive renders; gate every setState through live.
-  const liveRef = useRef(true);
-  const cancelledRef = useRef(false);
-  const mfaSelectResolver = useRef<((id: number | null) => void) | null>(null);
-  const mfaCodeResolver = useRef<((code: string | null) => void) | null>(null);
-  const onSignedInRef = useRef(onSignedIn);
-  onSignedInRef.current = onSignedIn;
-  const onCancelRef = useRef(onCancel);
-  onCancelRef.current = onCancel;
-  const onDiagnosticRef = useRef(onDiagnostic);
-  onDiagnosticRef.current = onDiagnostic;
-  const pairingAvailableRef = useRef(pairingAvailable);
-  pairingAvailableRef.current = pairingAvailable;
+  const start = async (request: LoginRequest) => {
+    if (attempt.current) return;
+    const mine = new AbortController();
+    const { signal } = mine;
+    attempt.current = mine;
+    const { method } = request;
+    const show = (change: Partial<Running>) =>
+      setStage((now) => ({
+        ...(now.kind === 'running'
+          ? now
+          : { kind: 'running', method, step: 'username', pairing: null, numbers: [] }),
+        ...change,
+      }));
+    /** Put a question on screen. Its answer is null when the attempt is cancelled. */
+    const ask = <T,>(question: (answer: (value: T) => void) => Stage) =>
+      new Promise<T | null>((resolve) => {
+        if (signal.aborted) return resolve(null);
+        signal.addEventListener('abort', () => resolve(null), { once: true });
+        setStage(question(resolve));
+      });
 
-  const begin = (method: Exclude<LoginMethod, 'terminal'>) => {
-    methodRef.current = method;
-    requestRef.current = { method };
-    cancelledRef.current = false;
-    setStage({ kind: 'running', method, pairing: null, step: 'username', numbers: null });
-    setAttempt((n) => n + 1);
-  };
-
-  const startTerminal = (user: string, pass: string) => {
-    methodRef.current = 'terminal';
-    requestRef.current = { method: 'terminal', username: user, password: pass };
-    cancelledRef.current = false;
-    setStage({
-      kind: 'running',
-      method: 'terminal',
-      pairing: null,
-      step: 'username',
-      numbers: null,
-    });
-    setAttempt((n) => n + 1);
-  };
-
-  const openCredentials = () => {
-    methodRef.current = 'terminal';
-    setStage({ kind: 'credentials', field: 'username' });
-  };
-
-  useEffect(
-    () => () => {
-      liveRef.current = false;
-    },
-    [],
-  );
-
-  const busy = stage.kind === 'running' || stage.kind === 'mfa_select' || stage.kind === 'mfa_code';
-  useEffect(() => {
-    if (!busy) return;
-    const timer = setInterval(() => setSpin((n) => n + 1), 120);
-    return () => clearInterval(timer);
-  }, [busy]);
-
-  useEffect(() => {
-    if (attempt === 0) return;
-    cancelledRef.current = false;
-    run(
-      {
-        onPairingSession: (info) => {
-          if (!liveRef.current || cancelledRef.current) return;
-          setStage({
-            kind: 'running',
-            method: methodRef.current,
-            pairing: info,
-            step: 'username',
-            numbers: null,
-          });
-        },
-        onDiagnostic: (diagnostic) => {
-          if (!liveRef.current || cancelledRef.current) return;
-          onDiagnosticRef.current(diagnostic);
-        },
-        onStep: (step) => {
-          if (!liveRef.current || cancelledRef.current) return;
-          setStage((prev) =>
-            prev.kind === 'running'
-              ? { ...prev, step }
-              : { kind: 'running', method: methodRef.current, pairing: null, step, numbers: null },
-          );
-        },
-        chooseMfaMethod: (options) =>
-          new Promise<number | null>((resolve) => {
-            if (!liveRef.current || cancelledRef.current) {
-              resolve(null);
-              return;
-            }
-            mfaSelectResolver.current = resolve;
-            setStage({
+    setPassword('');
+    show({});
+    try {
+      const name = await run(
+        {
+          signal,
+          onPairingSession: (pairing) => {
+            if (!signal.aborted) show({ pairing });
+          },
+          onDiagnostic: (diagnostic) => {
+            if (!signal.aborted) onDiagnostic(diagnostic);
+          },
+          onStep: (step) => {
+            if (!signal.aborted) show({ step });
+          },
+          onMfaNumberChallenge: (numbers) => {
+            if (!signal.aborted) show({ numbers });
+          },
+          chooseMfaMethod: (options) =>
+            ask<number>((answer) => ({
               kind: 'mfa_select',
               options,
               selected: Math.max(
                 0,
                 options.findIndex((option) => option.recommended),
               ),
-            });
-          }),
-        requestMfaCode: (label) =>
-          new Promise<string | null>((resolve) => {
-            if (!liveRef.current || cancelledRef.current) {
-              resolve(null);
-              return;
-            }
-            mfaCodeResolver.current = resolve;
-            setMfaCode(() => '');
-            setStage({ kind: 'mfa_code', label });
-          }),
-        onMfaNumberChallenge: (numbers) => {
-          if (!liveRef.current || cancelledRef.current) return;
-          setStage((prev) => (prev.kind === 'running' ? { ...prev, numbers } : prev));
+              answer: (id) => {
+                show({ step: 'mfa_select' });
+                answer(id);
+              },
+            })),
+          requestMfaCode: (label) => {
+            setCode('');
+            return ask<string>((answer) => ({
+              kind: 'mfa_code',
+              label,
+              answer: (value) => {
+                show({ step: 'mfa_code' });
+                answer(value);
+              },
+            }));
+          },
         },
-      },
-      requestRef.current,
-    )
-      .then((name) => {
-        setPassword(() => '');
-        if (liveRef.current && !cancelledRef.current) onSignedInRef.current(name);
-      })
-      .catch((error: unknown) => {
-        setPassword(() => '');
-        if (!liveRef.current || cancelledRef.current) return;
-        const failure = isLoginFailure(error)
-          ? error
-          : {
-              reason: 'automation_error' as const,
-              message: error instanceof Error ? error.message : String(error),
-            };
-        setStage({ kind: 'failed', method: methodRef.current, ...failure });
+        request,
+      );
+      if (signal.aborted) return;
+      show({ step: 'completed' });
+      const loading = onSignedIn(name);
+      if (!loading) return;
+      await loading;
+      throw new Error('OnTrack did not accept the new session.');
+    } catch (error) {
+      if (signal.aborted) return;
+      const failure: LoginFailure = isLoginFailure(error)
+        ? error
+        : {
+            reason: 'automation_error',
+            message: error instanceof Error ? error.message : String(error),
+          };
+      cancel();
+      setStage({
+        kind: 'failed',
+        method,
+        failure: { ...failure, message: withoutPassword(failure.message, request) },
       });
-    // The runner and callbacks are stable across renders; `attempt` restarts.
-  }, [attempt, run]);
+    }
+  };
 
   const cancel = () => {
-    cancelledRef.current = true;
-    mfaSelectResolver.current?.(null);
-    mfaCodeResolver.current?.(null);
-    // The browser/pairing/guided flow itself is not abortable — it keeps
-    // running in the background until it settles or hits its timeout. Its
-    // late result is ignored via the cancelled gate; a session it may have
-    // persisted simply becomes usable on the next load.
-    onCancelRef.current();
+    attempt.current?.abort();
+    attempt.current = null;
+  };
+  const choose = (method: LoginMethod) => {
+    if (method === 'terminal') setStage({ kind: 'credentials', field: 'username' });
+    else void start({ method });
+  };
+  const submit = () => {
+    const name = username.trim();
+    if (name === '') setStage({ kind: 'credentials', field: 'username' });
+    else if (password === '') setStage({ kind: 'credentials', field: 'password' });
+    else void start({ method: 'terminal', username: name, password });
+  };
+  const retry = (method: LoginMethod) => {
+    if (method === 'terminal') setStage({ kind: 'credentials', field: 'password' });
+    else choose(method);
+  };
+  const back = () => {
+    cancel();
+    setPassword('');
+    if (stage.kind === 'mfa_select' || stage.kind === 'mfa_code') retry('terminal');
+    else if (stage.kind === 'running' && stage.method === 'terminal') retry('terminal');
+    else if (stage.kind === 'running' || stage.kind === 'failed') {
+      setStage({ kind: 'choose', selected: stage.method });
+    } else if (stage.kind === 'credentials') setStage({ kind: 'choose', selected: 'terminal' });
+    else onRefresh();
+  };
+  /** A second click on what started this lands where Back or Cancel now is. */
+  const leave = () => deliberate.confirm(back);
+  const sendCode = () => {
+    if (stage.kind === 'mfa_code' && code.trim() !== '') stage.answer(code.trim());
   };
 
-  const answerMfaSelect = (id: number) => {
-    mfaSelectResolver.current?.(id);
-    mfaSelectResolver.current = null;
-    setStage({
-      kind: 'running',
-      method: 'terminal',
-      pairing: null,
-      step: 'mfa_wait',
-      numbers: null,
-    });
-  };
-
-  const appendField = (text: string) => {
-    const current = stageRef.current;
-    if (current.kind === 'credentials') {
-      if (current.field === 'username') setUsername((value) => value + text);
-      else setPassword((value) => value + text);
-      return;
-    }
-    if (current.kind === 'mfa_code') {
-      setMfaCode((value) => value + text);
-    }
-  };
-
-  usePaste((event) => {
-    const current = stageRef.current;
-    if (current.kind !== 'credentials' && current.kind !== 'mfa_code') return;
-    const text = stripAnsiSequences(decodePasteBytes(event.bytes)).replace(/[\r\n]+/g, '');
-    if (!text) return;
-    appendField(text);
+  useInput('page', {
+    onKey(key) {
+      // A focused field passes this on instead of leaving it to the app.
+      if (key.ctrl && key.name === 'c') return quit();
+      if (key.name === 'escape') return back();
+      const by = key.name === 'up' || (key.name === 'tab' && key.shift) ? -1 : 1;
+      const moves = key.name === 'up' || key.name === 'down' || key.name === 'tab';
+      const enter = key.name === 'enter';
+      // Caps Lock changes nothing: the keys are shown in capitals.
+      const letter = key.text.toLowerCase();
+      if (!enter) deliberate.seen();
+      switch (stage.kind) {
+        case 'choose': {
+          const numbered = methods.find((id) => LOGIN_METHOD_NUMBER[id] === key.text);
+          if (letter === 'q') quit();
+          else if (key.ctrl && key.name === 'r') onRefresh();
+          else if (enter) choose(stage.selected);
+          else if (numbered) choose(numbered);
+          else if (moves) {
+            const next = methods.indexOf(stage.selected) + by + methods.length;
+            setStage({ kind: 'choose', selected: methods[next % methods.length]! });
+          }
+          return;
+        }
+        case 'credentials':
+          if (moves) {
+            const field = stage.field === 'username' ? 'password' : 'username';
+            setStage({ kind: 'credentials', field });
+          } else if (enter) {
+            if (stage.field === 'password') submit();
+            else if (username.trim() !== '') setStage({ kind: 'credentials', field: 'password' });
+          } else if (stage.field === 'password') {
+            if (key.name === 'backspace') setPassword((now) => [...now].slice(0, -1).join(''));
+            else setPassword((now) => now + key.text);
+          }
+          return;
+        case 'mfa_select': {
+          const { options, selected, answer } = stage;
+          const option = enter
+            ? options[selected]
+            : options.find(({ id }) => String(id) === key.text);
+          if (option) deliberate.confirm(() => answer(option.id));
+          else if (moves && options.length > 0) {
+            setStage({ ...stage, selected: (selected + by + options.length) % options.length });
+          }
+          return;
+        }
+        case 'mfa_code':
+          if (enter) sendCode();
+          return;
+        case 'failed':
+          if (enter || letter === 'r') deliberate.confirm(() => retry(stage.method));
+          else if (moves) details.current?.scrollBy(by * y(54));
+          return;
+        case 'running':
+          return;
+      }
+    },
+    onPaste(text) {
+      if (stage.kind === 'mfa_code') setCode((now) => now + text);
+      else if (stage.kind === 'credentials') {
+        (stage.field === 'username' ? setUsername : setPassword)((now) => now + text);
+      }
+    },
   });
 
-  useKeyboard((key) => {
-    const current = stageRef.current;
-    if (key.name === 'escape') {
-      if (current.kind === 'credentials') {
-        setStage({ kind: 'choose', selected: 'terminal' });
-        return;
-      }
-      cancel();
-      return;
-    }
-    if (current.kind === 'failed' && key.name === 'r') {
-      if (current.method === 'terminal') {
-        setStage({ kind: 'credentials', field: 'password' });
-        return;
-      }
-      begin(current.method);
-      return;
-    }
-    if (current.kind === 'choose') {
-      const options = methodsRef.current;
-      if (key.name === 'up' || key.name === 'down') {
-        const idx = options.findIndex((choice) => choice.id === current.selected);
-        const delta = key.name === 'up' ? -1 : 1;
-        const next = options[(idx + delta + options.length) % options.length];
-        if (next) setStage({ kind: 'choose', selected: next.id });
-        return;
-      }
-      if (key.name === '1') {
-        begin('browser');
-        return;
-      }
-      if (key.name === '2' && pairingAvailableRef.current) {
-        begin('pair');
-        return;
-      }
-      if (key.name === '3') {
-        openCredentials();
-        return;
-      }
-      if (key.name === 'return' || key.name === 'enter') {
-        if (current.selected === 'terminal') openCredentials();
-        else begin(current.selected);
-      }
-      return;
-    }
-    if (current.kind === 'credentials') {
-      if (key.name === 'tab' || key.name === 'up' || key.name === 'down') {
-        setStage({
-          kind: 'credentials',
-          field: current.field === 'username' ? 'password' : 'username',
-        });
-        return;
-      }
-      if (key.name === 'return' || key.name === 'enter') {
-        if (current.field === 'username') {
-          if (usernameRef.current.trim()) setStage({ kind: 'credentials', field: 'password' });
-        } else if (usernameRef.current.trim() && passwordRef.current) {
-          startTerminal(usernameRef.current.trim(), passwordRef.current);
-        }
-        return;
-      }
-      if (key.name === 'backspace') {
-        if (current.field === 'username') setUsername((value) => value.slice(0, -1));
-        else setPassword((value) => value.slice(0, -1));
-        return;
-      }
-      if (key.sequence.length === 1 && !key.ctrl && !key.meta) {
-        appendField(key.sequence);
-      }
-      return;
-    }
-    if (current.kind === 'mfa_select') {
-      if (key.name === 'up') {
-        setStage({ ...current, selected: Math.max(0, current.selected - 1) });
-        return;
-      }
-      if (key.name === 'down') {
-        setStage({
-          ...current,
-          selected: Math.min(current.options.length - 1, current.selected + 1),
-        });
-        return;
-      }
-      if (key.name === 'return' || key.name === 'enter') {
-        const option = current.options[current.selected];
-        if (option) answerMfaSelect(option.id);
-        return;
-      }
-      if (/^[1-9]$/.test(key.sequence)) {
-        const option = current.options.find((item) => item.id === Number(key.sequence));
-        if (option) answerMfaSelect(option.id);
-      }
-      return;
-    }
-    if (current.kind === 'mfa_code') {
-      if (key.name === 'return' || key.name === 'enter') {
-        if (mfaCodeRef.current.trim()) {
-          mfaCodeResolver.current?.(mfaCodeRef.current.trim());
-          mfaCodeResolver.current = null;
-          setStage({
-            kind: 'running',
-            method: 'terminal',
-            pairing: null,
-            step: 'mfa_wait',
-            numbers: null,
-          });
-        }
-        return;
-      }
-      if (key.name === 'backspace') {
-        setMfaCode((value) => value.slice(0, -1));
-        return;
-      }
-      if (key.sequence.length === 1 && !key.ctrl && !key.meta) {
-        appendField(key.sequence);
-      }
-    }
-  });
+  switch (stage.kind) {
+    case 'choose':
+      return (
+        <Page title="Sign in to Ontrack">
+          {methods.map((id) => (
+            <Choice
+              key={id}
+              icon={METHOD[id].icon}
+              glyph={METHOD[id].glyph}
+              label={METHOD[id].label}
+              hotkey={LOGIN_METHOD_NUMBER[id]}
+              selected={id === stage.selected}
+              onHover={() => setStage({ kind: 'choose', selected: id })}
+              onPress={() => deliberate.confirm(() => choose(id))}
+            />
+          ))}
+        </Page>
+      );
+    case 'credentials':
+      return (
+        <Page title="Sign in to Ontrack" leave="Back" onLeave={leave}>
+          <Field
+            focused={stage.field === 'username'}
+            onFocus={() => setStage({ kind: 'credentials', field: 'username' })}
+          >
+            <TextField
+              focused={stage.field === 'username'}
+              value={username}
+              placeholder="Monash username"
+              onChange={setUsername}
+            />
+          </Field>
+          <Field
+            focused={stage.field === 'password'}
+            onFocus={() => setStage({ kind: 'credentials', field: 'password' })}
+          >
+            <Secret value={password} placeholder="Password" focused={stage.field === 'password'} />
+          </Field>
+          <Choice selected label="Sign in" hotkey="↵" onPress={submit} />
+        </Page>
+      );
+    case 'running':
+      return (
+        <Page busy title={progress(stage)} leave="Cancel" onLeave={leave}>
+          {stage.pairing && stage.step !== 'completed' ? <Pairing {...stage.pairing} /> : null}
+          {stage.step === 'mfa_wait' && stage.numbers.length > 0 ? (
+            <Label size={44} weight={600} style={{ margin: { bottom: y(8) } }}>
+              {stage.numbers.join('  ')}
+            </Label>
+          ) : null}
+        </Page>
+      );
+    case 'mfa_select':
+      return (
+        <Page title="Verify it’s you" leave="Cancel" onLeave={leave}>
+          {stage.options.map((option, index) => (
+            <Choice
+              key={option.id}
+              label={option.label}
+              hotkey={String(option.id)}
+              selected={index === stage.selected}
+              onHover={() => setStage({ ...stage, selected: index })}
+              onPress={() => deliberate.confirm(() => stage.answer(option.id))}
+            />
+          ))}
+        </Page>
+      );
+    case 'mfa_code':
+      return (
+        <Page title={stage.label} leave="Cancel" onLeave={leave}>
+          <Field focused>
+            <TextField focused value={code} placeholder="Code" onChange={setCode} />
+          </Field>
+          <Choice selected label="Continue" hotkey="↵" onPress={sendCode} />
+        </Page>
+      );
+    case 'failed':
+      return (
+        <Page title={PROBLEM[stage.failure.reason]} leave="Back" onLeave={leave}>
+          {EXPLAINED.includes(stage.failure.reason) ? (
+            <Box
+              ref={details}
+              style={{
+                width: '100%',
+                maxHeight: y(180),
+                flexShrink: 1,
+                overflow: 'scroll',
+                margin: { bottom: y(10) },
+                padding: { left: x(4), right: x(4) },
+              }}
+            >
+              <Label color={theme.muted} wrap>
+                {stage.failure.message}
+              </Label>
+            </Box>
+          ) : null}
+          <Choice
+            selected
+            label="Try again"
+            hotkey="R"
+            onPress={() => deliberate.confirm(() => retry(stage.method))}
+          />
+        </Page>
+      );
+  }
+}
 
-  const chooseHint = pairingAvailable
-    ? '↑↓ select · 1 this machine · 2 pairing · 3 terminal · enter · esc cancel'
-    : '↑↓ select · 1 this machine · 3 terminal · enter · esc cancel';
-  const hint =
-    stage.kind === 'choose'
-      ? chooseHint
-      : stage.kind === 'credentials'
-        ? 'tab switch field · enter next · esc back'
-        : stage.kind === 'mfa_select'
-          ? '↑↓ choose · enter confirm · esc cancel'
-          : stage.kind === 'mfa_code'
-            ? 'enter submit · esc cancel'
-            : stage.kind === 'failed'
-              ? 'r retry · esc back'
-              : 'esc cancel';
-
+function Page({
+  title,
+  busy = false,
+  children,
+  leave,
+  onLeave,
+}: {
+  title: string;
+  busy?: boolean;
+  children: ReactNode;
+  leave?: string;
+  onLeave?: () => void;
+}) {
+  const theme = useTheme();
+  const { x, y, width } = useScreen();
   return (
-    <box
+    <Box
       style={{
-        position: 'absolute',
-        top: 0,
-        left: 0,
         width: '100%',
         height: '100%',
+        flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: theme.bg,
+        padding: { top: y(18), bottom: y(18) },
       }}
     >
-      <box
+      <Box
         style={{
-          border: true,
-          borderStyle: 'rounded',
-          borderColor: stage.kind === 'failed' ? theme.urgent : theme.accent,
-          backgroundColor: theme.panel,
-          padding: 2,
+          width: Math.min(x(COLUMN), width - 2 * x(18)),
+          maxHeight: '100%',
           flexDirection: 'column',
-          gap: 1,
-          width: 72,
+          alignItems: 'center',
+          gap: y(10),
         }}
       >
-        <text>
-          <strong fg={theme.fg}>Sign in to OnTrack</strong>
-          <span fg={theme.muted}> Monash SSO</span>
-        </text>
-
-        {stage.kind === 'choose' ? (
-          <box style={{ flexDirection: 'column', gap: 1 }}>
-            <text fg={theme.muted}>Choose how to sign in</text>
-            {methods.map((choice) => {
-              const selected = stage.selected === choice.id;
-              return (
-                <box key={choice.id} style={{ flexDirection: 'column', gap: 0 }}>
-                  <text>
-                    <span fg={selected ? theme.accent : theme.muted}>
-                      {selected ? '▸ ' : '  '}
-                      {LOGIN_METHOD_NUMBER[choice.id]}. {choice.title}
-                      {choice.recommended ? '  recommended' : ''}
-                    </span>
-                  </text>
-                  <text fg={theme.muted}> {choice.summary}</text>
-                </box>
-              );
-            })}
-          </box>
+        <Mark size={44} />
+        <Box
+          style={{
+            alignItems: 'center',
+            gap: x(10),
+            flexShrink: 0,
+            margin: { top: y(12), bottom: y(18) },
+          }}
+        >
+          {busy ? <Spinner color={theme.muted} track={theme.edge} size={16} /> : null}
+          <Label size={18} weight={600} wrap>
+            {title}
+          </Label>
+        </Box>
+        {children}
+        {leave && onLeave ? (
+          <Button label={leave} hotkey="Esc" kind="quiet" onPress={onLeave} />
         ) : null}
+      </Box>
+    </Box>
+  );
+}
 
-        {stage.kind === 'credentials' ? (
-          <box style={{ flexDirection: 'column', gap: 0 }}>
-            {[
-              { label: 'Username', value: username, masked: false, id: 'username' as const },
-              { label: 'Password', value: password, masked: true, id: 'password' as const },
-            ].map((field) => {
-              const active = stage.field === field.id;
-              return (
-                <box
-                  key={field.id}
-                  onMouseDown={() => setStage({ kind: 'credentials', field: field.id })}
-                  style={{ flexDirection: 'row' }}
-                >
-                  <text>
-                    <span fg={active ? theme.accent : theme.muted}>
-                      {active ? '▸' : ' '} {field.label.padEnd(10)}
-                    </span>
-                    <span fg={theme.fg}>
-                      {field.masked ? '•'.repeat(field.value.length) : field.value}
-                    </span>
-                    {active ? <span fg={theme.accent}>█</span> : null}
-                  </text>
-                </box>
-              );
-            })}
-          </box>
-        ) : null}
+/** One full-width button. The selected one is filled: it is what Enter does. */
+function Choice({
+  label,
+  hotkey,
+  icon,
+  glyph = '',
+  selected,
+  onHover,
+  onPress,
+}: {
+  label: string;
+  hotkey: string;
+  icon?: IconNode;
+  glyph?: string;
+  selected: boolean;
+  onHover?: () => void;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  const { s, x, line, cells } = useScreen();
+  const color = selected ? theme.onPrimary : theme.fg;
+  return (
+    <Box
+      onMouseEnter={onHover}
+      onClick={onPress}
+      style={{
+        width: '100%',
+        height: line(44),
+        flexShrink: 0,
+        alignItems: 'center',
+        gap: x(10),
+        padding: { left: x(16), right: x(14) },
+        cornerRadius: s(8),
+        pointerShape: 'pointer',
+        background: selected ? theme.primary : theme.raised,
+        ...(cells ? {} : { border: { width: 1, color: selected ? theme.primary : theme.edge } }),
+      }}
+    >
+      {selected ? <SelectedMark color={color} /> : null}
+      {icon ? <Icon node={icon} glyph={glyph} color={color} size={16} /> : null}
+      <Label size={14} weight={560} color={color} grow>
+        {label}
+      </Label>
+      <KeyCap onPrimary={selected}>{hotkey}</KeyCap>
+    </Box>
+  );
+}
 
-        {stage.kind === 'running' ? (
-          <box style={{ flexDirection: 'column', gap: 1 }}>
-            <text>
-              <span fg={theme.accent}>{SPINNER[spin % SPINNER.length]} </span>
-              <span fg={theme.fg}>
-                {stage.pairing
-                  ? 'Waiting for pairing sign-in…'
-                  : stage.method === 'pair'
-                    ? 'Preparing pairing sign-in…'
-                    : stage.method === 'terminal'
-                      ? STEP_LABEL[stage.step]
-                      : 'Opening a browser on this machine…'}
-              </span>
-            </text>
-            {stage.pairing ? (
-              <box style={{ flexDirection: 'column', gap: 0 }}>
-                <text fg={theme.muted}>Open this link on any device:</text>
-                <text fg={theme.accent}>{stage.pairing.pairingUrl}</text>
-                <text>
-                  <span fg={theme.muted}>Pairing code: </span>
-                  <strong fg={theme.soon}>{stage.pairing.displayCode}</strong>
-                </text>
-              </box>
-            ) : null}
-            {stage.method === 'terminal' &&
-            stage.step === 'mfa_wait' &&
-            stage.numbers &&
-            stage.numbers.length > 0 ? (
-              <text>
-                <span fg={theme.muted}>Tap </span>
-                <strong fg={theme.soon}>{stage.numbers.join('  ')}</strong>
-                <span fg={theme.muted}> in Okta Verify</span>
-              </text>
-            ) : null}
-          </box>
-        ) : null}
+function Field({
+  focused,
+  onFocus,
+  children,
+}: {
+  focused: boolean;
+  onFocus?: () => void;
+  children: ReactNode;
+}) {
+  const theme = useTheme();
+  const { s, x, line, cells } = useScreen();
+  return (
+    <Box
+      onMouseDown={onFocus}
+      style={{
+        width: '100%',
+        height: line(44),
+        flexShrink: 0,
+        alignItems: 'center',
+        padding: { left: x(16), right: x(14) },
+        cornerRadius: s(8),
+        background: cells ? theme.selection : theme.panel,
+        pointerShape: 'text',
+        ...(cells ? {} : { border: { width: 1, color: focused ? theme.accent : theme.edge } }),
+      }}
+    >
+      {children}
+    </Box>
+  );
+}
 
-        {stage.kind === 'mfa_select' ? (
-          <box style={{ flexDirection: 'column', gap: 0 }}>
-            <text fg={theme.muted}>Choose a security method:</text>
-            {stage.options.map((option, i) => (
-              <box
-                key={option.id}
-                onMouseDown={() => answerMfaSelect(option.id)}
-                style={{
-                  paddingLeft: 1,
-                  backgroundColor: i === stage.selected ? theme.selection : undefined,
-                }}
-              >
-                <text>
-                  <span fg={i === stage.selected ? theme.accent : theme.fg}>
-                    {option.id}. {option.label}
-                  </span>
-                  {option.recommended ? <span fg={theme.muted}> (Recommended)</span> : null}
-                </text>
-              </box>
-            ))}
-          </box>
-        ) : null}
+/** A password as dots. Pixel's own field would show it, so the page takes the keys. */
+function Secret({
+  value,
+  placeholder,
+  focused,
+}: {
+  value: string;
+  placeholder: string;
+  focused: boolean;
+}) {
+  const theme = useTheme();
+  const { s, cells, cell } = useScreen();
+  return (
+    <Box style={{ alignItems: 'center' }}>
+      {value === '' ? null : (
+        <Label size={14}>{'•'.repeat(Math.min([...value].length, MAX_DOTS))}</Label>
+      )}
+      {focused ? (
+        <Box
+          style={{
+            width: cells ? cell.width : s(1.5),
+            height: cells ? cell.height : s(17),
+            background: theme.accent,
+          }}
+        />
+      ) : null}
+      {value === '' ? <Label color={theme.muted}>{placeholder}</Label> : null}
+    </Box>
+  );
+}
 
-        {stage.kind === 'mfa_code' ? (
-          <box style={{ flexDirection: 'column', gap: 0 }}>
-            <text fg={theme.muted}>{stage.label}: enter the current code</text>
-            <text>
-              <span fg={theme.accent}>▸ Code </span>
-              <span fg={theme.fg}>{mfaCode}</span>
-              <span fg={theme.accent}>█</span>
-            </text>
-          </box>
-        ) : null}
+const COPIED_MS = 2000;
 
-        {stage.kind === 'failed' ? (
-          <box style={{ flexDirection: 'column', gap: 1 }}>
-            <text>
-              <strong fg={theme.urgent}>{REASON_LABEL[stage.reason]}</strong>
-            </text>
-            <text fg={theme.muted}>{stage.message}</text>
-          </box>
-        ) : null}
+/** The link and the code, each copied by its key or a click. */
+function Pairing({ pairingUrl, displayCode }: PairingSessionInfo) {
+  const toClipboard = useCopy();
+  const [copied, setCopied] = useState<string | null>(null);
+  useEffect(() => {
+    if (copied === null) return;
+    const timer = setTimeout(() => setCopied(null), COPIED_MS);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const copy = (text: string) => {
+    toClipboard(text);
+    setCopied(text);
+  };
+  useInput('page', {
+    onKey(key) {
+      const letter = key.text.toLowerCase();
+      if (letter === 'l' || key.name === 'enter') copy(pairingUrl);
+      else if (letter === 'c') copy(displayCode);
+    },
+  });
+  return (
+    <>
+      <Copyable
+        text={pairingUrl}
+        hotkey="L"
+        size={12.5}
+        copied={copied === pairingUrl}
+        onCopy={() => copy(pairingUrl)}
+      />
+      <Copyable
+        text={displayCode}
+        hotkey="C"
+        size={20}
+        copied={copied === displayCode}
+        onCopy={() => copy(displayCode)}
+      />
+    </>
+  );
+}
 
-        <text fg={theme.muted}>{hint}</text>
-      </box>
-    </box>
+function Copyable({
+  text,
+  hotkey,
+  size,
+  copied,
+  onCopy,
+}: {
+  text: string;
+  hotkey: string;
+  size: number;
+  copied: boolean;
+  onCopy: () => void;
+}) {
+  const theme = useTheme();
+  const { s, x, y, cells } = useScreen();
+  return (
+    <Box
+      onClick={onCopy}
+      style={{
+        width: '100%',
+        flexShrink: 0,
+        alignItems: 'center',
+        gap: x(12),
+        padding: { left: x(16), right: x(14), top: y(12), bottom: y(12) },
+        cornerRadius: s(8),
+        background: theme.raised,
+        hoverBackground: theme.selection,
+        pointerShape: 'pointer',
+        ...(cells ? {} : { border: { width: 1, color: theme.edge } }),
+      }}
+    >
+      <Text
+        style={{
+          flexGrow: 1,
+          flexShrink: 1,
+          wrap: true,
+          fontFamily: 'monospace',
+          fontSize: s(size),
+          color: theme.fg,
+        }}
+      >
+        {text}
+      </Text>
+      <Icon
+        node={copied ? Check : Copy}
+        glyph={copied ? '✓' : '⧉'}
+        color={copied ? theme.status.ready_for_feedback : theme.muted}
+      />
+      <KeyCap>{hotkey}</KeyCap>
+    </Box>
   );
 }

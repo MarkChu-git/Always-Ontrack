@@ -9,7 +9,7 @@ every other job in `ci.yml` succeeded.
 | Job | Script | What it refuses |
 | --- | --- | --- |
 | Test and coverage | `bun run test:coverage` | A failing test, or core coverage under 80% |
-| TUI smoke | `bun run test:tui` | A TUI that no longer renders or takes input |
+| TUI smoke | `bun run test:tui` | A TUI that does not draw, take input, or give the terminal back as it was |
 | Regression mutants | `bun run test:mutants` | A fixed bug whose test no longer catches it |
 | Static analysis | `bun run lint` | Oxlint findings, with type information (Vite+) |
 | | `bun run fmt:check` | Unformatted TypeScript (Oxfmt, Vite+) |

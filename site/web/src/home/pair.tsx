@@ -55,10 +55,7 @@ export function Pair() {
   }, [key, message]);
 
   return (
-    <Section
-      title="Sign in on your phone. The middle sees noise."
-      text="Pair with a browser you are already signed in to. Your session is sealed on one device and opened on the other. This figure really encrypts what you type."
-    >
+    <Section title="Sign in from your phone. The relay only sees noise.">
       <div {...stylex.props(styles.figure)}>
         <label {...stylex.props(pane.glass, styles.device)}>
           <span {...stylex.props(type.small, type.quiet)}>Your phone</span>
@@ -70,7 +67,6 @@ export function Pair() {
             onChange={(event) => setMessage(event.target.value)}
             {...stylex.props(styles.text, styles.field)}
           />
-          <span {...stylex.props(type.small, type.quiet)}>Type something</span>
         </label>
         <Beam />
         <div {...stylex.props(styles.relay)}>
@@ -89,7 +85,6 @@ export function Pair() {
         <div {...stylex.props(pane.glass, styles.device)}>
           <span {...stylex.props(type.small, type.quiet)}>Your terminal</span>
           <output {...stylex.props(styles.text)}>{opened || '\u00a0'}</output>
-          <span {...stylex.props(type.small, styles.done)}>Signed in</span>
         </div>
       </div>
     </Section>
@@ -111,7 +106,7 @@ const styles = stylex.create({
     display: 'grid',
     alignContent: 'space-between',
     gap: '1.5rem',
-    minHeight: { default: '15.5rem', [when.narrow]: 'auto' },
+    minHeight: { default: '9.5rem', [when.narrow]: 'auto' },
     padding: '1.5rem',
     minWidth: 0,
   },
@@ -134,7 +129,6 @@ const styles = stylex.create({
     outline: 'none',
     caretColor: color.blue,
   },
-  done: { color: color.mint },
   beam: {
     height: { default: 2, [when.narrow]: 32 },
     width: { default: 'auto', [when.narrow]: 2 },

@@ -3,35 +3,36 @@ import { color, when } from '@site/ui/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useState } from 'react';
 
-import { humanizeStatus, type TaskStatus } from '../../../../src/tui/tasks';
+import type { TaskStatus } from '../../../../src/tui/tasks';
 import { darkTheme } from '../../../../src/tui/theme';
-import { full, lean } from '../recorded';
+import { dueColor, dueLabel, splitTitle, statusLabel } from '../../../../src/tui/view-model';
+import { rows } from '../recorded';
 import { StatusIcon } from './icons';
 import { Section } from './section';
+import { TASKS } from './tui-tasks';
 
 const tint = (status: string) => darkTheme.status[status as TaskStatus];
-const day = (date: string) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+/** The same tasks, in the words of the terminal app. */
+const tasks = rows.map(([abbr]) => TASKS.find(({ id }) => id === abbr)!);
 
 /** One list, read by a person on one side of the line and by an agent on the other. */
 export function Split() {
   const [at, setAt] = useState(52);
   return (
-    <Section
-      title="You read it one way. Your agent reads it another."
-      text="Both ask the same command. People get a table, agents get rows with a fixed schema. Drag the line."
-    >
+    <Section title="You read it one way. Your agent reads it another.">
       <div {...stylex.props(pane.glass, styles.figure)}>
         <div {...stylex.props(styles.side, styles.human)} style={{ clipPath: `inset(0 ${100 - at}% 0 0)` }}>
           <ul {...stylex.props(styles.rows)}>
-            {full.map((task) => (
-              <li key={task.abbreviation} {...stylex.props(styles.row)}>
-                <StatusIcon status={task.status as TaskStatus} color={tint(task.status)} />
+            {tasks.map((task) => (
+              <li key={task.id} {...stylex.props(styles.row)}>
+                <StatusIcon status={task.status} color={tint(task.status)} behind={darkTheme.panel} />
                 <span {...stylex.props(styles.name)}>
-                  <span {...stylex.props(type.quiet)}>{task.abbreviation}</span> {task.name}
+                  <span {...stylex.props(type.quiet)}>{task.id}</span> {splitTitle(task.title).name}
                 </span>
-                <span {...stylex.props(styles.status)}>{humanizeStatus(task.status as TaskStatus)}</span>
-                <span {...stylex.props(type.numbers, styles.due)}>{day(task.due_date)}</span>
+                <span {...stylex.props(styles.status)}>{statusLabel(task)}</span>
+                <span {...stylex.props(type.numbers, styles.due)} style={{ color: dueColor(task, darkTheme) }}>
+                  {dueLabel(task)}
+                </span>
               </li>
             ))}
           </ul>
@@ -42,7 +43,7 @@ export function Split() {
           style={{ clipPath: `inset(0 0 0 ${at}%)` }}
         >
           <ul {...stylex.props(type.code, styles.rows)}>
-            {lean.rows.map(([abbr, status, due]) => (
+            {rows.map(([abbr, status, due]) => (
               <li key={abbr} {...stylex.props(styles.row, styles.json)}>
                 <span>
                   [<b {...stylex.props(styles.value)}>"{abbr}"</b>,
@@ -94,8 +95,8 @@ const styles = stylex.create({
   row: {
     display: 'grid',
     gridTemplateColumns: {
-      default: '1.25rem minmax(0, 1fr) 12rem 5rem',
-      [when.phone]: '1.25rem minmax(0, 1fr) 3.5rem',
+      default: '1.25rem minmax(0, 1fr) 12rem 6rem',
+      [when.phone]: '1.25rem minmax(0, 1fr) auto',
     },
     alignItems: 'center',
     gap: '0.75rem',
@@ -113,8 +114,8 @@ const styles = stylex.create({
   },
   value: { fontWeight: 480, color: '#c9d4e3' },
   name: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  status: { color: color.quiet, textTransform: 'capitalize', display: { default: 'block', [when.phone]: 'none' } },
-  due: { textAlign: 'end', color: color.quiet },
+  status: { color: color.quiet, display: { default: 'block', [when.phone]: 'none' } },
+  due: { textAlign: 'end' },
   line: {
     position: 'absolute',
     insetBlock: 0,

@@ -12,6 +12,7 @@ import { Side } from './side';
 
 interface Props {
   title: string;
+  /** For search engines and link previews. */
   summary: string;
   /** Of the headings to list beside the page. */
   headings: { id: string; label: string; level: number }[];
@@ -56,25 +57,22 @@ const url = new URL(here, Astro.site);
     <div class="frame">
       <div class="side"><Side pages={PAGES} here={here} /></div>
       <details class="menu">
-        <summary>{title}</summary>
-        <nav aria-label="Docs">
+        <summary>All pages</summary>
+        <nav aria-label="Pages">
           {PAGES.map((page) => <a href={page.href} aria-current={page.href === here ? 'page' : undefined}>{page.title}</a>)}
         </nav>
       </details>
       <main id="page">
-        <header class="title">
-          <h1>{title}</h1>
-          <p>{summary}</p>
-        </header>
+        <h1>{title}</h1>
         <article class="prose"><slot /></article>
         <div class="end">
           <p class="source">
             <a href={edit}>Edit this page</a>
             {markdown && <a href={markdown}>Read as Markdown</a>}
           </p>
-          <nav aria-label="Next page" class="next">
-            {before ? <a href={before.href}><span>Before</span>{before.title}</a> : <span />}
-            {after && <a href={after.href}><span>Next</span>{after.title}</a>}
+          <nav aria-label="Next and previous page" class="next">
+            {before && <a rel="prev" href={before.href}>{before.title}</a>}
+            {after && <a rel="next" href={after.href}>{after.title}</a>}
           </nav>
         </div>
       </main>

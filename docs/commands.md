@@ -58,7 +58,7 @@ next actions.
 
 | Command | Purpose | Typical use |
 | --- | --- | --- |
-| `ontrack` | Open the full-screen task TUI in an interactive terminal | Default human-facing experience |
+| `ontrack` | Open the full-screen task [TUI](#tui) in an interactive terminal | Opens the numbered launcher on Windows and musl Linux |
 | `ontrack welcome` | Open the interactive command launcher explicitly | Useful for scripts/aliases that pass arguments |
 | `ontrack agent list` | Index of native caller-first commands: inputs and row fields, no schemas | Offline; no credential required. `--full` adds every schema |
 | `ontrack agent describe <command>` | Read a native command's executable schema and policy | Offline; no credential required |
@@ -84,8 +84,51 @@ next actions.
 
 Running `ontrack` with no arguments opens the full-screen task TUI when stdin
 and stdout are interactive terminals. In non-interactive contexts it prints
-help and exits. Run `ontrack welcome` to open the legacy ALWAYS ONTRACK
-numbered launcher explicitly.
+help and exits.
+
+#### TUI
+
+The TUI runs on macOS and glibc Linux, on x64 and arm64. It shows your current
+units; a unit that has ended is left out.
+
+| Key | Where | What it does |
+| --- | --- | --- |
+| `Up` / `Down`, `K` / `J` | List, task | Previous or next task |
+| `Enter` | List | Open the task |
+| `Space` / `PageDown`, `PageUp` | Task | Scroll down or up |
+| `Esc` | Anywhere | Close a menu, leave the task, clear the search, then clear the unit |
+| `Tab` / `Shift+Tab` | List, task | Next or previous view |
+| `1` `2` `3` `4` | List, task | Active, Submitted, Done, All tasks |
+| `/` | List, task | Search tasks |
+| `S` | List, task | Change status |
+| `U` | List, task | Upload files |
+| `D` | List, task | Download the task sheet |
+| `R` | List, task | Download the resources |
+| `P` | List, task | Download your submission, once OnTrack has made its PDF. In the list, only for a task you have opened |
+| `Ctrl+K` | List, task | Search every task, unit and command, including the theme and signing out |
+| `Ctrl+R` | List, task | Refresh |
+| `Q` | List | Quit |
+| `Esc`, `Ctrl+R` | Sign-in | Look for a session again, such as one from another terminal |
+| `S` | Failed load | Sign in |
+| `R` / `Enter` | Failed load | Try again |
+| `Ctrl+C` | Anywhere | Quit |
+
+If you quit while a status change or an upload is on its way, `ontrack` waits for
+OnTrack to answer and prints what did not go through. `Ctrl+C` stops the wait.
+
+The theme follows the background of the terminal until you choose one in
+`Ctrl+K`.
+
+At startup the TUI asks the terminal whether it draws kitty graphics. If it
+does, as kitty, Ghostty and iTerm2 do, the TUI is drawn in pixels. Every other
+terminal gets the same screens and keys as text. Inside tmux, pixels need
+`set -g allow-passthrough on` in `tmux.conf`. `PIXEL_RENDERER=cells` forces
+text.
+
+#### Numbered launcher
+
+`ontrack` opens it on Windows, on musl Linux and with `TERM=dumb`.
+`ontrack welcome` opens it anywhere.
 
 Launcher actions include guided task selection:
 

@@ -37,20 +37,12 @@
     display: none;
   }
 
-  .title h1 {
+  main > h1 {
     font-size: clamp(2.25rem, 1.6rem + 2.4vw, 3.25rem);
     font-weight: 620;
     line-height: 1.05;
     letter-spacing: -0.04em;
   }
-  .title p {
-    margin-top: 0.875rem;
-    font-size: 1.1875rem;
-    line-height: 1.5;
-    letter-spacing: -0.012em;
-    color: var(--color-text-secondary);
-  }
-
   .prose {
     margin-top: 2.5rem;
     line-height: 1.65;
@@ -253,19 +245,24 @@
     margin-top: 2rem;
   }
   .next a {
-    display: grid;
     font-size: 1.1875rem;
     font-weight: 580;
     letter-spacing: -0.02em;
   }
-  .next a:last-child:not(:first-child) {
+  .next a::before,
+  .next a::after {
+    font-weight: 450;
+    color: var(--color-text-secondary);
+  }
+  .next [rel='prev']::before {
+    content: '← ' / '';
+  }
+  .next [rel='next'] {
+    margin-inline-start: auto;
     text-align: end;
   }
-  .next a span {
-    font-size: 0.875rem;
-    font-weight: 480;
-    letter-spacing: 0;
-    color: var(--color-text-secondary);
+  .next [rel='next']::after {
+    content: ' →' / '';
   }
   @media (hover: hover) {
     .source a:hover {
