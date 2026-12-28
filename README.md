@@ -30,11 +30,8 @@
   <a href="./README.zh-CN.md">简体中文</a> · <a href="docs/authentication.md">Authentication</a> · <a href="docs/agent-usage.md">Agent usage</a> · <a href="docs/commands.md">Commands</a> · <a href="docs/workflows.md">Workflows</a> · <a href="docs/troubleshooting.md">Troubleshooting</a> · <a href="docs/development.md">Development</a>
 </p>
 
-`ontrack-cli` turns common Monash OnTrack workflows into a single command
-surface (`ontrack <command>`), targeting the Monash OnTrack API by default
-(`https://ontrack.infotech.monash.edu/api`). The primary interface is a
-versioned, schema-discoverable Agent protocol; human tables and the interactive
-launcher remain available over the same execution engine.
+OnTrack knows what's due and what your tutor said. Now your terminal does too,
+and so does your agent.
 
 ## What it does
 
@@ -254,7 +251,7 @@ and the public-page probe.
 
 | Variable | Purpose | Notes |
 | --- | --- | --- |
-| `ONTRACK_BASE_URL` | Override the default API base URL | Defaults to Monash OnTrack API |
+| `ONTRACK_BASE_URL` | Override the default API base URL | Defaults to `https://ontrack.infotech.monash.edu/api` |
 | `ONTRACK_RELAY_URL` | Override the pairing-relay base URL | Set empty to disable pairing; https required except loopback |
 | `ONTRACK_BROWSER_PATH` | Set the Chromium-family browser executable path for SSO automation | Used unless the explicit Lightpanda experiment is enabled |
 | `ONTRACK_BROWSER` | Set to `lightpanda` only with the two Lightpanda gates below | Credential-free compatibility spike; real login fails closed |

@@ -30,10 +30,7 @@
   <a href="./README.md">English</a> · <a href="docs/authentication.md">认证</a> · <a href="docs/agent-usage.md">Agent 使用</a> · <a href="docs/commands.md">命令</a> · <a href="docs/workflows.md">工作流</a> · <a href="docs/troubleshooting.md">故障排查</a> · <a href="docs/development.md">开发</a>
 </p>
 
-`ontrack-cli` 把 Monash OnTrack 中常见的登录、查看任务、跟踪反馈、下载 PDF、上传
-submission 等操作统一到一个命令面（`ontrack <command>`），默认面向 Monash OnTrack
-站点（`https://ontrack.infotech.monash.edu/api`）。主要接口是版本化、可发现 Schema
-的 Agent 协议；人类表格与交互启动器继续复用同一执行引擎。
+DDL 和导师的反馈都在 OnTrack 里。现在打开终端就能看到，也可以让 Agent 替你盯着。
 
 ## 功能概览
 
@@ -243,7 +240,7 @@ Lightpanda 是显式、仅本地、无凭证的实验；闸门条件与公开页
 
 | 环境变量 | 作用 | 备注 |
 | --- | --- | --- |
-| `ONTRACK_BASE_URL` | 覆盖默认 API base URL | 默认值为 Monash OnTrack API |
+| `ONTRACK_BASE_URL` | 覆盖默认 API base URL | 默认值为 `https://ontrack.infotech.monash.edu/api` |
 | `ONTRACK_RELAY_URL` | 覆盖配对中继 base URL | 置空则完全禁用配对；除 loopback 外要求 https |
 | `ONTRACK_BROWSER_PATH` | 指定 SSO 自动化使用的 Chromium 系浏览器可执行文件 | 未启用 Lightpanda 实验时使用 |
 | `ONTRACK_BROWSER` | 仅在同时满足两道 Lightpanda 闸门时设为 `lightpanda` | 无凭证兼容性 spike；真实登录 fail closed |
