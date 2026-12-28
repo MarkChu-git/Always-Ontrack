@@ -48,8 +48,7 @@ submission 等操作统一到一个命令面（`ontrack <command>`），默认�
 
 ## 安装
 
-运行环境:HTTP CLI 需要 Bun `1.3.14+`（实验性 Lightpanda provider 额外
-要求 Bun `1.4.0+`）；macOS / Linux / Windows（Lightpanda spike 目前仅限
+运行环境:HTTP CLI 需要 Bun `1.5.0+`；macOS / Linux / Windows（Lightpanda spike 目前仅限
 macOS/Linux——在实现可执行文件 ACL 校验前，Windows 一律 fail closed）；需要手动安装
 经过审核的浏览器 runtime 时，请保证网络可用。
 

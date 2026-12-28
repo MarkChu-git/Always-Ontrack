@@ -21,6 +21,7 @@
   "scripts": {
     "build": "bun run clean && tsc -p tsconfig.json && bun run build:tui && bun -e \"import { chmod } from 'node:fs/promises'; await chmod('dist/cli.js', 0o755)\"",
     "build:tui": "bun build src/tui/index.tsx --target=bun --packages=external --outfile=dist/tui/index.js",
+    "build:native": "bun run build && bun scripts/build-native.ts",
     "dev": "bun src/cli.ts",
     "tui": "bun src/tui/index.tsx",
     "test:tui": "bun scripts/smoke-tui.tsx",
@@ -31,6 +32,7 @@
     "verify": "bun run skills:check && bun run typecheck && bun run typecheck:tui && bun run test:coverage && bun run test:tui && bun run build && bun run smoke:dist && bun run package:verify",
     "verify:graph": "bun run gitnexus:analyze && bun run gitnexus:status && bun run gitnexus:check && bun run gitnexus:mcp:check",
     "smoke:dist": "bun scripts/smoke-dist.ts",
+    "smoke:native": "bun scripts/smoke-native.ts",
     "package:verify": "bun scripts/pack-and-verify.ts",
     "audit:check": "bun scripts/check-audit.ts",
     "typecheck": "tsc --noEmit",
@@ -81,9 +83,9 @@
     "prepare": "bun run build"
   },
   "engines": {
-    "bun": ">=1.3.14"
+    "bun": ">=1.5.0"
   },
-  "packageManager": "bun@1.3.14",
+  "packageManager": "bun@1.5.0",
   "devDependencies": {
     "@types/node": "^26.6.3",
     "@types/react": "^19.3.0",

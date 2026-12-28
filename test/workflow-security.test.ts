@@ -92,7 +92,7 @@ async function writeFakeCommands(
 test('CI never uploads an unverified package from a failed job', async () => {
   const workflow = await readFile(new URL('ci.yml', workflowRoot), 'utf8');
   const upload = 'uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a';
-  assert.equal(workflow.split(upload).length, 3);
+  assert.equal(workflow.split(upload).length, 4);
 
   const testJob = jobBlock(workflow, 'test');
   assert.match(testJob, /upload-artifact[\s\S]*if: always\(\)[\s\S]*coverage\/lcov\.info/);
@@ -101,6 +101,10 @@ test('CI never uploads an unverified package from a failed job', async () => {
   const packageJob = jobBlock(workflow, 'package');
   assert.match(packageJob, /artifacts\/\*\.tgz[\s\S]*if-no-files-found: error/);
   assert.doesNotMatch(packageJob, /if: always\(\)/);
+
+  const nativeJob = jobBlock(workflow, 'native');
+  assert.match(nativeJob, /smoke:native[\s\S]*path: native\/[\s\S]*if-no-files-found: error/);
+  assert.doesNotMatch(nativeJob, /if: always\(\)/);
 });
 
 test('release validates the exact single draft asset before reuse and publication', async () => {

@@ -111,6 +111,17 @@ function jsonSchemaForFields(
   };
 }
 
+type JsonSchema = Readonly<Record<string, unknown>>;
+type SchemaSource = JsonSchema | z.ZodType;
+
+/**
+ * Zod schemas convert on first read: converting all of them costs about 15 ms,
+ * which every invocation would pay and only schema output needs.
+ */
+function readSchema(source: SchemaSource | undefined): JsonSchema | undefined {
+  return source instanceof z.ZodType ? (z.toJSONSchema(source) as JsonSchema) : source;
+}
+
 function spec(options: {
   path: string;
   description: string;
@@ -121,11 +132,13 @@ function spec(options: {
   idempotency?: AgentCommandSpec['idempotency'];
   streaming?: boolean;
   fields?: Readonly<Record<string, CommandInputField>>;
-  inputSchema?: Readonly<Record<string, unknown>>;
-  outputSchema?: Readonly<Record<string, unknown>>;
+  inputSchema?: SchemaSource;
+  outputSchema?: SchemaSource;
 }): AgentCommandSpec {
   const fields = options.fields ?? {};
   const risk = options.risk ?? 'read';
+  let inputSchema: JsonSchema | undefined;
+  let outputSchema: JsonSchema | undefined;
   return {
     path: options.path,
     description: options.description,
@@ -137,8 +150,14 @@ function spec(options: {
       options.idempotency ?? (risk === 'write' ? 'unknown_outcome_guarded' : 'not_applicable'),
     streaming: options.streaming ?? false,
     input_fields: fields,
-    input_schema: options.inputSchema ?? jsonSchemaForFields(fields),
-    output_schema: options.outputSchema ?? { type: ['object', 'array', 'null'] },
+    get input_schema() {
+      return (inputSchema ??= readSchema(options.inputSchema) ?? jsonSchemaForFields(fields));
+    },
+    get output_schema() {
+      return (outputSchema ??= readSchema(options.outputSchema) ?? {
+        type: ['object', 'array', 'null'],
+      });
+    },
   };
 }
 
@@ -290,10 +309,8 @@ export const AGENT_COMMAND_SPECS: readonly AgentCommandSpec[] = [
   spec({
     path: 'projects.list',
     description: 'List the safe project directory for Agent discovery.',
-    inputSchema: z.toJSONSchema(agentProjectsListInputSchema) as Readonly<Record<string, unknown>>,
-    outputSchema: z.toJSONSchema(agentProjectsListOutputSchema) as Readonly<
-      Record<string, unknown>
-    >,
+    inputSchema: agentProjectsListInputSchema,
+    outputSchema: agentProjectsListOutputSchema,
   }),
   spec({
     path: 'project.show',
@@ -314,8 +331,8 @@ export const AGENT_COMMAND_SPECS: readonly AgentCommandSpec[] = [
         maximum: Number.MAX_SAFE_INTEGER,
       }),
     },
-    inputSchema: z.toJSONSchema(agentUnitShowInputSchema) as Readonly<Record<string, unknown>>,
-    outputSchema: z.toJSONSchema(agentUnitShowOutputSchema) as Readonly<Record<string, unknown>>,
+    inputSchema: agentUnitShowInputSchema,
+    outputSchema: agentUnitShowOutputSchema,
   }),
   spec({
     path: 'unit.tasks',
@@ -335,12 +352,8 @@ export const AGENT_COMMAND_SPECS: readonly AgentCommandSpec[] = [
         maximum: Number.MAX_SAFE_INTEGER,
       }),
     },
-    inputSchema: z.toJSONSchema(agentTutorialsStatusInputSchema) as Readonly<
-      Record<string, unknown>
-    >,
-    outputSchema: z.toJSONSchema(agentTutorialsStatusOutputSchema) as Readonly<
-      Record<string, unknown>
-    >,
+    inputSchema: agentTutorialsStatusInputSchema,
+    outputSchema: agentTutorialsStatusOutputSchema,
   }),
   spec({
     path: 'tasks.list',
@@ -360,8 +373,8 @@ export const AGENT_COMMAND_SPECS: readonly AgentCommandSpec[] = [
         pattern: AGENT_NONEMPTY_SAFE_TEXT_PATTERN,
       }),
     },
-    inputSchema: z.toJSONSchema(agentTasksListInputSchema) as Readonly<Record<string, unknown>>,
-    outputSchema: z.toJSONSchema(agentTasksListOutputSchema) as Readonly<Record<string, unknown>>,
+    inputSchema: agentTasksListInputSchema,
+    outputSchema: agentTasksListOutputSchema,
   }),
   spec({ path: 'doctor', description: 'Run read-only environment and API diagnostics.' }),
   spec({
@@ -413,8 +426,8 @@ export const AGENT_COMMAND_SPECS: readonly AgentCommandSpec[] = [
       }),
       include_beyond_target: booleanField('--include-beyond-target'),
     },
-    inputSchema: z.toJSONSchema(agentPlanShowInputSchema) as Readonly<Record<string, unknown>>,
-    outputSchema: z.toJSONSchema(agentPlanShowOutputSchema) as Readonly<Record<string, unknown>>,
+    inputSchema: agentPlanShowInputSchema,
+    outputSchema: agentPlanShowOutputSchema,
   }),
   spec({
     path: 'plan.set_dates',
@@ -445,9 +458,7 @@ export const AGENT_COMMAND_SPECS: readonly AgentCommandSpec[] = [
     description: "Read one task's bounded, person-free feedback timeline.",
     fields: singleTaskReadFields,
     inputSchema: singleTaskReadInputSchema,
-    outputSchema: z.toJSONSchema(agentFeedbackListOutputSchema) as Readonly<
-      Record<string, unknown>
-    >,
+    outputSchema: agentFeedbackListOutputSchema,
   }),
   spec({
     path: 'feedback.watch',
@@ -455,9 +466,7 @@ export const AGENT_COMMAND_SPECS: readonly AgentCommandSpec[] = [
     streaming: true,
     fields: feedbackWatchFields,
     inputSchema: feedbackWatchInputSchema,
-    outputSchema: z.toJSONSchema(agentFeedbackWatchFrameSchema) as Readonly<
-      Record<string, unknown>
-    >,
+    outputSchema: agentFeedbackWatchFrameSchema,
   }),
   spec({
     path: 'pdf.task',
@@ -482,9 +491,7 @@ export const AGENT_COMMAND_SPECS: readonly AgentCommandSpec[] = [
     description: 'Read submission lifecycle status.',
     fields: singleTaskReadFields,
     inputSchema: singleTaskReadInputSchema,
-    outputSchema: z.toJSONSchema(agentSubmissionStatusOutputSchema) as Readonly<
-      Record<string, unknown>
-    >,
+    outputSchema: agentSubmissionStatusOutputSchema,
   }),
   spec({
     path: 'submission.upload',
@@ -519,7 +526,7 @@ export const AGENT_COMMAND_SPECS: readonly AgentCommandSpec[] = [
     description: 'Stream typed task status, Plan Date, and feedback changes.',
     streaming: true,
     fields: watchFields,
-    outputSchema: z.toJSONSchema(agentWatchFrameSchema) as Readonly<Record<string, unknown>>,
+    outputSchema: agentWatchFrameSchema,
   }),
 ];
 

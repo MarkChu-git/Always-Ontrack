@@ -76,6 +76,12 @@ export function projectMatchesScope(
   return true;
 }
 
+function distinctUnitIds(projects: readonly ProjectSummary[]): number[] {
+  return [
+    ...new Set(projects.map(projectUnitId).filter((id): id is number => typeof id === 'number')),
+  ];
+}
+
 function settleMetadataReads<T>(
   tasks: readonly (() => Promise<T>)[],
   agentTransport: boolean,
@@ -127,18 +133,35 @@ export async function loadProjectsWithTaskMetadata(
     return [];
   }
 
-  // Step 2: enrich with project details when accessible (fallback to overview on failure).
-  const detailedResults: PromiseSettledResult<ProjectSummary>[] = directAgentProject
-    ? [{ status: 'fulfilled', value: directAgentProject }]
-    : await settleMetadataReads(
-        scopedOverview.map(
-          (project) => () =>
-            options.agentTransport
-              ? api.getProjectForAgent(session, project.id)
-              : api.getProject(session, project.id),
-        ),
-        options.agentTransport ?? false,
+  const readUnit = (unitId: number) => (): Promise<UnitSummary> =>
+    options.agentTransport ? api.getUnitForAgent(session, unitId) : api.getUnit(session, unitId);
+
+  // Step 2: read project details (fallback to overview on failure) and, in the
+  // same round trip, the units the overview already names. One combined batch
+  // keeps the Agent transport under its concurrency ceiling.
+  const detailReads: (() => Promise<ProjectSummary>)[] = directAgentProject
+    ? [() => Promise.resolve(directAgentProject)]
+    : scopedOverview.map(
+        (project) => () =>
+          options.agentTransport
+            ? api.getProjectForAgent(session, project.id)
+            : api.getProject(session, project.id),
       );
+  const overviewUnitIds = distinctUnitIds(scopedOverview);
+  const firstReads = await settleMetadataReads<ProjectSummary | UnitSummary>(
+    [...detailReads, ...overviewUnitIds.map(readUnit)],
+    options.agentTransport ?? false,
+  );
+  const detailedResults = firstReads.slice(
+    0,
+    detailReads.length,
+  ) as PromiseSettledResult<ProjectSummary>[];
+  const unitReads = new Map(
+    overviewUnitIds.map((unitId, index) => [
+      unitId,
+      firstReads[detailReads.length + index] as PromiseSettledResult<UnitSummary>,
+    ]),
+  );
 
   const projects: ProjectSummary[] = [];
   for (let index = 0; index < detailedResults.length; index += 1) {
@@ -159,24 +182,16 @@ export async function loadProjectsWithTaskMetadata(
     projects.push(scopedOverview[index]);
   }
 
-  // Step 3: enrich with unit task-definition metadata to recover missing task fields.
-  const unitIds = [
-    ...new Set(
-      projects
-        .map((project) => projectUnitId(project))
-        .filter((id): id is number => typeof id === 'number'),
-    ),
-  ];
-
-  const unitResults = await settleMetadataReads(
-    unitIds.map(
-      (unitId) => () =>
-        options.agentTransport
-          ? api.getUnitForAgent(session, unitId)
-          : api.getUnit(session, unitId),
-    ),
+  // Step 3: read the units only a project detail names, then use the unit
+  // task-definition metadata to recover missing task fields.
+  const unitIds = distinctUnitIds(projects);
+  const lateUnitIds = unitIds.filter((unitId) => !unitReads.has(unitId));
+  const lateReads = await settleMetadataReads(
+    lateUnitIds.map(readUnit),
     options.agentTransport ?? false,
   );
+  lateUnitIds.forEach((unitId, index) => unitReads.set(unitId, lateReads[index]!));
+  const unitResults = unitIds.map((unitId) => unitReads.get(unitId)!);
 
   const unitMap = new Map<number, UnitSummary>();
   const unitDefinitionMap = new Map<number, Map<number, TaskDefinitionSummary>>();

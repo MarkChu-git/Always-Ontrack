@@ -50,11 +50,11 @@ export function distSmokeEnvironment(home: string): Record<string, string> {
 }
 
 async function runCli(
-  cliPath: string,
+  command: readonly string[],
   args: readonly string[],
   env: Record<string, string>,
 ): Promise<string> {
-  const child = Bun.spawn([process.execPath, cliPath, ...args], {
+  const child = Bun.spawn([...command, ...args], {
     env,
     stdout: 'pipe',
     stderr: 'pipe',
@@ -72,6 +72,21 @@ async function runCli(
   return stdout;
 }
 
+/** Run the offline checks against one CLI command line; resolves to the names of the passed checks. */
+export async function smokeCli(command: readonly string[], home: string): Promise<string[]> {
+  const env = distSmokeEnvironment(home);
+  const passed: string[] = [];
+  for (const check of cliChecks) {
+    // One CLI process at a time keeps a failure's stderr readable.
+    const stdout = await runCli(command, check.args, env);
+    if (check.accepts && !check.accepts(stdout)) {
+      throw new Error(`dist smoke "${check.name}" printed unexpected output`);
+    }
+    passed.push(check.name);
+  }
+  return passed;
+}
+
 /** Run the offline checks against a built CLI; resolves to the names of the passed checks. */
 export async function smokeDist(paths: DistPaths): Promise<string[]> {
   const tuiBundle = await stat(paths.tuiPath).catch(() => undefined);
@@ -80,17 +95,7 @@ export async function smokeDist(paths: DistPaths): Promise<string[]> {
   }
   const home = await mkdtemp(join(tmpdir(), 'ontrack-dist-smoke-'));
   try {
-    const env = distSmokeEnvironment(home);
-    const passed = ['tui bundle'];
-    for (const check of cliChecks) {
-      // One CLI process at a time keeps a failure's stderr readable.
-      const stdout = await runCli(paths.cliPath, check.args, env);
-      if (check.accepts && !check.accepts(stdout)) {
-        throw new Error(`dist smoke "${check.name}" printed unexpected output`);
-      }
-      passed.push(check.name);
-    }
-    return passed;
+    return ['tui bundle', ...(await smokeCli([process.execPath, paths.cliPath], home))];
   } finally {
     await rm(home, { recursive: true, force: true });
   }

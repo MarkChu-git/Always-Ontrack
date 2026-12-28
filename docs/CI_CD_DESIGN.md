@@ -4,7 +4,7 @@
 
 ## 1. 范围与目标
 
-OnTrack CLI 是用 Bun 1.3.14 构建、发布到 npm 的 TypeScript CLI。从 2.5.0 起它只有 `ontrack` 一个可执行入口。它不是部署到服务器的服务，所以这里的 CD 指：可复现地构建唯一一个 npm tarball，作为 GitHub Release asset 保存，并在 `release` Environment 审批后通过 OIDC 发布到 npm。
+OnTrack CLI 是用 Bun 1.5.0 构建、发布到 npm 的 TypeScript CLI。从 2.5.0 起它只有 `ontrack` 一个可执行入口。它不是部署到服务器的服务，所以这里的 CD 指：可复现地构建唯一一个 npm tarball，作为 GitHub Release asset 保存，并在 `release` Environment 审批后通过 OIDC 发布到 npm。
 
 2026-10-09 与维护者确认了四个目标：
 
@@ -17,7 +17,7 @@ OnTrack CLI 是用 Bun 1.3.14 构建、发布到 npm 的 TypeScript CLI。从 2.
 
 | 项目 | 事实 | 对设计的影响 |
 | --- | --- | --- |
-| 运行时 | `packageManager: bun@1.3.14`，`engines.bun: >=1.3.14` | CI 与 release 固定在最低支持版本 Bun 1.3.14 |
+| 运行时 | `packageManager: bun@1.5.0`，`engines.bun: >=1.5.0`（2026-12-28 由维护者决定从 1.3.14 提高） | CI 与 release 固定在最低支持版本 Bun 1.5.0 |
 | Node | GitNexus 的 LadybugDB 需要 Node ≥22；npm Trusted Publishing 需要 npm ≥11.5.1；TypeScript 7 的 `tsc` 启动器是 `#!/usr/bin/env node` 脚本 | 运行 `tsc` 的 job 与 GitNexus job 安装 Node 24.21.0（2026-09-07 发布）；不装就会用 runner 镜像自带的 Node |
 | GitNexus | 全局安装 1.6.9，registry 隔离在 `.gitnexus-home/` | 只在 `graph` job 安装，单独缓存 |
 | CI 基线 | 单个串行 job。2026-10-08 的三次运行：setup 约 15 秒，GitNexus 21–22 秒，test 与 coverage 54–64 秒，TUI smoke 26 秒，合计约 2 分 15 秒 | 并行拆分后，关键路径是 test 与 coverage |
@@ -150,7 +150,7 @@ OnTrack CLI 是用 Bun 1.3.14 构建、发布到 npm 的 TypeScript CLI。从 2.
 | osv-scanner | 与 `bun audit` 重复；对比式审计已经解决了 PR 被卡住的问题 |
 | Semgrep 策略规则 | 没有组织级规则 |
 | `codeql.yml` | default setup 已经作为门禁写在 ruleset 里 |
-| 升级到 Bun 1.4 | `engines.bun >=1.3.14` 是对用户的承诺，CI 固定在最低支持版本；提高下限要单独决定 |
+| 在 release 里分发原生可执行文件 | `bun compile` 不能交叉编译，且在 Bun 1.5 里仍标为 experimental；CI 先在三个系统上构建并冒烟，是否分发单独决定 |
 | 升级 GitNexus 1.6.9 | 牵涉 skills 同步检查与索引的存储格式，单独处理 |
 | 测试分片 | Bun 的 LCOV 要合并后才能计算覆盖率；`test/e2e.test.ts` 里 7 个用例各等待约 2 秒，先优化这些等待更划算 |
 
