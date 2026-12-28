@@ -22,6 +22,24 @@ Compiled output is written to:
 dist/
 ```
 
+### Build a native executable
+
+```bash
+bun run build:native   # native/ontrack, or native/ontrack.exe on Windows
+bun run smoke:native   # starts it offline, including the TUI
+```
+
+`build:native` compiles the CLI ahead of time with `bun compile`. The result is
+one executable of about 140 MB that needs neither Bun nor `node_modules`, and
+starts several times faster than `dist/cli.js`. It runs only on the operating
+system and architecture that built it. CI builds one per system and keeps it as
+a workflow artifact for three days; releases and npm still ship `dist/` only.
+Bun 1.5 marks ahead-of-time compilation as experimental.
+
+Unlike `dist/cli.js`, which Bun runs, the executable does not read `.env` or
+`bunfig.toml` from the current directory. Set `ONTRACK_*` variables in the
+environment.
+
 ### Run tests
 
 ```bash
@@ -104,7 +122,7 @@ Validation tiers. CI and the release workflow run these same scripts:
 
 ```bash
 bun run verify:fast   # after each change: both typechecks and the test suite
-bun run verify        # before a release: every CI gate except GitNexus, the audit and the workflow scanners
+bun run verify        # before a release: skill lock, types, tests, coverage, TUI, build and package
 bun run verify:graph  # GitNexus graph checks; needs the global GitNexus 1.6.9
 bun run audit:check   # full dependency audit; --base <commit> fails only on new advisories
 ```
@@ -126,7 +144,7 @@ skip the wait). Versions already in `bun.lock` install as usual.
 
 A security fix younger than a week goes into `minimumReleaseAgeExcludes` in
 `bunfig.toml` until it is a week old. Verify a changed lockfile with Bun
-1.3.14, the version CI pins.
+1.5.0, the version CI pins.
 
 ## Coverage thresholds
 
@@ -139,8 +157,8 @@ are 80% lines and 80% functions.
 
 Lightpanda is an explicit, local-only, credential-free experiment. It is enabled only when all
 of the following are true: `ONTRACK_BROWSER=lightpanda`,
-`ONTRACK_EXPERIMENTAL_LIGHTPANDA=1`, an absolute
-`ONTRACK_LIGHTPANDA_PATH`, and Bun `1.4.0+`. The provider starts a local
+`ONTRACK_EXPERIMENTAL_LIGHTPANDA=1`, and an absolute
+`ONTRACK_LIGHTPANDA_PATH`. The provider starts a local
 Lightpanda process with a minimal environment and an OS-assigned loopback CDP
 endpoint. It validates both the reviewed executable and the returned endpoint
 before connecting. Compatibility work has a hard end-to-end deadline; an

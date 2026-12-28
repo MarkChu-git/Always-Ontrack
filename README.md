@@ -46,8 +46,7 @@ and so does your agent.
 
 ## Installation
 
-Requirements: Bun `1.3.14+` (the experimental Lightpanda provider additionally
-requires Bun `1.4.0+`); macOS, Linux, or Windows (the Lightpanda spike is
+Requirements: Bun `1.5.0+`; macOS, Linux, or Windows (the Lightpanda spike is
 currently limited to macOS/Linux — Windows fails closed until executable ACL
 validation is implemented); network access when you choose to install a reviewed
 browser runtime manually.

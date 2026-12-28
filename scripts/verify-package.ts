@@ -291,17 +291,27 @@ function validateTuiSmokeResult(
   return capture.output;
 }
 
-export async function verifyInstalledTui(
+export function verifyInstalledTui(
   cliPath: string,
   packageRoot: string,
+  configRoot: string,
+  options: TuiSmokeOptions = {},
+): Promise<string> {
+  return verifyTui([process.execPath, cliPath], packageRoot, configRoot, options);
+}
+
+/** Start a no-argument CLI in a terminal, wait for the TUI to render, and interrupt it. */
+export async function verifyTui(
+  command: readonly string[],
+  cwd: string,
   configRoot: string,
   options: TuiSmokeOptions = {},
 ): Promise<string> {
   const settings = resolveTuiSmokeSettings(options);
   const capture = createTuiCapture(settings.outputLimit);
   let exited = false;
-  const child = Bun.spawn([process.execPath, cliPath], {
-    cwd: packageRoot,
+  const child = Bun.spawn([...command], {
+    cwd,
     env: tuiSmokeEnvironment(configRoot),
     terminal: capture.terminal,
   });

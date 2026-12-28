@@ -4,7 +4,7 @@
 
 ## 1. 范围与目标
 
-OnTrack CLI 是用 Bun 1.3.14 构建、发布到 npm 的 TypeScript CLI。从 2.5.0 起它只有 `ontrack` 一个可执行入口。它不是部署到服务器的服务，所以这里的 CD 指：可复现地构建唯一一个 npm tarball，作为 GitHub Release asset 保存，并在 `release` Environment 审批后通过 OIDC 发布到 npm。
+OnTrack CLI 是用 Bun 1.5.0 构建、发布到 npm 的 TypeScript CLI。从 2.5.0 起它只有 `ontrack` 一个可执行入口。它不是部署到服务器的服务，所以这里的 CD 指：可复现地构建唯一一个 npm tarball，作为 GitHub Release asset 保存，并在 `release` Environment 审批后通过 OIDC 发布到 npm。
 
 2026-10-09 与维护者确认了四个目标：
 
@@ -17,7 +17,7 @@ OnTrack CLI 是用 Bun 1.3.14 构建、发布到 npm 的 TypeScript CLI。从 2.
 
 | 项目 | 事实 | 对设计的影响 |
 | --- | --- | --- |
-| 运行时 | `packageManager: bun@1.3.14`，`engines.bun: >=1.3.14` | CI 与 release 固定在最低支持版本 Bun 1.3.14 |
+| 运行时 | `packageManager: bun@1.5.0`，`engines.bun: >=1.5.0`（2026-12-28 由维护者决定从 1.3.14 提高） | CI 与 release 固定在最低支持版本 Bun 1.5.0 |
 | Node | GitNexus 的 LadybugDB 需要 Node ≥22；npm Trusted Publishing 需要 npm ≥11.5.1；TypeScript 7 的 `tsc` 启动器是 `#!/usr/bin/env node` 脚本 | 运行 `tsc` 的 job 与 GitNexus job 安装 Node 24.21.0（2026-09-07 发布）；不装就会用 runner 镜像自带的 Node |
 | GitNexus | 全局安装 1.6.9，registry 隔离在 `.gitnexus-home/` | 只在 `graph` job 安装，单独缓存 |
 | CI 基线 | 单个串行 job。2026-10-08 的三次运行：setup 约 15 秒，GitNexus 21–22 秒，test 与 coverage 54–64 秒，TUI smoke 26 秒，合计约 2 分 15 秒 | 并行拆分后，关键路径是 test 与 coverage |
@@ -39,6 +39,7 @@ OnTrack CLI 是用 Bun 1.3.14 构建、发布到 npm 的 TypeScript CLI。从 2.
 | `verify:fast` | `typecheck`、`typecheck:tui`、`bun test` | 开发者每次改动后 |
 | `verify` | `skills:check`、`typecheck`、`typecheck:tui`、`test:coverage`、`test:tui`、`build`、`smoke:dist`、`package:verify` | 发布前在本机运行；release job |
 | `smoke:dist` | `scripts/smoke-dist.ts`：检查构建产物的 `--help`、TUI bundle 是否存在、`schema auth.method` 与 `capabilities` 的 agent-json 输出 | CI 的 `package` job；`verify` |
+| `build:native`、`smoke:native` | 用 `bun compile` 把 `dist/cli.js` 编译成 `native/` 下的可执行文件；把它复制到空目录，检查 Agent 输出与 TUI | CI 的 `native` job |
 | `package:verify` | `scripts/pack-and-verify.ts`：运行 `bun pm pack --ignore-scripts` 后用 `verify-package.ts` 校验。设置了 `PACKAGE_OUTPUT_DIR` 就把 tgz 留在该目录（必须在包根目录之内，CI 与 release 用 `artifacts`），否则用临时目录并在结束后删除 | CI 的 `package` job；`verify`；release |
 | `verify:graph` | `gitnexus:analyze`、`gitnexus:status`、`gitnexus:check`、`gitnexus:mcp:check` | CI 的 `graph` job；release |
 | `audit:check` | `scripts/check-audit.ts`，见 §5 | CI 的 `audit` job；release |
@@ -58,6 +59,7 @@ OnTrack CLI 是用 Bun 1.3.14 构建、发布到 npm 的 TypeScript CLI。从 2.
 | `test` | 安装 Node 与依赖 → `typecheck` 与 `typecheck:tui` → `test:coverage` → 上传 coverage | 关键路径；coverage 在失败时也上传（`if: always()`） |
 | `tui` | 安装依赖 → `test:tui` | |
 | `package` | 安装 Node 与依赖 → `build` → `smoke:dist` → `package:verify`（`PACKAGE_OUTPUT_DIR=artifacts`）→ 上传 tgz | tgz 只在成功时上传，并设置 `if-no-files-found: error` |
+| `native` | 在 Ubuntu、macOS、Windows 上各自安装 Node 与依赖 → `build:native` → `smoke:native` → 上传可执行文件 | `bun compile` 不能交叉编译；只在冒烟成功后上传 |
 | `graph` | 安装 Node 与依赖 → 全局 GitNexus 1.6.9 → `verify:graph` | 唯一使用 Bun 缓存的 job；需要完整 git 历史 |
 | `audit` | `audit:check`：PR 与 merge queue 用 `--base`，其它事件做全量审计 | 需要完整 git 历史，才能取出 base commit 的 lockfile；不需要安装依赖 |
 | `hygiene` | `skills:check` → 安装锁定版本的 actionlint 与 zizmor → `actionlint` → `zizmor` → `shellcheck` | 不需要安装依赖；见 §6 |
@@ -122,7 +124,7 @@ OnTrack CLI 是用 Bun 1.3.14 构建、发布到 npm 的 TypeScript CLI。从 2.
 
 - PR 与 master 的 CI 没有任何 secret、写权限或 `id-token: write`，也不使用 `pull_request_target`。
 - 写权限只出现在 release 的三个 job：`create-draft-release`（contents、id-token、attestations）、`publish-npm`（id-token，`release` Environment）、`verify-registry-and-publish-release`（contents，`release` Environment）。
-- artifact 保留期：CI 的 coverage 与 tgz 为 14 天，release 的 tgz 为 30 天；GitHub Release asset 是长期记录。不上传 `node_modules`、Bun home、cookie、session、浏览器 profile、下载的文件或 `.env`。
+- artifact 保留期：CI 的 coverage 与 tgz 为 14 天，原生可执行文件为 3 天，release 的 tgz 为 30 天；GitHub Release asset 是长期记录。不上传 `node_modules`、Bun home、cookie、session、浏览器 profile、下载的文件或 `.env`。
 - 真实 OnTrack 账号只用于维护者在本机运行的只读 `smoke:real`，从不进入 GitHub Actions。
 
 ## 10. 失败时怎么处理
@@ -150,7 +152,7 @@ OnTrack CLI 是用 Bun 1.3.14 构建、发布到 npm 的 TypeScript CLI。从 2.
 | osv-scanner | 与 `bun audit` 重复；对比式审计已经解决了 PR 被卡住的问题 |
 | Semgrep 策略规则 | 没有组织级规则 |
 | `codeql.yml` | default setup 已经作为门禁写在 ruleset 里 |
-| 升级到 Bun 1.4 | `engines.bun >=1.3.14` 是对用户的承诺，CI 固定在最低支持版本；提高下限要单独决定 |
+| 在 release 里分发原生可执行文件 | `bun compile` 不能交叉编译，且在 Bun 1.5 里仍标为 experimental；CI 先在三个系统上构建并冒烟，是否分发单独决定 |
 | 升级 GitNexus 1.6.9 | 牵涉 skills 同步检查与索引的存储格式，单独处理 |
 | 测试分片 | Bun 的 LCOV 要合并后才能计算覆盖率；`test/e2e.test.ts` 里 7 个用例各等待约 2 秒，先优化这些等待更划算 |
 

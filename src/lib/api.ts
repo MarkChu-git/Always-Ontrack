@@ -917,8 +917,8 @@ export class OnTrackApiClient {
   }
 
   /** Fetch a single unit, often used to resolve task definition metadata. */
-  getUnit(session: SessionData, unitId: number): Promise<UnitSummary> {
-    return this.getUnitWithLimit(session, unitId);
+  getUnit(session: SessionData, unitId: number, signal?: AbortSignal): Promise<UnitSummary> {
+    return this.getUnitWithLimit(session, unitId, undefined, signal);
   }
 
   /** Fetch one unit through the bounded Student Task View transport. */
