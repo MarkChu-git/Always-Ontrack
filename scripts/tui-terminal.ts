@@ -32,7 +32,7 @@ const MODES: ReadonlyMap<number, { readonly name: string; readonly initial: bool
 
 /** One escape sequence, or the text before the next one. */
 const TOKEN =
-  /\u001B\[(?<mark>[<=>?]?)(?<params>[\d:;]*)(?<middle>[ -/]*)(?<final>[@-~])|\u001B(?<kind>[\]PX^_])(?<body>[^\u0007\u001B]*)(?:\u0007|\u001B\\)|\u001B[ -/]*[0-OQ-WYZ\\`-~]|(?<text>[^\u001B]+)/uy;
+  /\u001B\[(?<mark>[<=>?]?)(?<params>[\d:;]*)(?<middle>[ -/]*)(?<final>[@-~])|\u001B(?<kind>[\]PX^_])(?<body>[^\u0007\u001B]*)(?:\u0007|\u001B\\)|\u001B[ -/]*[0-9:;<=>?@A-OQ-WYZ\\`a-z{|}~]|(?<text>[^\u001B]+)/uy;
 
 /** ECHO, ICANON and ISIG: a program that takes single keys turns these off. */
 const LINE_INPUT = process.platform === 'darwin' ? 0x188 : 0xb;

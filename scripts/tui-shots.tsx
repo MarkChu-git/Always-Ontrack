@@ -1,10 +1,9 @@
 /**
- * Pictures of the TUI, drawn by the real engine from sample data.
+ * Pictures of the TUI, drawn by the real engine from sample data, in `tui-shots/`.
  *
- *   bun scripts/tui-shots.tsx <directory> [columns] [rows] [pixels per cell row]
+ *   bun scripts/tui-shots.tsx [columns] [rows] [pixels per cell row]
  */
 import { mkdir, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
 import { createRef } from 'react';
 import { Box, type NodeHandle } from '@zenbu-labs/pixel/core';
 import { App } from '../src/tui/app';
@@ -21,6 +20,18 @@ const SHOTS: readonly (readonly [name: string, ...keys: string[]])[] = [
   ['status', 's'],
   ['submit', 'escape', 'u'],
 ];
+
+const DIRECTORY = 'tui-shots';
+
+function chosen(): typeof SHOTS {
+  const { TUI_SHOTS } = process.env;
+  if (!TUI_SHOTS) return SHOTS;
+  const shots = JSON.parse(TUI_SHOTS) as typeof SHOTS;
+  for (const [name] of shots) {
+    if (!/^[a-z0-9-]+$/.test(name)) throw new Error(`Not a name for a picture: ${name}`);
+  }
+  return shots;
+}
 
 const NO_MODS = { shift: false, alt: false, ctrl: false, super: false };
 
@@ -41,13 +52,13 @@ function press(bus: ReturnType<typeof mount>['bus'], key: string): void {
   );
 }
 
-async function inside(directory: string): Promise<void> {
+async function inside(): Promise<void> {
   const binding = loadBinding();
   if (!binding) throw new Error('Pixel has no engine for this machine.');
   const engine = await openEngine(binding);
   if (!engine) return;
   const page = createRef<NodeHandle>();
-  const shots = process.env.TUI_SHOTS ? (JSON.parse(process.env.TUI_SHOTS) as typeof SHOTS) : SHOTS;
+  const shots = chosen();
   const services = sampleServices(
     process.env.TUI_SIGNED_OUT ? { load: async () => ({ kind: 'auth_required' }) } : {},
   );
@@ -66,15 +77,16 @@ async function inside(directory: string): Promise<void> {
     await Bun.sleep(350);
     const png = page.current?.toImage();
     if (!png) throw new Error('The engine drew nothing.');
-    await writeFile(join(directory, `${name}.png`), png);
+    await writeFile(`${DIRECTORY}/${name}.png`, png);
   }
   app.stop();
 }
 
-async function outside(directory: string, columns: number, rows: number, cell: number) {
-  await mkdir(directory, { recursive: true });
+async function outside(columns: number, rows: number, cell: number) {
+  chosen();
+  await mkdir(DIRECTORY, { recursive: true });
   const terminal = new TestTerminal({ columns, rows, cell, graphics: true });
-  const child = Bun.spawn([process.execPath, import.meta.path, '--inside', directory], {
+  const child = Bun.spawn([process.execPath, import.meta.path, '--inside'], {
     terminal: terminal.pty,
     env: { ...process.env, PIXEL_RENDERER: process.env.PIXEL_RENDERER ?? 'kitty' },
   });
@@ -85,10 +97,9 @@ async function outside(directory: string, columns: number, rows: number, cell: n
 
 if (import.meta.main) {
   if (process.argv[2] === '--inside') {
-    await inside(process.argv[3]!);
+    await inside();
     process.exit(0);
   }
-  const [directory = 'tui-shots', columns = '150', rows = '46', cell = '18'] =
-    process.argv.slice(2);
-  await outside(resolve(directory), Number(columns), Number(rows), Number(cell));
+  const [columns = '150', rows = '46', cell = '18'] = process.argv.slice(2);
+  await outside(Number(columns), Number(rows), Number(cell));
 }

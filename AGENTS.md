@@ -51,8 +51,8 @@ To run and check it:
 - `test/tui-*.test.tsx` drive the whole app without a terminal or the engine,
   through `drive()` in `test/support/tui-driver.tsx` and the sample data in
   `test/support/tui-fixtures.ts`. Layout is not simulated there.
-- `bun scripts/tui-shots.tsx <directory> [columns] [rows] [cell height]` draws
-  PNGs with the real engine from the same sample data. Look at them after every
+- `bun scripts/tui-shots.tsx [columns] [rows] [cell height]` draws PNGs in
+  `tui-shots/` with the real engine from the same sample data. Look at them after every
   visual change, and at `PIXEL_RENDERER=cells bun run tui` for text only.
 - `bun run test:tui` starts the app in a pseudo-terminal with the real engine,
   in pixels and in text, and requires the terminal back as it was after every

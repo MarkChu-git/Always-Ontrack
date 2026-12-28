@@ -56,17 +56,17 @@ bun run dev -- tasks --project-id 87
 
 ```bash
 bun run tui
-bun scripts/tui-shots.tsx /tmp/shots          # PNGs from sample data, no session
+bun scripts/tui-shots.tsx                    # PNGs in tui-shots/ from sample data, no session
 PIXEL_RENDERER=cells bun run tui             # as a terminal without graphics shows it
 ```
 
-`tui-shots` takes the directory, then optionally the columns, the rows and the
+The script optionally takes the columns, the rows and the
 height of a cell in pixels. `TUI_SHOTS` chooses what to press before each
 picture, as JSON:
 
 ```bash
 TUI_SHOTS='[["task","enter"],["commands","ctrl+k"]]' \
-bun scripts/tui-shots.tsx /tmp/shots 150 46 36
+bun scripts/tui-shots.tsx 150 46 36
 ```
 
 [AGENTS.md](../AGENTS.md#tui) says how the code is laid out and packaged.

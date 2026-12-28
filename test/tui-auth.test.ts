@@ -14,15 +14,17 @@ const ENV = {
 };
 const before = Object.fromEntries(Object.keys(ENV).map((name) => [name, process.env[name]]));
 const { fetch } = globalThis;
+let config = '';
 
 beforeEach(async () => {
   Object.assign(process.env, ENV);
-  process.env.XDG_CONFIG_HOME = await mkdtemp(join(tmpdir(), 'ontrack-tui-auth-'));
+  config = await mkdtemp(join(tmpdir(), 'ontrack-tui-auth-'));
+  process.env.XDG_CONFIG_HOME = config;
 });
 
 afterEach(async () => {
   globalThis.fetch = fetch;
-  await rm(process.env.XDG_CONFIG_HOME!, { recursive: true, force: true });
+  await rm(config, { recursive: true, force: true });
   for (const [name, value] of Object.entries(before)) {
     if (value === undefined) delete process.env[name];
     else process.env[name] = value;
@@ -35,7 +37,7 @@ function serve(answer: (path: string) => Response | Promise<Response>): void {
     answer(new URL(String(input)).pathname)) as typeof fetch;
 }
 
-const saved = () => readdir(process.env.XDG_CONFIG_HOME!);
+const saved = () => readdir(config);
 const method = () =>
   Response.json({ method: 'saml', redirect_to: 'https://monashuni.okta.com/login' });
 

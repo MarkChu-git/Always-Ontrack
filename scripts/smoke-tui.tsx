@@ -37,9 +37,12 @@ function Rejecting() {
   return null;
 }
 
-/** The process in the terminal. It writes what the services are asked to do to `log`. */
-async function inside(name: AppName, log: string): Promise<void> {
-  const note = (line: string) => appendFile(log, `${line}\n`);
+/** In the directory the process starts in. */
+const LOG = 'asked.log';
+
+/** The process in the terminal. It writes what the services are asked to do to `LOG`. */
+async function inside(name: AppName): Promise<void> {
+  const note = (line: string) => appendFile(LOG, `${line}\n`);
   const sample = sampleServices();
   const apps = {
     broken: <Broken />,
@@ -94,12 +97,16 @@ async function withTui(
   use: (run: Run) => Promise<void>,
 ): Promise<void> {
   const home = await mkdtemp(join(tmpdir(), 'ontrack-tui-smoke-'));
-  const log = join(home, 'asked.log');
+  const log = join(home, LOG);
   await writeFile(log, '');
   const terminal = new TestTerminal(options);
-  const command = [process.execPath, import.meta.path, '--inside', options.app ?? 'tasks', log];
+  const command = [process.execPath, import.meta.path, '--inside', options.app ?? 'tasks'];
   const { NO_COLOR: _, ...env } = tuiSmokeEnvironment(home);
-  const child = Bun.spawn(command, { terminal: terminal.pty, env: { ...env, ...options.env } });
+  const child = Bun.spawn(command, {
+    cwd: home,
+    terminal: terminal.pty,
+    env: { ...env, ...options.env },
+  });
   const read = async () => (await readFile(log, 'utf8')).split('\n').slice(0, -1);
   try {
     await use({
@@ -331,7 +338,7 @@ const CHECKS: Readonly<Record<string, () => Promise<void>>> = {
 };
 
 if (process.argv[2] === '--inside') {
-  await inside(process.argv[3] as AppName, process.argv[4]!);
+  await inside(process.argv[3] as AppName);
 }
 if (!loadBinding()) {
   // CI has an engine, so there a missing one is a failure and not a reason to skip.
