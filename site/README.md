@@ -33,7 +33,8 @@ A new guide needs one line in `ui/src/lib/site.ts`.
 ## Deployment
 
 `.github/workflows/site.yml` builds every pull request. It deploys after a push
-to `master` and after a release, once the repository has:
+to `master`, after a release, and when a release is edited or deleted, once the
+repository has:
 
 - the variable `SITE_DEPLOY` set to `true`,
 - the variable `SITE_URL`, such as `https://example.com`, without a slash at the end,

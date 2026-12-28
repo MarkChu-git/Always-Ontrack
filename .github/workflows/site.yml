@@ -1,9 +1,10 @@
 name: Site
 
 # The website: its page, its docs and its changelog are made from this
-# repository and from its GitHub Releases. The release workflow calls this one
-# after it publishes, because a release made with GITHUB_TOKEN starts no
-# workflow by itself. See site/README.md.
+# repository and from its GitHub Releases. The running site reads the releases
+# itself; a new build renews the copy it falls back to. The release workflow
+# calls this one after it publishes, because a release made with GITHUB_TOKEN
+# starts no workflow. One changed by hand does. See site/README.md.
 on:
   pull_request:
     branches: [master, 'claude/**']
@@ -17,6 +18,8 @@ on:
       - src/tui/**
       - assets/brand/**
       - .github/workflows/site.yml
+  release:
+    types: [published, edited, deleted]
   workflow_call:
     secrets:
       CLOUDFLARE_API_TOKEN:

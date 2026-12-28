@@ -38,7 +38,7 @@ repository settings.
 
 `site.yml` checks and builds the website in `site/` on every pull request. It
 deploys it after a push to `master` that changes what the site shows, and after
-a release, but only when the variable `SITE_DEPLOY` is `true`; see
+a release or a change to one, but only when the variable `SITE_DEPLOY` is `true`; see
 [site/README.md](../site/README.md).
 
 `security.yml` runs on every pull request and every day. `Security scans` is
