@@ -23,6 +23,8 @@ every other job in `ci.yml` succeeded.
 | Reproducible build | `bun run build:reproducible` | Two builds that differ in any file |
 | | `bun run tree:clean` | A build that changes tracked files |
 | Install on Ubuntu, macOS, Windows | (the packed tarball) | A package that does not install globally and run |
+| Native executable on Ubuntu, macOS, Windows | `bun run build:native` | A CLI that does not compile ahead of time |
+| | `bun run smoke:native` | An executable that does not start, answer an Agent or render the TUI |
 | GitNexus graph | `bun run verify:graph` | A code graph that cannot be built |
 | Dependency audit | `bun run audit:check` | A new advisory against a dependency |
 | Repository hygiene | `bun run skills:check` | Skill lock drift; workflow lint (actionlint, zizmor); shellcheck |

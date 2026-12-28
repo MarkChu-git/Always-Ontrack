@@ -24,16 +24,20 @@ export async function mapWithConcurrency<T, R>(
   return results;
 }
 
-/** Settle tasks with the same ordered result contract as Promise.allSettled. */
-export function settleWithConcurrency<T>(
-  tasks: readonly (() => Promise<T>)[],
-  concurrency: number,
-): Promise<PromiseSettledResult<T>[]> {
-  return mapWithConcurrency(tasks, concurrency, async (task) => {
+/** Run tasks from any number of callers under one shared concurrency ceiling, in call order. */
+export function createLimiter(concurrency: number): <T>(task: () => Promise<T>) => Promise<T> {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  return async (task) => {
+    if (running < concurrency) running += 1;
+    else await new Promise<void>((start) => waiting.push(start));
     try {
-      return { status: 'fulfilled', value: await task() } as const;
-    } catch (reason) {
-      return { status: 'rejected', reason } as const;
+      return await task();
+    } finally {
+      // Hand the slot straight to the next task, so a new caller cannot take it first.
+      const startNext = waiting.shift();
+      if (startNext) startNext();
+      else running -= 1;
     }
-  });
+  };
 }

@@ -4,7 +4,7 @@
  * per-project read failures by falling back to the overview payload.
  * Shared by the CLI task commands and the TUI data loader.
  */
-import { AGENT_REMOTE_READ_CONCURRENCY, settleWithConcurrency } from './async-pool.js';
+import { AGENT_REMOTE_READ_CONCURRENCY, createLimiter } from './async-pool.js';
 import { OnTrackApiClient } from './api.js';
 import { AgentProtocolError } from './agent-protocol.js';
 import { OnTrackHttpError } from './auth.js';
@@ -76,13 +76,10 @@ export function projectMatchesScope(
   return true;
 }
 
-function settleMetadataReads<T>(
-  tasks: readonly (() => Promise<T>)[],
-  agentTransport: boolean,
-): Promise<PromiseSettledResult<T>[]> {
-  return agentTransport
-    ? settleWithConcurrency(tasks, AGENT_REMOTE_READ_CONCURRENCY)
-    : Promise.allSettled(tasks.map((task) => task()));
+function distinctUnitIds(projects: readonly ProjectSummary[]): number[] {
+  return [
+    ...new Set(projects.map(projectUnitId).filter((id): id is number => typeof id === 'number')),
+  ];
 }
 
 /**
@@ -127,18 +124,44 @@ export async function loadProjectsWithTaskMetadata(
     return [];
   }
 
-  // Step 2: enrich with project details when accessible (fallback to overview on failure).
-  const detailedResults: PromiseSettledResult<ProjectSummary>[] = directAgentProject
-    ? [{ status: 'fulfilled', value: directAgentProject }]
-    : await settleMetadataReads(
-        scopedOverview.map(
-          (project) => () =>
+  const schedule = options.agentTransport
+    ? createLimiter(AGENT_REMOTE_READ_CONCURRENCY)
+    : <T>(read: () => Promise<T>): Promise<T> => read();
+  const abandonUnits = new AbortController();
+  const unitReads = new Map<number, Promise<PromiseSettledResult<UnitSummary>>>();
+  /** Start reading a unit, or join the read already started for it. */
+  const readUnit = (unitId: number): Promise<PromiseSettledResult<UnitSummary>> => {
+    const started = unitReads.get(unitId);
+    if (started) return started;
+    const read = Promise.allSettled([
+      schedule(() =>
+        options.agentTransport
+          ? api.getUnitForAgent(session, unitId, abandonUnits.signal)
+          : api.getUnit(session, unitId, abandonUnits.signal),
+      ),
+    ]).then(([result]) => result);
+    unitReads.set(unitId, read);
+    return read;
+  };
+  const failsLoad = (reason: unknown): boolean =>
+    options.strictMetadata === true ||
+    (reason instanceof OnTrackHttpError && reason.authFailure !== 'other');
+
+  // Step 2: read project details (fallback to overview on failure) and, in the
+  // same round trip, the units the overview already names.
+  const detailReads: Promise<PromiseSettledResult<ProjectSummary>[]> = directAgentProject
+    ? Promise.resolve([{ status: 'fulfilled', value: directAgentProject }])
+    : Promise.allSettled(
+        scopedOverview.map((project) =>
+          schedule(() =>
             options.agentTransport
               ? api.getProjectForAgent(session, project.id)
               : api.getProject(session, project.id),
+          ),
         ),
-        options.agentTransport ?? false,
       );
+  distinctUnitIds(scopedOverview).forEach(readUnit);
+  const detailedResults = await detailReads;
 
   const projects: ProjectSummary[] = [];
   for (let index = 0; index < detailedResults.length; index += 1) {
@@ -148,10 +171,9 @@ export async function loadProjectsWithTaskMetadata(
       continue;
     }
 
-    if (
-      options.strictMetadata ||
-      (result.reason instanceof OnTrackHttpError && result.reason.authFailure !== 'other')
-    ) {
+    if (failsLoad(result.reason)) {
+      // Nobody will use the units now; a pending read would also keep the process alive.
+      abandonUnits.abort();
       throw result.reason;
     }
 
@@ -159,34 +181,19 @@ export async function loadProjectsWithTaskMetadata(
     projects.push(scopedOverview[index]);
   }
 
-  // Step 3: enrich with unit task-definition metadata to recover missing task fields.
-  const unitIds = [
-    ...new Set(
-      projects
-        .map((project) => projectUnitId(project))
-        .filter((id): id is number => typeof id === 'number'),
-    ),
-  ];
-
-  const unitResults = await settleMetadataReads(
-    unitIds.map(
-      (unitId) => () =>
-        options.agentTransport
-          ? api.getUnitForAgent(session, unitId)
-          : api.getUnit(session, unitId),
-    ),
-    options.agentTransport ?? false,
-  );
+  // Step 3: wait for the units the projects ended up in, reading any that only a
+  // detail names, then use their task definitions to recover missing task fields.
+  const unitIds = distinctUnitIds(projects);
+  const unitResults = await Promise.all(unitIds.map(readUnit));
+  // A unit only the overview named may still be loading; nothing needs it.
+  abandonUnits.abort();
 
   const unitMap = new Map<number, UnitSummary>();
   const unitDefinitionMap = new Map<number, Map<number, TaskDefinitionSummary>>();
   for (let index = 0; index < unitResults.length; index += 1) {
     const result = unitResults[index];
     if (result.status !== 'fulfilled') {
-      if (
-        options.strictMetadata ||
-        (result.reason instanceof OnTrackHttpError && result.reason.authFailure !== 'other')
-      ) {
+      if (failsLoad(result.reason)) {
         throw result.reason;
       }
       continue;
