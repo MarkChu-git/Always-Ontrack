@@ -1,5 +1,7 @@
-import { expect, test } from 'bun:test';
-import { finishWrites, track } from '../src/tui/writes';
+import { beforeEach, expect, test } from 'bun:test';
+import { finishWrites, startWithoutWrites, track } from '../src/tui/writes';
+
+beforeEach(startWithoutWrites);
 
 const problemOf = (end: { value: string } | { error: unknown }) =>
   'error' in end ? String(end.error) : end.value === 'ok' ? null : end.value;

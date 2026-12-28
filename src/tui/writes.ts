@@ -23,6 +23,12 @@ export function track<T>(
   return write;
 }
 
+/** Forget the writes of an app before this one. Only tests start more than one in a process. */
+export function startWithoutWrites(): void {
+  writes.clear();
+  print = null;
+}
+
 /** A wait this short needs no word about it. */
 const UNNOTICED_MS = 300;
 

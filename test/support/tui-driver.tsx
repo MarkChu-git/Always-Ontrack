@@ -9,6 +9,7 @@
 import type { ReactNode } from 'react';
 import type { EngineKeyEvent, NativeEngine } from '@zenbu-labs/pixel/core';
 import { mount } from '../../src/tui/root';
+import { startWithoutWrites } from '../../src/tui/writes';
 
 interface Node {
   readonly id: number;
@@ -239,6 +240,7 @@ export function drive(
     kittyKeyboard?: boolean;
   } = {},
 ): Driver {
+  startWithoutWrites();
   const engine = new HeadlessEngine(width, height, renderer, kittyKeyboard);
   const mounted = mount(app, engine);
 
