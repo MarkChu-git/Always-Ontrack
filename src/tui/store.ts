@@ -297,12 +297,13 @@ export function useStore(services: Services) {
   const download = useCallback(
     async (what: Download, task: TuiTask) => {
       say('Downloading', 'busy');
-      const read = {
-        taskPdf: extras.downloadTaskPdf,
-        resources: extras.downloadResources,
-        submissionPdf: extras.downloadSubmissionPdf,
-      }[what];
-      const result = await settle<DownloadedArtifact | null>(read(task));
+      const result = await settle<DownloadedArtifact | null>(
+        what === 'taskPdf'
+          ? extras.downloadTaskPdf(task)
+          : what === 'resources'
+            ? extras.downloadResources(task)
+            : extras.downloadSubmissionPdf(task),
+      );
       if (!result) return;
       if (result.kind === 'error') say(result.message, 'problem');
       else if (result.value === null) say('This task has no resources');
