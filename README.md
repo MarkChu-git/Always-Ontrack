@@ -26,7 +26,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/brand/cover-dark.jpg" />
-    <img src="./assets/brand/cover-light.jpg" alt="The full-screen task list, with every task grouped by status." width="880" />
+    <img src="./assets/brand/cover-light.jpg" alt="Always Ontrack. Never miss a task again." width="880" />
   </picture>
 </p>
 
@@ -129,6 +129,13 @@ This installs the `ontrack` command. To run it from a source checkout, see
 
 In a terminal, `ontrack` with no arguments opens the [full-screen app](https://ontrack.hanyang.app/docs/app/). On
 Windows and musl Linux it opens a numbered menu.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/brand/app-dark.jpg" />
+    <img src="./assets/brand/app-light.jpg" alt="The full-screen task list, with every task grouped by status." width="880" />
+  </picture>
+</p>
 
 ## Docs
 

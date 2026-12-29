@@ -26,7 +26,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/brand/cover-dark.jpg" />
-    <img src="./assets/brand/cover-light.jpg" alt="全屏任务列表，任务按状态分组。" width="880" />
+    <img src="./assets/brand/cover-light.jpg" alt="Always Ontrack. Never miss a task again." width="880" />
   </picture>
 </p>
 
@@ -126,6 +126,13 @@ bun add --global ontrack-cli
 
 在终端里不带参数运行 `ontrack` 会打开[全屏界面](https://ontrack.hanyang.app/docs/app/)。在 Windows 与 musl Linux
 上打开的是编号菜单。
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/brand/app-dark.jpg" />
+    <img src="./assets/brand/app-light.jpg" alt="全屏任务列表，任务按状态分组。" width="880" />
+  </picture>
+</p>
 
 ## 文档
 
