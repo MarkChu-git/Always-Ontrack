@@ -3,8 +3,7 @@
   :root {
     --prose: light-dark(#3a3d43, #d3d6db);
     --ink: light-dark(#000, #fff);
-    --wash: light-dark(rgb(9 10 12 / 0.05), rgb(255 255 255 / 0.07));
-    --hair: light-dark(rgb(9 10 12 / 0.09), rgb(255 255 255 / 0.07));
+    --chip: light-dark(rgb(9 10 12 / 0.05), rgb(255 255 255 / 0.07));
     /* An edge that catches light from above. On a light page there is none to catch. */
     --shine: light-dark(transparent, rgb(255 255 255 / 0.06));
     --pane: light-dark(#fff, rgb(255 255 255 / 0.028));
@@ -165,8 +164,8 @@
     font-family: inherit;
     font-size: 0.8125rem;
     color: var(--color-text-primary);
-    background: var(--wash);
-    box-shadow: inset 0 0 0 1px var(--hair);
+    background: var(--chip);
+    box-shadow: inset 0 0 0 1px var(--color-border);
   }
 
   /* Steps: a list whose items are more than a line. */
@@ -198,8 +197,8 @@
     font-size: 0.8125rem;
     font-weight: 560;
     color: var(--color-text-primary);
-    background: var(--wash);
-    box-shadow: inset 0 0 0 1px var(--hair);
+    background: var(--chip);
+    box-shadow: inset 0 0 0 1px var(--color-border);
   }
   .prose > ol:has(> li > p) > li:not(:last-child)::after {
     content: '';
@@ -222,7 +221,7 @@
     letter-spacing: -0.02em;
     overflow-wrap: anywhere;
     color: var(--color-text-primary);
-    background: var(--wash);
+    background: var(--chip);
   }
 
   .astro-code {
@@ -250,7 +249,7 @@
     letter-spacing: -0.01em;
     background: var(--well) !important;
     box-shadow:
-      inset 0 0 0 1px var(--hair),
+      inset 0 0 0 1px var(--color-border),
       inset 0 1px 0 var(--shine);
     scrollbar-width: thin;
     scrollbar-color: var(--thumb) transparent;
@@ -293,12 +292,10 @@
 
   /* A command with what it printed under it. */
   .shown {
+    border: 1px solid var(--color-border);
     border-radius: 0.75rem;
     overflow: hidden;
     background: light-dark(#fff, #0b0c0e);
-    box-shadow:
-      inset 0 0 0 1px var(--hair),
-      inset 0 1px 0 var(--shine);
   }
   .shown pre {
     border-radius: 0;
@@ -340,7 +337,7 @@
     text-decoration: none;
     background: var(--pane);
     box-shadow:
-      inset 0 0 0 1px var(--hair),
+      inset 0 0 0 1px var(--color-border),
       inset 0 1px 0 var(--shine);
     transition: background-color 160ms;
   }
@@ -561,7 +558,7 @@
       margin-bottom: 2.5rem;
       border-radius: 0.875rem;
       background: var(--pane);
-      box-shadow: inset 0 0 0 1px var(--hair);
+      box-shadow: inset 0 0 0 1px var(--color-border);
     }
     .menu summary {
       display: flex;

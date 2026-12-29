@@ -7,8 +7,6 @@ import { ModeMenu } from './mode-menu';
 export function DocsBar({ here }: Pick<BarProps, 'here'>) {
   const mode = useMode();
   return (
-    <Bar here={here} mode={mode}>
-      <ModeMenu mode={mode} />
-    </Bar>
+    <Bar here={here} mode={mode} tools={<ModeMenu mode={mode} />} />
   );
 }

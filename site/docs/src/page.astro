@@ -5,9 +5,10 @@ import geist from '@site/ui/geist';
 import geistMono from '@site/ui/geist-mono';
 import { Footer } from '@site/ui/footer';
 import { DOCS, docsPath, markdownPath, NAME, pageOf } from '@site/ui/lib/site';
+import { ontrackTheme } from '@site/ui/theme/theme';
 import { DocsBar } from './bar';
 import { Contents } from './contents';
-import { APPLY_MODE } from './mode';
+import { DRAW_STORED } from './mode';
 import { PAGES } from './nav';
 import { Side } from './side';
 
@@ -24,6 +25,7 @@ const at = PAGES.findIndex((page) => page.href === here);
 const before = PAGES[at - 1];
 const after = PAGES[at + 1];
 const url = new URL(here, Astro.site);
+const [light, dark] = ontrackTheme.tokens['--color-background-body']!.match(/#\w+/gu)!;
 ---
 
 <!doctype html>
@@ -31,9 +33,9 @@ const url = new URL(here, Astro.site);
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fcfcfd" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#08090a" />
-    <script is:inline set:html={APPLY_MODE} />
+    <meta name="theme-color" data-scheme="light" media="(prefers-color-scheme: light)" content={light} />
+    <meta name="theme-color" data-scheme="dark" media="(prefers-color-scheme: dark)" content={dark} />
+    <script is:inline set:html={DRAW_STORED} />
     <title>{title} · {NAME}</title>
     <meta name="description" content={summary} />
     <link rel="canonical" href={url} />

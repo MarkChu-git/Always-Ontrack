@@ -1,17 +1,18 @@
 import { DropdownMenu, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@astryxdesign/core/DropdownMenu';
+import type { ThemeMode } from '@astryxdesign/core/theme';
 import { control } from '@site/ui/styles';
 import { Icon } from '@site/ui/tui/icons';
 import * as stylex from '@stylexjs/stylex';
 
-import { setMode, type Mode } from './mode';
+import { setMode } from './mode';
 
-const MODES: [Mode, string][] = [
+const MODES: [ThemeMode, string][] = [
   ['system', 'System'],
   ['light', 'Light'],
   ['dark', 'Dark'],
 ];
 
-export const ModeMenu = ({ mode }: { mode: Mode }) => (
+export const ModeMenu = ({ mode }: { mode: ThemeMode }) => (
   <DropdownMenu
     button={{
       label: 'Theme',
@@ -24,7 +25,7 @@ export const ModeMenu = ({ mode }: { mode: Mode }) => (
     alignment="end"
     menuWidth={144}
   >
-    <DropdownMenuRadioGroup label="Theme" value={mode} onChange={(next) => setMode(next as Mode)}>
+    <DropdownMenuRadioGroup label="Theme" value={mode} onChange={(next) => setMode(next as ThemeMode)}>
       {MODES.map(([value, label]) => (
         <DropdownMenuRadioItem key={value} value={value} label={label} />
       ))}

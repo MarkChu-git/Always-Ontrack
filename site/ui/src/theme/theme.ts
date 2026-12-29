@@ -7,7 +7,7 @@
  */
 import { defineTheme } from '@astryxdesign/core/theme';
 
-/** Every colour is a pair: on a light page, on a dark one. The landing page is always dark. */
+/** Every colour is a pair: on a light page, on a dark one. Only the docs can be light. */
 export const ontrackTheme = defineTheme({
   name: 'ontrack',
   typography: {

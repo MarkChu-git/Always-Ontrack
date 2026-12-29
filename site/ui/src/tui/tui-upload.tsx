@@ -186,7 +186,7 @@ interface ButtonProps {
 const Button = ({ label, hotkey, isPrimary = false, onPress }: ButtonProps) => (
   <button type="button" onClick={onPress} {...stylex.props(styles.button, isPrimary && styles.primary)}>
     {label}
-    <KeyCap isDark={isPrimary}>{hotkey}</KeyCap>
+    <KeyCap on={isPrimary ? 'primary' : 'grey'}>{hotkey}</KeyCap>
   </button>
 );
 

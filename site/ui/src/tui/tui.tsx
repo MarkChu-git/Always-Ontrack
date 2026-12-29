@@ -742,7 +742,7 @@ const TaskPage = ({ task, before, icon, actions, onStatus, onOpen }: TaskPagePro
               {...stylex.props(styles.button, index === 0 && styles.primary)}
             >
               {action.label}
-              <KeyCap isDark={index === 0}>{action.key.toUpperCase()}</KeyCap>
+              <KeyCap on={index === 0 ? 'primary' : 'grey'}>{action.key.toUpperCase()}</KeyCap>
             </button>
           ))}
         </div>

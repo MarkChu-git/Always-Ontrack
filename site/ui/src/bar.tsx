@@ -23,14 +23,14 @@ const LINKS = [
 export interface BarProps {
   /** Which link the page belongs to. */
   here?: (typeof LINKS)[number][0];
-  /** How the page is drawn. */
+  /** Of the page, for what opens over it. */
   mode?: ThemeMode;
-  /** More controls. */
-  children?: ReactNode;
+  /** More controls. On a phone they take the place of Install. */
+  tools?: ReactNode;
 }
 
 /** A strip of glass over the page. */
-export function Bar({ here, mode = 'dark', children }: BarProps) {
+export function Bar({ here, mode = 'dark', tools }: BarProps) {
   const [isAsked, setAsked] = useState(false);
   const [isOpen, setOpen] = useState(false);
   const open = () => {
@@ -65,7 +65,7 @@ export function Bar({ here, mode = 'dark', children }: BarProps) {
               variant="ghost"
               size="sm"
               aria-current={here === id ? 'page' : undefined}
-              xstyle={[control.link, styles.item, here === id && styles.here, id === 'agents' && styles.wide, id === 'changelog' && !children && styles.roomy]}
+              xstyle={[control.link, styles.item, here === id && styles.here, id === 'agents' && styles.wide, id === 'changelog' && tools == null && styles.roomy]}
             />
           ))}
         </nav>
@@ -99,8 +99,8 @@ export function Bar({ here, mode = 'dark', children }: BarProps) {
           }
           xstyle={[control.link, styles.wide]}
         />
-        {children}
-        <Button label="Install" href="/docs/start/" variant="primary" size="sm" xstyle={[styles.install, children != null && styles.wide]} />
+        {tools}
+        <Button label="Install" href="/docs/start/" variant="primary" size="sm" xstyle={[styles.install, tools != null && styles.wide]} />
       </div>
       {isAsked && (
         <Suspense>

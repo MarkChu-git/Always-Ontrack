@@ -95,7 +95,7 @@ export function Menu({ items, placeholder, query, at, isFocused, onQuery, onAt, 
               {item.detail && <span {...stylex.props(styles.detail)}>{item.detail}</span>}
               <span {...stylex.props(styles.end)}>
                 {item.isCurrent && <Icon name="check" />}
-                {item.hotkey && <KeyCap>{item.hotkey}</KeyCap>}
+                {item.hotkey && <KeyCap on="grey">{item.hotkey}</KeyCap>}
               </span>
             </div>
           </div>
@@ -133,8 +133,13 @@ export const Panel = ({ label, onClose, children }: PanelProps) => (
 );
 
 /** The key that does the same as what it stands in. */
-export const KeyCap = ({ children, isDark = false }: { children: string; isDark?: boolean }) => (
-  <kbd aria-hidden="true" {...stylex.props(styles.key, isDark && styles.dark)}>
+interface KeyCapProps {
+  children: string;
+  /** What it lies on, unless that is the panel. */
+  on?: 'grey' | 'primary';
+}
+export const KeyCap = ({ children, on }: KeyCapProps) => (
+  <kbd aria-hidden="true" {...stylex.props(styles.key, on && styles[on])}>
     {children}
   </kbd>
 );
@@ -226,5 +231,6 @@ const styles = stylex.create({
     color: 'var(--t-muted)',
     boxShadow: 'inset 0 0 0 1px var(--t-edge)',
   },
-  dark: { color: 'var(--t-on-primary)', boxShadow: 'none' },
+  grey: { color: 'var(--t-soft)' },
+  primary: { color: 'var(--t-on-primary)', boxShadow: 'none' },
 });
