@@ -8,7 +8,7 @@ import * as stylex from '@stylexjs/stylex';
 import { useRef, useState } from 'react';
 
 import { Mark, Still } from './mark';
-import { Tui } from './tui';
+import { Tui } from '@site/ui/tui/tui';
 
 export function Hero({ latest }: { latest: Release | undefined }) {
   const stand = useRef<HTMLDivElement>(null);

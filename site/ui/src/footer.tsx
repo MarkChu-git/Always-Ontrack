@@ -1,12 +1,17 @@
 import * as stylex from '@stylexjs/stylex';
 
-import { GUIDES, REPO_URL } from './lib/site';
+import { docsPath, pageOf, REPO_URL } from './lib/site';
 import { Logo } from './logo';
 import { control, page, type } from './styles';
 import { color, when } from './tokens.stylex';
 
+/** The page to begin with in each part of the docs, and where to look when something is wrong. */
+const ENTRIES = ['start', 'app', 'submit', 'agents', 'commands', 'troubleshooting'];
 const GROUPS: [string, [string, string][]][] = [
-  ['Docs', GUIDES.map(({ slug, title }): [string, string] => [title, `/docs/${slug}/`])],
+  [
+    'Docs',
+    ENTRIES.map((slug): [string, string] => [pageOf(slug).title, docsPath(slug)]),
+  ],
   [
     'Project',
     [

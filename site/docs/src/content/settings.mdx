@@ -1,0 +1,41 @@
+## Environment variables
+
+You need none of these for everyday use.
+
+### Output
+
+| Variable | |
+| --- | --- |
+| `NO_COLOR=1` | No colours |
+| `FORCE_COLOR=1` | Colours, also where output is not a terminal |
+| `PIXEL_RENDERER=cells` | The full-screen app as text |
+
+### Browser
+
+| Variable | |
+| --- | --- |
+| `ONTRACK_BROWSER_PATH` | The browser to sign in with, if it is not found by itself |
+| `ONTRACK_SSO_PROFILE=ephemeral` | A new browser for every sign-in. Okta will not know your machine |
+
+To let it look for a session in the browser you use every day, set `ONTRACK_ENABLE_SYSTEM_BROWSER_PROFILE=1`. `ONTRACK_BROWSER_USER_DATA_DIR` and `ONTRACK_BROWSER_PROFILE_DIR` choose the profile. Do not do this on a computer you share.
+
+### Server and folders
+
+| Variable | |
+| --- | --- |
+| `ONTRACK_BASE_URL` | Another OnTrack server. The default is `https://ontrack.infotech.monash.edu/api` |
+| `XDG_CONFIG_HOME` | Where `session.json` and `executions` go on macOS and Linux |
+| `APPDATA` | The same on Windows |
+
+## Files on your machine
+
+In `~/.config/ontrack-cli`, or `%APPDATA%\ontrack-cli` on Windows:
+
+| | |
+| --- | --- |
+| `session.json` | Your OnTrack session |
+| `browser-state.json` | What renews it for about a week |
+| `sso-browser-profile` | The browser you sign in with. It may hold your Okta session |
+| `executions` | A note of each change an agent sent, and of each upload from the full-screen app |
+
+The two browser entries stay in that folder of your home directory, whatever the variables above say. Only your user can read all of this, where the system supports that. `ontrack logout` deletes the first three. Your password is never saved.

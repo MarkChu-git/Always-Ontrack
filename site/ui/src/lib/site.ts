@@ -8,18 +8,56 @@ export const INSTALL = 'bun add --global ontrack-cli';
 export const DESCRIPTION =
   'Read tasks, follow feedback and submit work to Monash OnTrack from the terminal, by hand or through an agent.';
 
-/** The guides in docs/, which are pages under /docs. */
-export interface Guide {
+/** A page of the docs. Its text is docs/src/content/<slug>.mdx. */
+export interface DocsPage {
   slug: string;
   title: string;
+  /** For search, link previews and the list agents read. Pages show it only where they lead to another. */
   summary: string;
-  source: string;
 }
-export const GUIDES: readonly Guide[] = [
-  { slug: 'start', title: 'Get started', summary: 'Install, sign in and read your first task.', source: 'README.md' },
-  { slug: 'workflows', title: 'Workflows', summary: 'From finding a task to handing it in, step by step.', source: 'docs/workflows.md' },
-  { slug: 'commands', title: 'Commands', summary: 'Every command, and what to watch out for.', source: 'docs/commands.md' },
-  { slug: 'sign-in', title: 'Sign in', summary: 'The ways to sign in, and what stays on your machine.', source: 'docs/authentication.md' },
-  { slug: 'agents', title: 'Agents', summary: 'Let an agent read your tasks and act with your consent.', source: 'docs/agent-usage.md' },
-  { slug: 'troubleshooting', title: 'Troubleshooting', summary: 'What an error means and how to get past it.', source: 'docs/troubleshooting.md' },
+/** All of them, in reading order. */
+export const DOCS: readonly { group: string; pages: readonly DocsPage[] }[] = [
+  {
+    group: 'Start',
+    pages: [
+      { slug: 'start', title: 'Get started', summary: 'Install, sign in and open your tasks.' },
+      { slug: 'sign-in', title: 'Sign in', summary: 'With a browser or in the terminal, and how to stay signed in.' },
+    ],
+  },
+  {
+    group: 'Everyday',
+    pages: [
+      { slug: 'app', title: 'Full-screen app', summary: 'Your tasks on one screen, and the keys that move you around.' },
+      { slug: 'tasks', title: 'Tasks and dates', summary: 'Find a task, read it, change its status and plan your dates.' },
+      { slug: 'feedback', title: 'Feedback', summary: 'Read what your tutor wrote, and see new comments as they arrive.' },
+      { slug: 'files', title: 'Downloads', summary: 'Task sheets, resources and the PDF of what you handed in.' },
+      { slug: 'submit', title: 'Hand in work', summary: 'Check an upload first, then send it once.' },
+    ],
+  },
+  {
+    group: 'Agents',
+    pages: [
+      { slug: 'agents', title: 'Set up your agent', summary: 'One message to paste, and what to ask for next.' },
+      { slug: 'agent-calls', title: 'Calls and output', summary: 'JSON in, JSON out, and how to keep it short.' },
+      { slug: 'agent-writes', title: 'Writes and sign-in', summary: 'What an agent may change, and when it needs you.' },
+    ],
+  },
+  {
+    group: 'Reference',
+    pages: [
+      { slug: 'commands', title: 'Commands', summary: 'Every command and its options.' },
+      { slug: 'agent-commands', title: 'Agent commands', summary: 'What ontrack agent call takes and returns.' },
+      { slug: 'settings', title: 'Settings and files', summary: 'Environment variables, and what is kept on your machine.' },
+      { slug: 'troubleshooting', title: 'Troubleshooting', summary: 'What an error means and how to get past it.' },
+    ],
+  },
 ];
+export const DOCS_PAGES = DOCS.flatMap(({ pages }) => pages);
+export const docsPath = (slug: string) => `/docs/${slug}/`;
+/** The same page as plain Markdown. */
+export const markdownPath = (slug: string) => `/docs/${slug}.md`;
+export const pageOf = (slug: string): DocsPage => {
+  const page = DOCS_PAGES.find((one) => one.slug === slug);
+  if (!page) throw new Error(`ui/src/lib/site.ts has no page "${slug}"`);
+  return page;
+};

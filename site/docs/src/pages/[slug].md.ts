@@ -1,11 +1,12 @@
-import { getCollection } from 'astro:content';
 import type { APIRoute } from 'astro';
 
-export const getStaticPaths = async () =>
-  (await getCollection('guides')).map((guide) => ({ params: { slug: guide.id }, props: { guide } }));
+import { markdownOf } from '../markdown';
+import { PAGES } from '../nav';
 
-/** The same page for an agent. */
-export const GET: APIRoute = ({ props: { guide } }) =>
-  new Response(`# ${guide.data.title}\n\n${guide.body}\n`, {
-    headers: { 'content-type': 'text/markdown; charset=utf-8' },
-  });
+// llms.txt used to list /docs/workflows.md.
+export const getStaticPaths = () => [
+  ...PAGES.map(({ slug }) => ({ params: { slug }, props: { page: slug } })),
+  { params: { slug: 'workflows' }, props: { page: 'tasks' } },
+];
+export const GET: APIRoute<{ page: string }> = async ({ props }) =>
+  new Response(await markdownOf(props.page), { headers: { 'content-type': 'text/markdown; charset=utf-8' } });

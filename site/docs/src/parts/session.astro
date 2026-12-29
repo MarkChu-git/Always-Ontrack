@@ -1,0 +1,24 @@
+---
+/** The same questions asked with and without the options above. Measured by site/scripts/record.ts. */
+import recorded from '@site/ui/recorded.json';
+
+const sum = (key: 'before' | 'after') => recorded.session.reduce((all, step) => all + step[key], 0);
+const rows = [
+  ['All of it', sum('before')],
+  ['Only what is needed', sum('after')],
+] as const;
+const most = rows[0][1];
+---
+
+<figure class="bars">
+  <figcaption>Finding out what is due next, from nothing</figcaption>
+  {
+    rows.map(([label, bytes]) => (
+      <div>
+        <span>{label}</span>
+        <i style={`inline-size: ${(bytes / most) * 100}%`} />
+        <span>{Math.round(bytes / 1000)} KB</span>
+      </div>
+    ))
+  }
+</figure>

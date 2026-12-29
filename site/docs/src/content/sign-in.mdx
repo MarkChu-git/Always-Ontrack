@@ -1,0 +1,54 @@
+```bash
+ontrack login
+```
+
+It asks how you want to sign in.
+
+| Choice | Best for | You type your password |
+| --- | --- | --- |
+| **1 · This machine** | A computer with a screen | On Monash's page, in the browser |
+| **2 · Terminal** | SSH, or no screen | In the terminal, and MFA as well |
+
+To skip the question, use `ontrack login --auto` for the browser or `ontrack login --sso` for the terminal.
+
+## Stay signed in
+
+You sign in about once a week. In between, the session renews by itself, without a browser.
+
+To see how long it lasts:
+
+```bash
+ontrack auth status
+```
+
+`renewable` is fine: the next command renews it. `renewableUntil` is when you have to sign in again.
+
+### Fewer MFA prompts
+
+Tick **Keep me signed in** on the Okta page when you sign in with the browser. Always Ontrack keeps that browser to itself, so Okta knows your machine the next time. Monash can still ask for MFA whenever it wants to.
+
+## Sign out
+
+```bash
+ontrack logout
+```
+
+This signs you out of OnTrack and deletes the saved session and browser from your machine. Do it before you sign in as somebody else: `ontrack login` goes on with the old session as long as it can.
+
+## Without a prompt
+
+After you sign in at OnTrack's website, Monash sends the browser to an address with a token in it. You can hand over the whole address:
+
+```bash
+ontrack login --redirect-url 'https://…/sign_in?authToken=…&username=…'
+```
+
+Or only what is in it:
+
+```bash
+ontrack login --auth-token TOKEN --username USERNAME
+```
+
+> The token works once, for 30 seconds. A browser that opens the address uses it up.
+
+There is no option for a password. It would stay in your shell history.

@@ -9,7 +9,7 @@ import { measureAgentSession } from '../../scripts/bench/agent-tokens.js';
 import { runCli } from '../../test/support/cli.js';
 import { startMockOnTrack, type MockReply, type MockRequest } from '../../test/support/mock-ontrack.js';
 import { cleanupTestHome, makeTestHome, seedTestSession } from '../../test/support/temp-home.js';
-import { TASKS as SAMPLE } from '../web/src/home/tui-tasks.js';
+import { TASKS as SAMPLE } from '../ui/src/tui/tui-tasks.js';
 
 const ROOT = resolve(import.meta.dir, '../..');
 const PROJECT_ID = 87;
@@ -113,12 +113,26 @@ try {
   const afterReplay = writes();
   const { before, after } = await measureAgentSession();
 
+  /** What the docs show: the command, and all it prints. */
+  const docs: Record<string, { command: string; output: string }> = {};
+  const show = async (name: string, ...args: string[]) => {
+    const quoted = args.map((arg) => (arg.startsWith('{') ? `'${arg}'` : arg)).join(' ');
+    docs[name] = { command: `ontrack ${quoted}`, output: await run(...args) };
+  };
+  await show('projects', 'projects');
+  await show('agentProjects', 'agent', 'call', 'projects.list', '--input-json', '{}', '--fields', 'project_id,unit_code', '--compact');
+  await show(
+    ...(['agentTasks', 'agent', 'call', 'tasks.list', '--input-json', JSON.stringify({ project_id: PROJECT_ID })] as const),
+    ...['--fields', 'abbreviation,status,due_date', '--limit', '3', '--compact'],
+  );
+
   await Bun.write(
     join(ROOT, 'site/ui/src/recorded.json'),
     `${JSON.stringify(
       {
         tasks,
         upload: { preview, confirmed, replayed, writes: [afterPreview, afterConfirm, afterReplay] },
+        docs,
         session: before.map((step, index) => ({ label: step.label, before: step.bytes, after: after[index]!.bytes })),
       },
       null,

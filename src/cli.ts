@@ -244,7 +244,7 @@ Usage:
   ontrack auth ensure [--min-ttl-seconds N] [--interaction never|if_required] [--output agent-json]
   ontrack agent list
   ontrack agent describe COMMAND
-  ontrack agent call COMMAND [--input-json OBJECT | --input -]
+  ontrack agent call COMMAND [--input-json OBJECT | --input -] [--fields A,B] [--limit N] [--offset N] [--compact]
   ontrack agent stream COMMAND [--input-json OBJECT | --input -]
   ontrack capabilities [--output agent-json]
   ontrack schema COMMAND [--output agent-json]
@@ -266,7 +266,7 @@ Usage:
   ontrack task show --project-id ID [--all-tasks | --task-definition-id ID [--task-definition-id ID ...] | --abbr ABBR [--abbr ABBR ...]] [--json]
   ontrack task prerequisites --project-id ID (--task-definition-id ID | --abbr ABBR) [--json]
   ontrack task resources --project-id ID [--all-tasks | --task-definition-id ID [--task-definition-id ID ...] | --abbr ABBR [--abbr ABBR ...]] [--out-dir PATH] [--allow-external-dir] [--json]
-  ontrack task set-status --project-id ID (--task-definition-id ID | --abbr ABBR) --status STATUS [--confirm] [--idempotency-key] [--json]
+  ontrack task set-status --project-id ID (--task-definition-id ID | --abbr ABBR) --status STATUS [--confirm] [--idempotency-key KEY] [--json]
   ontrack plan show --project-id ID [--include-beyond-target] [--json]
   ontrack plan set-dates --project-id ID (--task-definition-id ID | --abbr ABBR) --start YYYY-MM-DD --target YYYY-MM-DD [--confirm] [--idempotency-key KEY] [--json]
   ontrack plan reset --project-id ID [--confirm] [--idempotency-key KEY] [--json]

@@ -1,24 +1,25 @@
 ---
-import { REPO_URL } from '@site/ui/lib/site';
 import { getCollection, render } from 'astro:content';
 import Page from '../page.astro';
+import AgentMessage from '../parts/agent-message.astro';
+import Cards from '../parts/cards.astro';
+import Play from '../parts/play.astro';
+import Session from '../parts/session.astro';
+import Shown from '../parts/shown.astro';
+import Table from '../parts/table.astro';
 
 export async function getStaticPaths() {
-  return (await getCollection('guides')).map((guide) => ({ params: { slug: guide.id }, props: { guide } }));
+  return (await getCollection('docs')).map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
 }
-const { guide } = Astro.props;
-const { Content, headings } = await render(guide);
-const { title, summary, source } = guide.data;
+const { entry } = Astro.props;
+const { Content, headings } = await render(entry);
 ---
 
 <Page
-  title={title}
-  summary={summary}
+  slug={entry.id}
   headings={headings
     .filter(({ depth }) => depth <= 3)
     .map(({ slug, text, depth }) => ({ id: slug, label: text, level: depth - 1 }))}
-  edit={`${REPO_URL}/edit/master/${source}`}
-  markdown={`/docs/${guide.id}.md`}
 >
-  <Content />
+  <Content components={{ AgentMessage, Cards, Play, Session, Shown, table: Table }} />
 </Page>

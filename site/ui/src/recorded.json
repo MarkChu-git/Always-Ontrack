@@ -1,14 +1,28 @@
 {
-  "tasks": "{\"schema_version\":\"ontrack.agent/v1\",\"request_id\":\"req_eca8852e-9a2e-441e-a27b-8558f2b7e0c7\",\"command\":\"tasks.list\",\"status\":\"success\",\"data\":{\"count\":7,\"tasks\":{\"columns\":[\"abbreviation\",\"status\",\"due_date\"],\"rows\":[[\"P2\",\"need_help\",\"2026-08-10\"],[\"H1\",\"working_on_it\",\"2026-08-16\"],[\"C1\",\"not_started\",\"2026-08-23\"],[\"P3\",\"not_started\",\"2026-09-04\"],[\"P1\",\"ready_for_feedback\",\"2026-08-14\"],[\"D4\",\"ready_for_feedback\",\"2026-08-28\"],[\"L1\",\"complete\",\"2026-08-05\"]]}}}",
+  "tasks": "{\"schema_version\":\"ontrack.agent/v1\",\"request_id\":\"req_9f0340c1-c70f-48a2-a9b0-f14e744e33eb\",\"command\":\"tasks.list\",\"status\":\"success\",\"data\":{\"count\":7,\"tasks\":{\"columns\":[\"abbreviation\",\"status\",\"due_date\"],\"rows\":[[\"P2\",\"need_help\",\"2026-08-10\"],[\"H1\",\"working_on_it\",\"2026-08-16\"],[\"C1\",\"not_started\",\"2026-08-23\"],[\"P3\",\"not_started\",\"2026-09-04\"],[\"P1\",\"ready_for_feedback\",\"2026-08-14\"],[\"D4\",\"ready_for_feedback\",\"2026-08-28\"],[\"L1\",\"complete\",\"2026-08-05\"]]}}}",
   "upload": {
     "preview": "Dry run only. No submission request was sent.\n┌─────────┬───────┬───────┐\n│ (index) │ key   │ bytes │\n├─────────┼───────┼───────┤\n│ 0       │ file0 │ 20    │\n└─────────┴───────┴───────┘\nRe-run with --confirm to dispatch exactly once.",
     "confirmed": "Submission response accepted for 1 evidence slot(s) on FIT1045 C1 (project 87).\nEvidence slots: file0\nObserved state: succeeded (observed)\nTrigger: ready_for_feedback (server default)",
-    "replayed": "{\n  \"command\": \"submission upload\",\n  \"projectId\": 87,\n  \"unitCode\": \"FIT1045\",\n  \"task\": \"C1\",\n  \"taskDefinitionId\": 503,\n  \"operationId\": \"op_a8d04c3e-a9f4-40da-8e80-750ffdc54272\",\n  \"idempotency\": {\n    \"replayed\": true\n  },\n  \"state\": \"succeeded\",\n  \"dryRun\": false,\n  \"confirmed\": true,\n  \"verification\": \"observed\",\n  \"trigger\": null,\n  \"files\": [\n    {\n      \"key\": \"file0\",\n      \"bytes\": 20\n    }\n  ],\n  \"upload\": {\n    \"status\": \"response_accepted\"\n  },\n  \"comment\": {\n    \"status\": \"not_requested\"\n  }\n}",
+    "replayed": "{\n  \"command\": \"submission upload\",\n  \"projectId\": 87,\n  \"unitCode\": \"FIT1045\",\n  \"task\": \"C1\",\n  \"taskDefinitionId\": 503,\n  \"operationId\": \"op_0f13ac2e-8093-4361-b05c-2c8ec9e56c86\",\n  \"idempotency\": {\n    \"replayed\": true\n  },\n  \"state\": \"succeeded\",\n  \"dryRun\": false,\n  \"confirmed\": true,\n  \"verification\": \"observed\",\n  \"trigger\": null,\n  \"files\": [\n    {\n      \"key\": \"file0\",\n      \"bytes\": 20\n    }\n  ],\n  \"upload\": {\n    \"status\": \"response_accepted\"\n  },\n  \"comment\": {\n    \"status\": \"not_requested\"\n  }\n}",
     "writes": [
       0,
       1,
       1
     ]
+  },
+  "docs": {
+    "projects": {
+      "command": "ontrack projects",
+      "output": "┌─────────┬────┬──────────┬─────────────────────────────┬──────────┬─────────────┬────────────────┬───────┐\n│ (index) │ id │ unitCode │ unitName                    │ enrolled │ targetGrade │ submittedGrade │ tasks │\n├─────────┼────┼──────────┼─────────────────────────────┼──────────┼─────────────┼────────────────┼───────┤\n│ 0       │ 87 │ FIT1045  │ Introduction to programming │ -        │ -           │ -              │ 7     │\n└─────────┴────┴──────────┴─────────────────────────────┴──────────┴─────────────┴────────────────┴───────┘"
+    },
+    "agentProjects": {
+      "command": "ontrack agent call projects.list --input-json '{}' --fields project_id,unit_code --compact",
+      "output": "{\"schema_version\":\"ontrack.agent/v1\",\"request_id\":\"req_08361a36-bb5a-471e-8d18-07c29da502f9\",\"command\":\"projects.list\",\"status\":\"success\",\"data\":{\"count\":1,\"projects\":{\"columns\":[\"project_id\",\"unit_code\"],\"rows\":[[87,\"FIT1045\"]]}}}"
+    },
+    "agentTasks": {
+      "command": "ontrack agent call tasks.list --input-json '{\"project_id\":87}' --fields abbreviation,status,due_date --limit 3 --compact",
+      "output": "{\"schema_version\":\"ontrack.agent/v1\",\"request_id\":\"req_41e1174a-22ec-4727-b935-804934ef53a4\",\"command\":\"tasks.list\",\"status\":\"success\",\"data\":{\"count\":7,\"page\":{\"offset\":0,\"returned\":3,\"total\":7,\"next_offset\":3},\"tasks\":{\"columns\":[\"abbreviation\",\"status\",\"due_date\"],\"rows\":[[\"P2\",\"need_help\",\"2026-08-10\"],[\"H1\",\"working_on_it\",\"2026-08-16\"],[\"C1\",\"not_started\",\"2026-08-23\"]]}}}"
+    }
   },
   "session": [
     {

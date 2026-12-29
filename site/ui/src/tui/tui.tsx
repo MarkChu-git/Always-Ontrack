@@ -3,7 +3,7 @@
  * imported from src/tui, so it changes with the terminal app; the layout is a
  * copy of that app's. It plays by itself until somebody touches it.
  */
-import { Logo } from '@site/ui/logo';
+import { Logo } from '../logo';
 import * as stylex from '@stylexjs/stylex';
 import {
   useEffect,
@@ -333,8 +333,12 @@ export function Tui({ root, isPlaying, onTakeOver }: TuiProps) {
 
   useEffect(() => reveal(list.current, selected && `task-${selected.id}`), [selected, open]);
 
+  const wasDrawn = useRef(false);
   useEffect(() => {
-    if (isPlaying) return;
+    // Coming into view is no reason to take the arrow keys from the page.
+    const isFirst = !wasDrawn.current;
+    wasDrawn.current = true;
+    if (isPlaying || isFirst) return;
     if (isSearching && !menu) field.current?.focus({ preventScroll: true });
     // What had the focus may be gone, and the keys would go with it.
     else if (document.activeElement === document.body) root.current!.focus({ preventScroll: true });

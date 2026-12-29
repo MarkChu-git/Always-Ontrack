@@ -1,0 +1,81 @@
+## Find the project ID
+
+OnTrack calls your place in a unit a *project*. Most commands ask for its ID.
+
+<Shown name="projects" />
+
+Here it is `87`. A task has a short name in its unit, such as `C1`. Together they name one task:
+
+```bash
+ontrack task show --project-id 87 --abbr C1
+```
+
+## List your tasks
+
+```bash
+ontrack tasks                       # every unit
+ontrack tasks --project-id 87       # one unit
+ontrack tasks --status need_help    # one status
+```
+
+Take several at once with commas, or all of a unit:
+
+```bash
+ontrack task show --project-id 87 --abbr C1,P3
+ontrack task show --project-id 87 --all-tasks
+```
+
+To see what a task waits for:
+
+```bash
+ontrack task prerequisites --project-id 87 --abbr C1
+```
+
+## Change a status
+
+```bash
+ontrack task set-status --project-id 87 --abbr C1 --status working_on_it
+```
+
+This only shows what would be sent. Add `--confirm` to send it.
+
+| Status | Say it when |
+| --- | --- |
+| `not_started` | You take it back to the start |
+| `working_on_it` | You have begun |
+| `need_help` | You want your tutor to look |
+| `ready_for_feedback` | It is done and ready to be marked |
+| `assess_in_portfolio` | It should count in your portfolio |
+
+Everything else, such as `complete`, only your tutor can set. A task that needs files takes `ready_for_feedback` only once they are uploaded: [hand it in](/docs/submit/#the-status-afterwards) with `--trigger ready_for_feedback`.
+
+## Plan your dates
+
+```bash
+ontrack plan show --project-id 87
+```
+
+In units with flexible dates you can set your own:
+
+```bash
+ontrack plan set-dates --project-id 87 --abbr C1 \
+  --start 2026-08-01 --target 2026-08-20 --confirm
+```
+
+To go back to the dates of the unit:
+
+```bash
+ontrack plan reset --project-id 87 --confirm
+```
+
+Without `--confirm`, both only show what would change.
+
+## Use it in a script
+
+Add `--json` to any command that reads.
+
+```bash
+ontrack tasks --project-id 87 --json | jq
+```
+
+For an agent, use [`ontrack agent call`](/docs/agent-calls/). Its output is shorter and does not change shape.

@@ -1,0 +1,13 @@
+---
+/** A command and what it really printed. See site/scripts/record.ts. */
+import { Code } from 'astro:components';
+import { code } from '../code';
+import { shown, type ShownName } from '../shown';
+
+const { command, output, isJson } = shown(Astro.props.name as ShownName);
+---
+
+<div class="shown">
+  <Code code={command} lang="bash" {...code} />
+  <pre class:list={['output', { wraps: isJson }]} tabindex="0"><samp>{output}</samp></pre>
+</div>

@@ -1,12 +1,13 @@
 /** The parts of the site that turn the repository's own text into pages. */
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
+import { COMMANDS } from '../docs/src/commands.ts';
 import { inShort, parseRelease } from '../ui/src/lib/releases.ts';
 import { agentCommands, fields, parseAgentMessage, parseFeatures } from '../ui/src/lib/repo.ts';
 import { rank } from '../ui/src/search.ts';
 import { rows } from '../web/src/recorded.ts';
-import { TASKS } from '../web/src/home/tui-tasks.ts';
+import { TASKS } from '../ui/src/tui/tui-tasks.ts';
 
 const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
 
@@ -81,7 +82,7 @@ test('the agent gets the tasks that the terminal on the page shows', () => {
 test('the status icons are drawn as in the terminal app', () => {
   const shapes = (path: string) =>
     readFileSync(new URL(path, import.meta.url), 'utf8').match(/(?<=_\w+: ')M[^']+/gu) ?? [];
-  const here = shapes('../web/src/home/icons.tsx');
+  const here = shapes('../ui/src/tui/icons.tsx');
   expect(here.length).toBeGreaterThan(2);
   expect(here).toEqual(shapes('../../src/tui/icons.tsx'));
 });
@@ -91,4 +92,28 @@ test('search wants every word, and puts a title before a mention', () => {
   const entries = [entry('Sign in', 'then upload a file'), entry('Upload a file'), entry('Watch')];
   expect(rank(entries, 'upload file').map(({ label }) => label)).toEqual(['Upload a file', 'Sign in']);
   expect(rank(entries, 'upload nothing')).toEqual([]);
+});
+
+const content = new URL('../docs/src/content/', import.meta.url);
+const guides = readdirSync(content).map((file) => ({ file, text: readFileSync(new URL(file, content), 'utf8') }));
+
+test('every command line in the docs is one the CLI takes', () => {
+  const known = COMMANDS.flatMap(({ commands }) => commands).sort((one, other) => other.name.length - one.name.length);
+  const lines = guides.flatMap(({ file, text }) =>
+    [...text.replace(/ \\\n\s*/gu, ' ').matchAll(/^\s*(?:\w+=\S+ )?(ontrack(?: .*)?)$/gmu)].map(([, line]) => ({ file, line: line! })),
+  );
+  expect(lines.length).toBeGreaterThan(40);
+  for (const { file, line } of lines) {
+    const bare = line.replace(/'[^']*'/gu, 'X').replace(/ (?:#|\|) .*/u, '');
+    const command = known.find(({ name }) => bare === name || bare.startsWith(`${name} `))!;
+    const rest = bare.slice(command.name.length).trim();
+    // What is left after the name is options, and what an agent calls.
+    if (command.name !== 'ontrack agent describe' && !/^ontrack agent (?:call|stream)$/u.test(command.name)) {
+      expect({ file, line, rest }).toMatchObject({ rest: expect.stringMatching(/^(?:--.*)?$/u) });
+    }
+    // The help names --output only where nothing else is to be said.
+    for (const flag of rest.replace('--output agent-json', '').match(/--[a-z][a-z-]*/gu) ?? []) {
+      expect({ file, line, has: command.usage.some((usage) => usage.match(/--[a-z][a-z-]*/gu)?.includes(flag)) }).toEqual({ file, line, has: true });
+    }
+  }
 });

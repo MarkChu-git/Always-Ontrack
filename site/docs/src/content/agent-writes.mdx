@@ -1,0 +1,54 @@
+## Change something
+
+`ontrack agent call` only reads. An agent changes things with the ordinary commands and `--output agent-json`.
+
+1. Preview it. Nothing is sent.
+
+   ```bash
+   ontrack submission upload --project-id 87 --abbr C1 \
+     --file ./report.pdf --output agent-json
+   ```
+
+2. Show the user, and wait for a yes.
+
+3. Send it, with a key you choose for this one change.
+
+   ```bash
+   ontrack submission upload --project-id 87 --abbr C1 \
+     --file ./report.pdf --output agent-json \
+     --confirm --idempotency-key c1-report-v1
+   ```
+
+The same goes for `task set-status`, `plan set-dates`, `plan reset` and `submission upload-new-files`.
+
+## Use each key once
+
+Run the same command with the same key again, and you get the first result back. Nothing is sent a second time. The same key with other input is refused.
+
+## No answer
+
+If the connection breaks at the wrong moment, nobody knows whether the change arrived. The key then stays blocked with `IDEMPOTENCY_OUTCOME_UNKNOWN`. See what OnTrack has now:
+
+| You sent | Read |
+| --- | --- |
+| Files | `submission.status` |
+| A status | `task.show` |
+| Dates | `plan.show` |
+
+If the change is not there, send it again with a new key.
+
+## Sign in
+
+Commands renew the session by themselves. To check before a long piece of work:
+
+```bash
+ontrack auth ensure --interaction never --output agent-json
+```
+
+`HUMAN_VERIFICATION_REQUIRED` means that Monash wants the user. Ask them to run `ontrack login` in their own terminal, and wait. Never ask for a password or an MFA code.
+
+`ontrack agent call auth.status` tells how long the session lasts. It never contains a token.
+
+## What is written down
+
+Changes sent with a key are noted in `executions`, next to the [saved session](/docs/settings/#files-on-your-machine): a fingerprint of the input and how it ended. File names, comments and tokens are not in it.

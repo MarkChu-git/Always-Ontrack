@@ -1,0 +1,66 @@
+## Check it first
+
+Without `--confirm` no file leaves your machine. You see the size of each file that would go, or an error when the task wants another number of files.
+
+<Shown name="preview" />
+
+## Send it
+
+The same command with `--confirm`:
+
+<Shown name="confirmed" />
+
+It is sent once and never again by itself.
+
+> No answer from OnTrack? Look before you send it again. The files may have arrived.
+>
+> ```bash
+> ontrack submission status --project-id 87 --abbr C1
+> ```
+
+## Several files
+
+Give them in the order the task asks for them:
+
+```bash
+ontrack submission upload --project-id 87 --abbr D4 \
+  --file ./report.pdf --file ./demo.mp4 --confirm
+```
+
+Or say which is which:
+
+```bash
+ontrack submission upload --project-id 87 --abbr D4 \
+  --file file1=./demo.mp4 --file file0=./report.pdf --confirm
+```
+
+Files must be in the folder you are in, unless you add `--allow-external-file`. Each may be up to 50 MB.
+
+## Say something with it
+
+```bash
+ontrack submission upload --project-id 87 --abbr C1 \
+  --file ./report.pdf --comment 'I rewrote the second part.' --confirm
+```
+
+A task that is only assessed in your portfolio needs a comment that says what you want feedback on.
+
+## The status afterwards
+
+A task that was `working_on_it` or `need_help` becomes `need_help`. Any other becomes `ready_for_feedback`. To decide yourself:
+
+```bash
+ontrack submission upload --project-id 87 --abbr C1 \
+  --file ./report.pdf --trigger ready_for_feedback --confirm
+```
+
+## Send new files
+
+To replace what you handed in:
+
+```bash
+ontrack submission upload-new-files --project-id 87 --abbr C1 \
+  --file ./report.pdf --confirm
+```
+
+This works only for a task you have already handed in.

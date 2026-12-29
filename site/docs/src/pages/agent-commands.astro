@@ -1,15 +1,9 @@
 ---
-import { REPO_URL } from '@site/ui/lib/site';
 import { anchor, commands } from '../nav';
 import Page from '../page.astro';
-import { Reference } from '../reference';
+import { AgentReference } from '../reference';
 ---
 
-<Page
-  title="Agent commands"
-  summary={`The ${commands.length} commands an agent can call with ontrack agent call, and what each one takes.`}
-  headings={commands.map(({ path }) => ({ id: anchor(path), label: path, level: 1 }))}
-  edit={`${REPO_URL}/blob/master/contracts/agent-commands.json`}
->
-  <Reference commands={commands} />
+<Page slug="agent-commands" headings={commands.map(({ path }) => ({ id: anchor(path), label: path, level: 1 }))}>
+  <AgentReference commands={commands} />
 </Page>

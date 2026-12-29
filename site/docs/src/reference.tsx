@@ -1,49 +1,126 @@
-/** The agent commands, from contracts/agent-commands.json. Drawn when the site is built. */
-import { Table } from '@astryxdesign/core/Table';
-import { Theme } from '@astryxdesign/core/theme';
-import { Token } from '@astryxdesign/core/Token';
-import { fields, type AgentCommand, type Field } from '@site/ui/lib/repo';
-import { ontrackTheme } from '@site/ui/theme/ontrack';
+/** Both references, drawn when the site is built. */
+import { Inline } from '@site/ui/code';
+import { fields, returned, type AgentCommand } from '@site/ui/lib/repo';
+import { Fragment } from 'react';
 
+import { EVERYWHERE, type Command, type Option } from './commands';
 import { anchor } from './nav';
 
-export const Reference = ({ commands }: { commands: AgentCommand[] }) => (
-  <Theme theme={ontrackTheme} mode="dark">
-    {commands.map(({ path, description, policy, input_schema }) => {
+const Options = ({ options }: { options: Option[] }) => (
+  <dl className="options">
+    {options.map(({ flag, text }) => (
+      <div key={flag}>
+        <dt>
+          <code>{flag}</code>
+        </dt>
+        <dd>
+          <Inline text={text} />
+        </dd>
+      </div>
+    ))}
+  </dl>
+);
+
+/** `[--a B]` and `(--a B | --c D)` stay whole, so that a long line breaks between them. */
+const Usage = ({ line }: { line: string }) =>
+  line
+    .split(/ (?=[[(]?--|\[|\(|[A-Z]{3,}(?: |$))(?![^[]*\])(?![^(]*\))/u)
+    .map((part, index) => (
+      <Fragment key={index}>
+        {index > 0 && ' '}
+        <span className={part.startsWith('[') ? 'optional' : undefined}>{part}</span>
+      </Fragment>
+    ));
+
+export const Reference = ({ groups }: { groups: { title: string; commands: Command[] }[] }) => (
+  <>
+    <nav className="index" aria-label="All commands">
+      {groups.map(({ title, commands }) => (
+        <div key={title}>
+          <b>{title}</b>
+          {commands.map(({ name }) => (
+            <a key={name} href={`#${anchor(name)}`}>
+              {name.replace(/^ontrack (?=.)/u, '')}
+            </a>
+          ))}
+        </div>
+      ))}
+    </nav>
+    <p className="label">Many commands take</p>
+    <Options options={EVERYWHERE} />
+    {groups.map(({ title, commands }) => (
+      <section key={title}>
+        <h2 id={anchor(title)}>{title}</h2>
+        {commands.map(({ name, usage, text, options, more }) => (
+          <section key={name}>
+            <h3 id={anchor(name)}>{name}</h3>
+            <p>
+              <Inline text={text} /> {more && <a href={more}>Guide</a>}
+            </p>
+            {usage.some((line) => line.replace(' [--json]', '') !== name) && (
+              <pre className="usage">
+                {usage.map((line) => (
+                  <code key={line}>
+                    <Usage line={line} />
+                  </code>
+                ))}
+              </pre>
+            )}
+            {options.length > 0 && <Options options={options} />}
+          </section>
+        ))}
+      </section>
+    ))}
+  </>
+);
+
+export const AgentReference = ({ commands }: { commands: (AgentCommand & { about: string; example: string })[] }) => (
+  <>
+    {commands.map(({ path, about, example, input_schema, output_schema }) => {
       const input = fields(input_schema);
-      // Reading is what a command does unless it says otherwise.
-      const labels = [
-        ...(policy.risk === 'write' ? ['Writes'] : []),
-        ...(policy.streaming ? ['Streams'] : []),
-      ];
       return (
         <section key={path}>
           <h2 id={anchor(path)}>{path}</h2>
-          <p>{description}</p>
-          {labels.length > 0 && (
-            <div className="tokens">
-              {labels.map((label) => (
-                <Token key={label} label={label} size="sm" />
-              ))}
-            </div>
-          )}
-          {input.length > 0 ? (
+          <p>
+            <Inline text={about} />
+          </p>
+          <pre className="usage">
+            <code>
+              <Usage line={example} />
+            </code>
+          </pre>
+          {input.length > 0 && (
             <div className="table">
-              <Table<Field & Record<string, unknown>>
-                data={input as (Field & Record<string, unknown>)[]}
-                idKey="name"
-                columns={[
-                  { key: 'name', header: 'Input', renderCell: (row) => <code>{row.name}</code> },
-                  { key: 'type', header: 'Type', renderCell: (row) => <code>{row.type}</code> },
-                  { key: 'need', header: 'Need' },
-                ]}
-              />
+              <table>
+                <thead>
+                  <tr>
+                    <th>Input</th>
+                    <th>Type</th>
+                    <th>Need</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {input.map(({ name, type, need }) => (
+                    <tr key={name}>
+                      <td>
+                        <code>{name}</code>
+                      </td>
+                      <td>{type}</td>
+                      <td>{need}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          ) : (
-            <p>Takes no input.</p>
           )}
+          <p className="label">Returns</p>
+          <p className="fields">
+            {returned(output_schema).map((name) => (
+              <code key={name}>{name}</code>
+            ))}
+          </p>
         </section>
       );
     })}
-  </Theme>
+  </>
 );

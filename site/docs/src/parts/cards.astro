@@ -1,0 +1,8 @@
+---
+import { docsPath, pageOf } from '@site/ui/lib/site';
+const pages = (Astro.props.slugs as string[]).map(pageOf);
+---
+
+<ul class="cards">
+  {pages.map(({ slug, title, summary }) => <li><a href={docsPath(slug)}><b>{title}</b><span>{summary}</span></a></li>)}
+</ul>

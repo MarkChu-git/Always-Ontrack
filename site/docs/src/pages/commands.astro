@@ -1,0 +1,13 @@
+---
+import { COMMANDS } from '../commands';
+import { anchor } from '../nav';
+import Page from '../page.astro';
+import { Reference } from '../reference';
+---
+
+<Page
+  slug="commands"
+  headings={COMMANDS.map(({ title }) => ({ id: anchor(title), label: title, level: 1 }))}
+>
+  <Reference groups={COMMANDS} />
+</Page>
