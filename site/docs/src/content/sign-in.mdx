@@ -33,22 +33,22 @@ Tick **Keep me signed in** on the Okta page when you sign in with the browser. A
 ontrack logout
 ```
 
-This signs you out of OnTrack and deletes the saved session and browser from your machine. Do it before somebody else signs in.
+This signs you out of OnTrack and deletes the saved session and browser from your machine. Do it before you sign in as somebody else: `ontrack login` goes on with the old session as long as it can.
 
 ## Without a prompt
 
-For a script that already has a token:
-
-```bash
-ontrack login --auth-token TOKEN --username USERNAME
-```
-
-For a redirect address that no browser has opened yet:
+After you sign in at OnTrack's website, Monash sends the browser to an address with a token in it. You can hand over the whole address:
 
 ```bash
 ontrack login --redirect-url 'https://…/sign_in?authToken=…&username=…'
 ```
 
-> That address works once, for 30 seconds. A browser that opens it uses it up.
+Or only what is in it:
+
+```bash
+ontrack login --auth-token TOKEN --username USERNAME
+```
+
+> The token works once, for 30 seconds. A browser that opens the address uses it up.
 
 There is no option for a password. It would stay in your shell history.

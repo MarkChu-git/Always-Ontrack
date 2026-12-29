@@ -1,6 +1,6 @@
 ## Check it first
 
-Without `--confirm` nothing leaves your machine. You see which files go where, and what is missing.
+Without `--confirm` no file leaves your machine. You see the size of each file that would go, or an error when the task wants another number of files.
 
 <Shown name="preview" />
 
@@ -47,7 +47,7 @@ A task that is only assessed in your portfolio needs a comment that says what yo
 
 ## The status afterwards
 
-OnTrack marks the task as ready for feedback. If it was `working_on_it` or `need_help`, it asks for help instead. To decide yourself:
+A task that was `working_on_it` or `need_help` becomes `need_help`. Any other becomes `ready_for_feedback`. To decide yourself:
 
 ```bash
 ontrack submission upload --project-id 87 --abbr C1 \

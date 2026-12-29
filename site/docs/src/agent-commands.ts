@@ -4,7 +4,7 @@ export const AGENT_COMMANDS: Record<string, { about: string; input: Record<strin
   'projects.list': { about: 'Your units, each with the `project_id` other commands ask for.', input: {} },
   'unit.show': { about: 'One unit: its name, your grades and how many tasks it has.', input: { project_id: 87 } },
   'tutorials.status': {
-    about: 'Which tutorials you are in, and whether you can change them.',
+    about: 'Which kinds of class the unit has, which you are enrolled in, and whether you can change.',
     input: { project_id: 87 },
   },
   'tasks.list': { about: 'The tasks of one unit.', input: { project_id: 87, status: 'need_help' } },
@@ -28,7 +28,7 @@ export const AGENT_COMMANDS: Record<string, { about: string; input: Record<strin
   'pdf.task': { about: 'Downloads a task sheet.', input: { project_id: 87, abbreviation: 'D4' } },
   'pdf.submission': {
     about: 'Downloads the PDF of what you handed in.',
-    input: { project_id: 87, abbreviation: ['D4'] },
+    input: { project_id: 87, abbreviation: 'D4' },
   },
   'plan.show': { about: 'When each task starts and is due.', input: { project_id: 87 } },
   'submission.status': {

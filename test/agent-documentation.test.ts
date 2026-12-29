@@ -5,6 +5,8 @@ import { readdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 import { AGENT_COMMANDS } from '../site/docs/src/agent-commands.js';
+import { createNativeAgentCommands } from '../src/lib/agent-commands.js';
+import type { NativeAgentCommandHandlers } from '../src/lib/agent-commands.js';
 
 async function listNativeAgentCommands(): Promise<string[]> {
   const result = await new Promise<{
@@ -56,6 +58,27 @@ test('the docs explain every native command, and call no other', async () => {
   const examples = texts.flatMap(commandPathsFromExamples);
   assert.ok(examples.length > 0);
   for (const path of examples) assert.ok(commands.includes(path), path);
+});
+
+test('every input the docs show is one its command accepts', async () => {
+  const pages = resolve(process.cwd(), 'site/docs/src/content');
+  const shown = Object.entries(AGENT_COMMANDS).map(([path, { input }]) => ({ path, input }));
+  for (const page of await readdir(pages)) {
+    const text = await readFile(resolve(pages, page), 'utf8');
+    for (const [, path, input] of text.matchAll(
+      /ontrack agent (?:call|stream) (\S+) --input-json '([^']+)'/gu,
+    )) {
+      shown.push({ path: path!, input: JSON.parse(input!) as Record<string, unknown> });
+    }
+  }
+  assert.ok(shown.length > Object.keys(AGENT_COMMANDS).length);
+
+  // Only the inputs are looked at, so nothing is called.
+  const commands = createNativeAgentCommands({} as NativeAgentCommandHandlers);
+  for (const { path, input } of shown) {
+    const command = commands.find((one) => one.path === path);
+    assert.ok(command?.input.safeParse(input).success, `${path} ${JSON.stringify(input)}`);
+  }
 });
 
 test('both READMEs give a coding agent the install message and real commands', async () => {

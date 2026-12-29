@@ -1,4 +1,4 @@
-Start here. It tries the parts of OnTrack one by one and says which answer.
+Once you are signed in, this tries the parts of OnTrack one by one and says which answer:
 
 ```bash
 ontrack doctor
@@ -6,9 +6,9 @@ ontrack doctor
 
 ## Signing in
 
-### 419 Authentication Timeout
+### Monash authentication requires human verification
 
-Your session has ended and could not be renewed.
+You are not signed in, or your session can no longer be renewed. **OnTrack rejected the saved credential** and **419 Authentication Timeout** mean the same.
 
 ```bash
 ontrack login
@@ -16,16 +16,10 @@ ontrack login
 
 ### No browser executable found
 
-Point it to a Chromium-based browser:
+Install Chrome, Edge or Chromium. If you have one, say where it is:
 
 ```bash
 ONTRACK_BROWSER_PATH="/path/to/browser" ontrack login
-```
-
-Or install one just for this:
-
-```bash
-bunx playwright@1.58.2 install chromium
 ```
 
 ### Input closed before … was answered
@@ -75,7 +69,7 @@ ontrack submission upload --project-id 87 --abbr D4 \
 
 ### This task needs its files uploaded first
 
-It cannot be ready for feedback without files. [Hand it in](/docs/submit/) instead of changing its status.
+It cannot be ready for feedback without files. Hand it in with [`--trigger ready_for_feedback`](/docs/submit/#the-status-afterwards) instead of changing its status.
 
 ## Still stuck
 

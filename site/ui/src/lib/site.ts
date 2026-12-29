@@ -52,4 +52,12 @@ export const DOCS: readonly { group: string; pages: readonly DocsPage[] }[] = [
     ],
   },
 ];
+export const DOCS_PAGES = DOCS.flatMap(({ pages }) => pages);
 export const docsPath = (slug: string) => `/docs/${slug}/`;
+/** The same page as plain Markdown. */
+export const markdownPath = (slug: string) => `/docs/${slug}.md`;
+export const pageOf = (slug: string): DocsPage => {
+  const page = DOCS_PAGES.find((one) => one.slug === slug);
+  if (!page) throw new Error(`ui/src/lib/site.ts has no page "${slug}"`);
+  return page;
+};

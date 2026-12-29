@@ -9,7 +9,7 @@ import { measureAgentSession } from '../../scripts/bench/agent-tokens.js';
 import { runCli } from '../../test/support/cli.js';
 import { startMockOnTrack, type MockReply, type MockRequest } from '../../test/support/mock-ontrack.js';
 import { cleanupTestHome, makeTestHome, seedTestSession } from '../../test/support/temp-home.js';
-import { TASKS as SAMPLE } from '../web/src/home/tui-tasks.js';
+import { TASKS as SAMPLE } from '../ui/src/tui/tui-tasks.js';
 
 const ROOT = resolve(import.meta.dir, '../..');
 const PROJECT_ID = 87;

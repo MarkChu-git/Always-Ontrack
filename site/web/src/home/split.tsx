@@ -7,9 +7,9 @@ import type { TaskStatus } from '../../../../src/tui/tasks';
 import { darkTheme } from '../../../../src/tui/theme';
 import { dueColor, dueLabel, splitTitle, statusLabel } from '../../../../src/tui/view-model';
 import { rows } from '../recorded';
-import { StatusIcon } from './icons';
+import { StatusIcon } from '@site/ui/tui/icons';
 import { Section } from './section';
-import { TASKS } from './tui-tasks';
+import { TASKS } from '@site/ui/tui/tui-tasks';
 
 const tint = (status: string) => darkTheme.status[status as TaskStatus];
 /** The same tasks, in the words of the terminal app. */

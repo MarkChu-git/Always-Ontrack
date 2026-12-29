@@ -40,7 +40,7 @@ point opens it; `ontrack welcome` opens the numbered launcher.
 - **Uploads.** One idempotency key (`tui:<uuid>`) per attempt. When OnTrack
   gives no answer, say so and never retry by itself.
 
-The website shows this app as a playable demo in `site/web/src/home/tui*.tsx`.
+The website shows this app as a playable demo in `site/ui/src/tui/`.
 It imports `view-model.ts`, `tasks.ts` and `theme.ts`, so those three may import
 neither Node nor React. Its layout is a copy: change it along with the screens.
 

@@ -29,7 +29,7 @@ const KEY = 'A name for this one change, so that it is never sent twice';
 /** Said once at the top of the page. */
 export const EVERYWHERE: Option[] = [
   { flag: '--json', text: 'JSON instead of a table' },
-  { flag: '--output agent-json', text: 'One line of JSON for agents' },
+  { flag: '--output agent-json', text: 'One line of JSON for agents. Some commands then need `--project-id`, or exactly one task' },
 ];
 const OUT_DIR = 'Where to save. The default is `downloads`';
 const OUTSIDE = 'Allow a folder outside the one you are in';
@@ -115,7 +115,7 @@ const GROUPS: { title: string; commands: Record<string, About> }[] = [
         text: 'Shows new comments on one task as they arrive.',
         options: {
           '--interval': 'Seconds between two looks. The default is 15',
-          '--history': 'How many earlier comments to start with',
+          '--history': 'How many earlier comments to start with. The default is 30',
         },
       },
       watch: {
@@ -142,7 +142,7 @@ const GROUPS: { title: string; commands: Record<string, About> }[] = [
         text: 'Signs in. Without options it asks how.',
         options: {
           '--auto': 'In a browser on this machine',
-          '--auto-timeout-sec': 'How long to wait for the browser',
+          '--auto-timeout-sec': 'How long to wait for the browser. The default is 300',
           '--sso': 'With your username and password in the terminal',
           '--sso-username': 'Your username, so that it does not ask',
           '--sso-timeout-sec': 'How long to wait for Monash. The default is 420',
@@ -154,14 +154,14 @@ const GROUPS: { title: string; commands: Record<string, About> }[] = [
         },
         more: '/docs/sign-in/',
       },
-      logout: { text: 'Signs out, and deletes the session and the browser it kept.' },
+      logout: { text: 'Signs out, and deletes the session and the browser it kept. With `--output agent-json` it needs `--confirm`.' },
       whoami: { text: 'Shows who is signed in.' },
       'auth status': { text: 'Shows how long the session lasts.' },
       'auth ensure': {
         text: 'Renews the session if it needs it.',
         options: {
           '--min-ttl-seconds': 'How long it has to last from now. The default is 60',
-          '--interaction': '`never` to fail rather than open a browser, or `if_required`',
+          '--interaction': '`if_required` to open a browser when it has to. The default is `never`',
         },
       },
       'auth-method': { text: 'Shows how this OnTrack server signs people in.' },
@@ -172,7 +172,16 @@ const GROUPS: { title: string; commands: Record<string, About> }[] = [
     commands: {
       'agent list': { text: 'Lists what an agent can call, with inputs and fields.', more: '/docs/agent-calls/' },
       'agent describe': { text: 'Shows the full schema of one of them.' },
-      'agent call': { text: 'Makes one call and prints one line of JSON.' },
+      'agent call': {
+        text: 'Makes one call and prints one line of JSON.',
+        options: {
+          '--fields': 'Only these fields, in this order',
+          '--limit': 'At most this many rows',
+          '--offset': 'Skip this many rows first',
+          '--compact': 'Column names once, then only values',
+        },
+        more: '/docs/agent-calls/#keep-it-short',
+      },
       'agent stream': { text: 'Watches, and prints a line of JSON for each change.' },
       capabilities: { text: 'Lists every command that has `--output agent-json`.' },
       schema: { text: 'Shows the schema of one of those.' },

@@ -5,9 +5,9 @@ import geist from '@site/ui/geist';
 import geistMono from '@site/ui/geist-mono';
 import { Bar } from '@site/ui/bar';
 import { Footer } from '@site/ui/footer';
-import { DOCS, docsPath, NAME } from '@site/ui/lib/site';
+import { DOCS, docsPath, markdownPath, NAME, pageOf } from '@site/ui/lib/site';
 import { Contents } from './contents';
-import { pageOf, PAGES } from './nav';
+import { PAGES } from './nav';
 import { Side } from './side';
 
 interface Props {
@@ -16,8 +16,9 @@ interface Props {
   headings: { id: string; label: string; level: number }[];
 }
 const { slug, headings } = Astro.props;
-const { title, summary, href: here } = pageOf(slug);
-const markdown = `/docs/${slug}.md`;
+const { title, summary } = pageOf(slug);
+const here = docsPath(slug);
+const markdown = markdownPath(slug);
 const at = PAGES.findIndex((page) => page.href === here);
 const before = PAGES[at - 1];
 const after = PAGES[at + 1];
@@ -57,8 +58,8 @@ const url = new URL(here, Astro.site);
         <nav aria-label="Pages">
           {DOCS.map(({ group, pages }) => (
             <>
-            <p>{group}</p>
-            {pages.map((page) => <a href={docsPath(page.slug)} aria-current={page.slug === slug ? 'page' : undefined}>{page.title}</a>)}
+              <p>{group}</p>
+              {pages.map((page) => <a href={docsPath(page.slug)} aria-current={page.slug === slug ? 'page' : undefined}>{page.title}</a>)}
             </>
           ))}
         </nav>
@@ -83,11 +84,11 @@ const url = new URL(here, Astro.site);
     <Footer />
     <script>
       const take = document.querySelector<HTMLButtonElement>('.take')!;
+      const label = take.textContent;
       take.addEventListener('click', async () => {
         const text = fetch(take.dataset.from!).then((response) => response.text());
         // Safari lets go of the click before the text is there, unless it is promised one.
         await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then((all) => new Blob([all], { type: 'text/plain' })) })]);
-        const label = take.textContent;
         take.textContent = 'Copied';
         setTimeout(() => (take.textContent = label), 1800);
       });

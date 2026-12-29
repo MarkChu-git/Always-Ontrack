@@ -6,7 +6,7 @@ The page, the docs and the changelog of Always Ontrack, on one Cloudflare Worker
 | --- | --- |
 | `web/` | The page and `/changelog`. TanStack Start, StyleX, Astryx. |
 | `docs/` | `/docs`. Astro, with Astryx components drawn at build time. |
-| `ui/` | What both share: tokens, theme, navigation, search. |
+| `ui/` | What both share: tokens, theme, navigation, search, the app to try. |
 
 ```bash
 cd site
@@ -25,7 +25,7 @@ bun run check && bun test   # after a build
 | The message for agents | "Use it with your coding agent" in `README.md` |
 | How each command is written, under Commands | `help()` in `src/cli.ts`. What it does is in `docs/src/commands.ts`, and the build stops when the two do not match. |
 | Agent commands | `contracts/agent-commands.json`, with a sentence and an example for each in `docs/src/agent-commands.ts` |
-| The terminal on the page | Its views, groups, words and colours are those of `src/tui/`. Its layout, icons and sample tasks are in `web/src/home/`. |
+| The terminal on the page | Its views, groups, words and colours are those of `src/tui/`. Its layout, icons and sample tasks are in `ui/src/tui/`. |
 | Command output in the figures and the docs | `bun run record`, which runs the real CLI against the test server with the sample tasks of the terminal |
 
 ## The docs

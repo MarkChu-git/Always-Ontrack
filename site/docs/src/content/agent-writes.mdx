@@ -27,11 +27,15 @@ Run the same command with the same key again, and you get the first result back.
 
 ## No answer
 
-If the connection breaks at the wrong moment, nobody knows whether the change arrived. The key is then blocked with `IDEMPOTENCY_OUTCOME_UNKNOWN`. Read the task again before you decide:
+If the connection breaks at the wrong moment, nobody knows whether the change arrived. The key then stays blocked with `IDEMPOTENCY_OUTCOME_UNKNOWN`. See what OnTrack has now:
 
-```bash
-ontrack agent call submission.status --input-json '{"project_id":87,"abbreviation":"C1"}'
-```
+| You sent | Read |
+| --- | --- |
+| Files | `submission.status` |
+| A status | `task.show` |
+| Dates | `plan.show` |
+
+If the change is not there, send it again with a new key.
 
 ## Sign in
 

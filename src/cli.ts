@@ -244,7 +244,7 @@ Usage:
   ontrack auth ensure [--min-ttl-seconds N] [--interaction never|if_required] [--output agent-json]
   ontrack agent list
   ontrack agent describe COMMAND
-  ontrack agent call COMMAND [--input-json OBJECT | --input -]
+  ontrack agent call COMMAND [--input-json OBJECT | --input -] [--fields A,B] [--limit N] [--offset N] [--compact]
   ontrack agent stream COMMAND [--input-json OBJECT | --input -]
   ontrack capabilities [--output agent-json]
   ontrack schema COMMAND [--output agent-json]

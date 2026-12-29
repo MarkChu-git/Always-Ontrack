@@ -2,14 +2,13 @@
 import { expect, test } from 'bun:test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
-import { AGENT_COMMANDS } from '../docs/src/agent-commands.ts';
 import { COMMANDS } from '../docs/src/commands.ts';
 import { inShort, parseRelease } from '../ui/src/lib/releases.ts';
 import { agentCommands, fields, parseAgentMessage, parseFeatures } from '../ui/src/lib/repo.ts';
-import { DOCS } from '../ui/src/lib/site.ts';
+import { DOCS_PAGES } from '../ui/src/lib/site.ts';
 import { rank } from '../ui/src/search.ts';
 import { rows } from '../web/src/recorded.ts';
-import { TASKS } from '../web/src/home/tui-tasks.ts';
+import { TASKS } from '../ui/src/tui/tui-tasks.ts';
 
 const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
 
@@ -84,7 +83,7 @@ test('the agent gets the tasks that the terminal on the page shows', () => {
 test('the status icons are drawn as in the terminal app', () => {
   const shapes = (path: string) =>
     readFileSync(new URL(path, import.meta.url), 'utf8').match(/(?<=_\w+: ')M[^']+/gu) ?? [];
-  const here = shapes('../web/src/home/icons.tsx');
+  const here = shapes('../ui/src/tui/icons.tsx');
   expect(here.length).toBeGreaterThan(2);
   expect(here).toEqual(shapes('../../src/tui/icons.tsx'));
 });
@@ -120,17 +119,8 @@ test('every command line in the docs is one the CLI takes', () => {
   }
 });
 
-test('the input shown for an agent command is one it takes', () => {
-  for (const { path, input_schema } of agentCommands()) {
-    const known = fields(input_schema);
-    const given = Object.keys(AGENT_COMMANDS[path]!.input);
-    expect(known.map(({ name }) => name)).toEqual(expect.arrayContaining(given));
-    expect(given).toEqual(expect.arrayContaining(known.filter(({ need }) => need === 'Required').map(({ name }) => name)));
-  }
-});
-
 test('no link in the docs leads nowhere', () => {
-  const slugs = DOCS.flatMap(({ pages }) => pages).map(({ slug }) => slug);
+  const slugs = DOCS_PAGES.map(({ slug }) => slug);
   const built = new URL('../docs/dist/', import.meta.url);
   const page = (slug: string) => readFileSync(new URL(`${slug}/index.html`, built), 'utf8');
   for (const slug of slugs) {

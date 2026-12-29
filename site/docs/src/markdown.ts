@@ -1,10 +1,10 @@
 /** Every page as plain Markdown, for agents and for the button that copies a page. */
 import { fields, parseAgentMessage, read, returned } from '@site/ui/lib/repo';
-import { SITE_URL } from '@site/ui/lib/site';
+import { docsPath, pageOf, SITE_URL } from '@site/ui/lib/site';
 import { getCollection } from 'astro:content';
 
 import { COMMANDS, EVERYWHERE, type Option } from './commands';
-import { commands, pageOf } from './nav';
+import { commands } from './nav';
 import { shown, type ShownName } from './shown';
 
 const code = (text: string, lang = '') => `\`\`\`${lang}\n${text}\n\`\`\``;
@@ -24,7 +24,7 @@ const PARTS: Record<string, (props: string) => string> = {
   Cards: (props) =>
     [...props.matchAll(/'([\w-]+)'/gu)]
       .map(([, slug]) => pageOf(slug!))
-      .map(({ title, href, summary }) => `- [${title}](${href}): ${summary}`)
+      .map(({ title, slug, summary }) => `- [${title}](${docsPath(slug)}): ${summary}`)
       .join('\n'),
 };
 const plain = (mdx: string) =>

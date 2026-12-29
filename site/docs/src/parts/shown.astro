@@ -8,6 +8,6 @@ const { command, output, isJson } = shown(Astro.props.name as ShownName);
 ---
 
 <div class="shown">
-  <Code code={command} lang="bash" {...code} transformers={[...code.transformers]} />
+  <Code code={command} lang="bash" {...code} />
   <pre class:list={['output', { wraps: isJson }]} tabindex="0"><samp>{output}</samp></pre>
 </div>

@@ -29,7 +29,7 @@ The input is one JSON object. `--input -` reads it from stdin. A field that a co
 | Option | |
 | --- | --- |
 | `--fields a,b,c` | Only these fields, in this order |
-| `--limit 20` | At most 20 rows |
+| `--limit 20` | At most 20 rows. The most is 200 |
 | `--offset 20` | Skip the first 20 |
 | `--compact` | Column names once, then only values |
 
@@ -47,7 +47,7 @@ Every call prints one line of JSON.
 | `data` | What the command returned |
 | `error` | `code`, and whether trying again can help (`retryable`) |
 | `next_actions` | What to do now, such as the fields that do exist |
-| `artifacts` | Files it has saved |
+| `artifacts` | Not used by `agent call`. Where a file was saved is in `data`, as `artifact.path` |
 
 ## When it fails
 
@@ -56,13 +56,13 @@ The exit code says what kind of problem it is.
 | Exit code | `error.code` | What to do |
 | --- | --- | --- |
 | 2 | `INVALID_ARGUMENT` | Correct the input |
-| 3 | `AUTH_REQUIRED`, `AUTH_REFRESH_FAILED`, `HUMAN_VERIFICATION_REQUIRED` | [Ask the user to sign in](/docs/agent-writes/#sign-in) |
+| 3 | `AUTH_REQUIRED`, `AUTH_REFRESH_FAILED`, `HUMAN_VERIFICATION_REQUIRED` | Try again if `retryable`, or else [ask the user to sign in](/docs/agent-writes/#sign-in) |
 | 4 | `FORBIDDEN` | This account may not do that |
 | 5 | `NOT_FOUND` | Check the project and the task |
-| 6 | `CONFLICT`, `CONFIRMATION_REQUIRED` | Read `next_actions` |
-| 7 | `RATE_LIMITED`, `REMOTE_UNAVAILABLE` | Wait, then try again |
+| 6 | `CONFLICT`, `CONFIRMATION_REQUIRED` | Add `--confirm` once the user agrees, or use another key |
+| 7 | `RATE_LIMITED`, `REMOTE_UNAVAILABLE` | Wait and try again, but only if `retryable` |
 | 8 | `IDEMPOTENCY_OUTCOME_UNKNOWN` | [Look before you send it again](/docs/agent-writes/#no-answer) |
-| 10 | `INTERNAL_ERROR` | [Report it](https://github.com/MarkChu-git/Always-Ontrack/issues) |
+| 10 | `INTERNAL_ERROR` | Tell the user |
 
 ## Watch for changes
 

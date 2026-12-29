@@ -19,7 +19,7 @@ export default defineConfig({
   integrations: [mdx(), react(), sitemap({ customPages: [`${SITE_URL}/`, `${SITE_URL}/changelog`] })],
   devToolbar: { enabled: false },
   markdown: {
-    shikiConfig: { theme: code.theme, transformers: [...code.transformers] },
+    shikiConfig: code,
   },
   vite: {
     plugins: [astryx(), stylex.vite({ useCSSLayers: true })],

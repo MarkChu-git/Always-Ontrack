@@ -1,10 +1,9 @@
 import { Theme } from '@astryxdesign/core/theme';
 import { pane } from '@site/ui/styles';
 import { ontrackTheme } from '@site/ui/theme/ontrack';
+import { Tui } from '@site/ui/tui/tui';
 import * as stylex from '@stylexjs/stylex';
 import { useRef } from 'react';
-
-import { Tui } from '../../../web/src/home/tui';
 
 /** The app itself, to try in the page. It stays still until somebody touches it. */
 export function Play() {

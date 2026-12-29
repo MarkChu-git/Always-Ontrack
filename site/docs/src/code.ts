@@ -3,7 +3,7 @@ import type { ShikiConfig } from 'astro';
 
 type Transformer = NonNullable<ShikiConfig['transformers']>[number];
 
-export const code = {
+export const code: { theme: 'css-variables'; transformers: Transformer[] } = {
   theme: 'css-variables',
   transformers: [
     {
@@ -12,6 +12,6 @@ export const code = {
         type: 'root',
         children: [{ type: 'element', tagName: 'div', properties: { class: 'code' }, children: root.children as never[] }],
       }),
-    } satisfies Transformer,
+    },
   ],
-} as const;
+};

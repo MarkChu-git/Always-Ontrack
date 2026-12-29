@@ -1,15 +1,10 @@
 import { agentCommands } from '@site/ui/lib/repo';
-import { DOCS, docsPath } from '@site/ui/lib/site';
+import { DOCS_PAGES, docsPath } from '@site/ui/lib/site';
 
 import { AGENT_COMMANDS } from './agent-commands';
 
 /** Every page, in reading order. */
-export const PAGES = DOCS.flatMap(({ pages }) => pages).map((page) => ({ ...page, href: docsPath(page.slug) }));
-export const pageOf = (slug: string) => {
-  const page = PAGES.find((one) => one.slug === slug);
-  if (!page) throw new Error(`ui/src/lib/site.ts has no page "${slug}"`);
-  return page;
-};
+export const PAGES = DOCS_PAGES.map((page) => ({ ...page, href: docsPath(page.slug) }));
 
 /** What `ontrack agent list` lists, with what the docs say about each. */
 export const commands = agentCommands().map((command) => {

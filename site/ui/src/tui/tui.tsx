@@ -3,7 +3,7 @@
  * imported from src/tui, so it changes with the terminal app; the layout is a
  * copy of that app's. It plays by itself until somebody touches it.
  */
-import { Logo } from '@site/ui/logo';
+import { Logo } from '../logo';
 import * as stylex from '@stylexjs/stylex';
 import {
   useEffect,

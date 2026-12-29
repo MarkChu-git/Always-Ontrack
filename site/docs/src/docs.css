@@ -73,7 +73,7 @@
   .prose .play + * {
     margin-top: 1.5rem;
   }
-  .prose :is(h2, h3, h4) {
+  .prose :is(h2, h3) {
     color: var(--color-text-primary);
     text-wrap: balance;
   }
@@ -95,11 +95,7 @@
     line-height: 1.3;
     letter-spacing: -0.018em;
   }
-  .prose h4 {
-    margin-top: 1.75rem;
-    font-weight: 590;
-  }
-  .prose :is(h2, h3, h4) + * {
+  .prose :is(h2, h3) + * {
     margin-top: 0.75rem;
   }
   .prose h2 + h3 {
@@ -215,9 +211,6 @@
     overflow-wrap: anywhere;
     color: var(--color-text-primary);
     background: rgb(255 255 255 / 0.07);
-  }
-  .prose :is(h2, h3) > code {
-    font-size: 0.9em;
   }
 
   .astro-code {

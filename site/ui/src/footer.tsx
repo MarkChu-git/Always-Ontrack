@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 
-import { DOCS, docsPath, REPO_URL } from './lib/site';
+import { docsPath, pageOf, REPO_URL } from './lib/site';
 import { Logo } from './logo';
 import { control, page, type } from './styles';
 import { color, when } from './tokens.stylex';
@@ -10,9 +10,7 @@ const ENTRIES = ['start', 'app', 'submit', 'agents', 'commands', 'troubleshootin
 const GROUPS: [string, [string, string][]][] = [
   [
     'Docs',
-    DOCS.flatMap(({ pages }) => pages)
-      .filter(({ slug }) => ENTRIES.includes(slug))
-      .map(({ slug, title }): [string, string] => [title, docsPath(slug)]),
+    ENTRIES.map((slug): [string, string] => [pageOf(slug).title, docsPath(slug)]),
   ],
   [
     'Project',

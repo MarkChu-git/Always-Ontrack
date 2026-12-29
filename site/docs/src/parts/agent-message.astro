@@ -4,4 +4,4 @@ import { Code } from 'astro:components';
 import { code } from '../code';
 ---
 
-<Code code={parseAgentMessage(read('README.md'))} lang="text" wrap {...code} transformers={[...code.transformers]} />
+<Code code={parseAgentMessage(read('README.md'))} lang="text" wrap {...code} />
