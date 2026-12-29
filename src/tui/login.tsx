@@ -1,22 +1,21 @@
 /** Signing in: choose how, answer what Monash asks, and hand back the username. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Box, Text, type NodeHandle } from '@zenbu-labs/pixel/core';
-import { AppWindow, Check, Copy, KeyRound, Link, type IconNode } from 'lucide';
+import { Box, type NodeHandle } from '@zenbu-labs/pixel/core';
+import { AppWindow, KeyRound, type IconNode } from 'lucide';
 import type { AuthDiagnosticSink } from '../lib/auth-diagnostic';
 import type { SsoFallbackReason, SsoStep } from '../lib/auto-login';
-import { LOGIN_METHOD_NUMBER, availableLoginMethods, type LoginMethod } from '../lib/login-method';
+import { LOGIN_METHOD_CHOICES, LOGIN_METHOD_NUMBER, type LoginMethod } from '../lib/login-method';
 import {
   isLoginFailure,
   type LoginFailure,
   type LoginRequest,
   type LoginRunner,
   type MfaMethodOption,
-  type PairingSessionInfo,
 } from './auth';
 import { useDeliberate } from './deliberate';
 import { Icon, Spinner } from './icons';
 import { useInput } from './keys';
-import { useCopy, useQuit, useScreen } from './root';
+import { useQuit, useScreen } from './root';
 import { Mark } from './sidebar';
 import { Button, KeyCap, Label, SelectedMark, TextField, useTheme } from './ui';
 
@@ -24,7 +23,6 @@ interface Running {
   readonly kind: 'running';
   readonly method: LoginMethod;
   readonly step: SsoStep;
-  readonly pairing: PairingSessionInfo | null;
   /** The numbers to look for in Okta Verify. */
   readonly numbers: readonly string[];
 }
@@ -48,7 +46,6 @@ type Stage =
 
 const METHOD: Record<LoginMethod, { label: string; icon: IconNode; glyph: string }> = {
   browser: { label: 'Continue in a browser', icon: AppWindow, glyph: '□' },
-  pair: { label: 'Continue with a pairing link', icon: Link, glyph: '∞' },
   terminal: { label: 'Continue with a password', icon: KeyRound, glyph: '*' },
 };
 
@@ -64,13 +61,13 @@ const PROBLEM: Record<SsoFallbackReason, string> = {
 /** The heading says it all for the others. */
 const EXPLAINED: readonly SsoFallbackReason[] = ['browser_unavailable', 'automation_error'];
 
+const METHODS = LOGIN_METHOD_CHOICES.map(({ id }) => id);
 const COLUMN = 340;
 const MAX_DOTS = 32;
 
-function progress({ method, step, pairing, numbers }: Running): string {
+function progress({ method, step, numbers }: Running): string {
   if (step === 'completed') return 'Loading tasks';
   if (method === 'browser') return 'Waiting for the browser';
-  if (method === 'pair') return pairing ? 'Open this link on any device' : 'Creating a link';
   if (step === 'mfa_code') return 'Checking the code';
   if (step !== 'mfa_wait') return 'Signing in';
   return numbers.length > 0
@@ -87,13 +84,11 @@ function withoutPassword(text: string, request: LoginRequest): string {
 
 export function LoginWizard({
   run,
-  pairingAvailable,
   onDiagnostic,
   onSignedIn,
   onRefresh,
 }: {
   run: LoginRunner;
-  pairingAvailable: boolean;
   onDiagnostic: AuthDiagnosticSink;
   /** A promise settles once the tasks were loaded, which takes this screen away. */
   onSignedIn: (username: string) => void | Promise<void>;
@@ -103,8 +98,7 @@ export function LoginWizard({
   const theme = useTheme();
   const quit = useQuit();
   const { x, y } = useScreen();
-  const methods = availableLoginMethods(pairingAvailable).map(({ id }) => id);
-  const [stage, setStage] = useState<Stage>({ kind: 'choose', selected: methods[0]! });
+  const [stage, setStage] = useState<Stage>({ kind: 'choose', selected: METHODS[0]! });
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -125,7 +119,7 @@ export function LoginWizard({
       setStage((now) => ({
         ...(now.kind === 'running'
           ? now
-          : { kind: 'running', method, step: 'username', pairing: null, numbers: [] }),
+          : { kind: 'running', method, step: 'username', numbers: [] }),
         ...change,
       }));
     /** Put a question on screen. Its answer is null when the attempt is cancelled. */
@@ -142,9 +136,6 @@ export function LoginWizard({
       const name = await run(
         {
           signal,
-          onPairingSession: (pairing) => {
-            if (!signal.aborted) show({ pairing });
-          },
           onDiagnostic: (diagnostic) => {
             if (!signal.aborted) onDiagnostic(diagnostic);
           },
@@ -251,14 +242,14 @@ export function LoginWizard({
       if (!enter) deliberate.seen();
       switch (stage.kind) {
         case 'choose': {
-          const numbered = methods.find((id) => LOGIN_METHOD_NUMBER[id] === key.text);
+          const numbered = METHODS.find((id) => LOGIN_METHOD_NUMBER[id] === key.text);
           if (letter === 'q') quit();
           else if (key.ctrl && key.name === 'r') onRefresh();
           else if (enter) choose(stage.selected);
           else if (numbered) choose(numbered);
           else if (moves) {
-            const next = methods.indexOf(stage.selected) + by + methods.length;
-            setStage({ kind: 'choose', selected: methods[next % methods.length]! });
+            const next = METHODS.indexOf(stage.selected) + by + METHODS.length;
+            setStage({ kind: 'choose', selected: METHODS[next % METHODS.length]! });
           }
           return;
         }
@@ -308,7 +299,7 @@ export function LoginWizard({
     case 'choose':
       return (
         <Page title="Sign in to Ontrack">
-          {methods.map((id) => (
+          {METHODS.map((id) => (
             <Choice
               key={id}
               icon={METHOD[id].icon}
@@ -348,7 +339,6 @@ export function LoginWizard({
     case 'running':
       return (
         <Page busy title={progress(stage)} leave="Cancel" onLeave={leave}>
-          {stage.pairing && stage.step !== 'completed' ? <Pairing {...stage.pairing} /> : null}
           {stage.step === 'mfa_wait' && stage.numbers.length > 0 ? (
             <Label size={44} weight={600} style={{ margin: { bottom: y(8) } }}>
               {stage.numbers.join('  ')}
@@ -575,101 +565,6 @@ function Secret({
         />
       ) : null}
       {value === '' ? <Label color={theme.muted}>{placeholder}</Label> : null}
-    </Box>
-  );
-}
-
-const COPIED_MS = 2000;
-
-/** The link and the code, each copied by its key or a click. */
-function Pairing({ pairingUrl, displayCode }: PairingSessionInfo) {
-  const toClipboard = useCopy();
-  const [copied, setCopied] = useState<string | null>(null);
-  useEffect(() => {
-    if (copied === null) return;
-    const timer = setTimeout(() => setCopied(null), COPIED_MS);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  const copy = (text: string) => {
-    toClipboard(text);
-    setCopied(text);
-  };
-  useInput('page', {
-    onKey(key) {
-      const letter = key.text.toLowerCase();
-      if (letter === 'l' || key.name === 'enter') copy(pairingUrl);
-      else if (letter === 'c') copy(displayCode);
-    },
-  });
-  return (
-    <>
-      <Copyable
-        text={pairingUrl}
-        hotkey="L"
-        size={12.5}
-        copied={copied === pairingUrl}
-        onCopy={() => copy(pairingUrl)}
-      />
-      <Copyable
-        text={displayCode}
-        hotkey="C"
-        size={20}
-        copied={copied === displayCode}
-        onCopy={() => copy(displayCode)}
-      />
-    </>
-  );
-}
-
-function Copyable({
-  text,
-  hotkey,
-  size,
-  copied,
-  onCopy,
-}: {
-  text: string;
-  hotkey: string;
-  size: number;
-  copied: boolean;
-  onCopy: () => void;
-}) {
-  const theme = useTheme();
-  const { s, x, y, cells } = useScreen();
-  return (
-    <Box
-      onClick={onCopy}
-      style={{
-        width: '100%',
-        flexShrink: 0,
-        alignItems: 'center',
-        gap: x(12),
-        padding: { left: x(16), right: x(14), top: y(12), bottom: y(12) },
-        cornerRadius: s(8),
-        background: theme.raised,
-        hoverBackground: theme.selection,
-        pointerShape: 'pointer',
-        ...(cells ? {} : { border: { width: 1, color: theme.edge } }),
-      }}
-    >
-      <Text
-        style={{
-          flexGrow: 1,
-          flexShrink: 1,
-          wrap: true,
-          fontFamily: 'monospace',
-          fontSize: s(size),
-          color: theme.fg,
-        }}
-      >
-        {text}
-      </Text>
-      <Icon
-        node={copied ? Check : Copy}
-        glyph={copied ? '✓' : '⧉'}
-        color={copied ? theme.status.ready_for_feedback : theme.muted}
-      />
-      <KeyCap>{hotkey}</KeyCap>
     </Box>
   );
 }

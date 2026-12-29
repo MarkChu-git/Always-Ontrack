@@ -95,7 +95,6 @@ function Screens({ services, onTheme }: { services: Services; onTheme: () => voi
             store.signedOut();
             return services.auth.login(hooks, request);
           }}
-          pairingAvailable={services.auth.pairingAvailable ?? true}
           onDiagnostic={store.report}
           onSignedIn={() => store.refresh()}
           onRefresh={() => void store.refresh()}

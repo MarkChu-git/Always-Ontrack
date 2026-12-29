@@ -11,10 +11,6 @@ const MFA = [
   { id: 1, label: 'Okta Verify push' },
   { id: 2, label: 'Google Authenticator', recommended: true },
 ];
-const PAIRING = {
-  pairingUrl: 'https://pair.example/#c=abcdefgh&k=key',
-  displayCode: 'ABCD-EFGH-IJKL-MNOP',
-};
 
 /** One call of the sign-in service, for a test to finish as it likes. */
 interface Attempt {
@@ -34,11 +30,9 @@ let open: Driver | undefined;
 afterEach(() => open?.stop());
 
 async function start({
-  pairingAvailable = true,
   loaded,
   renderer,
 }: {
-  pairingAvailable?: boolean;
   loaded?: Promise<void>;
   renderer?: 'kitty' | 'cells';
 } = {}) {
@@ -48,7 +42,6 @@ async function start({
   const diagnostics: AuthDiagnostic[] = [];
   const tui = drive(
     <LoginWizard
-      pairingAvailable={pairingAvailable}
       run={(hooks, request) => {
         const { promise, resolve, reject } = Promise.withResolvers<string>();
         attempts.push({
@@ -86,7 +79,7 @@ function record(tui: Driver): () => string {
 
 async function signInByPassword(session: Awaited<ReturnType<typeof start>>): Promise<Attempt> {
   const { tui, attempts } = session;
-  await tui.press('3');
+  await tui.press('2');
   await tui.type('abcd0001');
   await tui.press('enter');
   await tui.type('hunter2');
@@ -106,39 +99,31 @@ describe('choosing how', () => {
 
   test('the arrows go round the methods', async () => {
     const { tui, attempts } = await start();
-    await tui.press('up', 'up', 'enter');
-    expect(attempts[0]!.request).toEqual({ method: 'pair' });
-    await tui.press('escape', 'down', 'down', 'enter');
-    expect(attempts[1]!.request).toEqual({ method: 'browser' });
+    await tui.press('up', 'enter');
+    expect(tui.text()).toContain('Monash username');
+    await tui.press('escape', 'up', 'down', 'down', 'enter');
+    expect(attempts.map(({ request }) => request)).toEqual([{ method: 'browser' }]);
   });
 
   test('a click and a number choose at once', async () => {
     const { tui, attempts } = await start();
     await read();
-    await tui.click('Continue with a pairing link');
+    await tui.click('Continue with a password');
+    expect(tui.text()).toContain('Monash username');
     await tui.press('escape', '1');
-    expect(attempts.map(({ request }) => request.method)).toEqual(['pair', 'browser']);
-  });
-
-  test('without a relay there is no pairing, and the numbers stay', async () => {
-    const { tui, attempts } = await start({ pairingAvailable: false });
-    expect(tui.text()).not.toContain('pairing');
-    await tui.press('2');
-    expect(attempts).toHaveLength(0);
-    await tui.press('down', 'enter');
-    expect(tui.text()).toContain('Password');
+    expect(attempts.map(({ request }) => request.method)).toEqual(['browser']);
   });
 
   test('a double click does not cancel what it started', async () => {
     const { tui, attempts } = await start();
     await read();
-    await tui.click('Continue with a pairing link');
+    await tui.click('Continue in a browser');
     // Cancel has appeared under the pointer.
     await tui.click('Cancel');
-    expect(tui.text()).toContain('Creating a link');
+    expect(tui.text()).toContain('Waiting for the browser');
     expect(attempts[0]!.hooks.signal.aborted).toBe(false);
     await tui.press('escape');
-    expect(tui.text()).toContain('Continue with a pairing link');
+    expect(tui.text()).toContain('Continue in a browser');
     expect(attempts[0]!.hooks.signal.aborted).toBe(true);
   });
 
@@ -147,7 +132,7 @@ describe('choosing how', () => {
     await tui.press('1');
     await read();
     await tui.click('Cancel');
-    await tui.click('Continue with a pairing link');
+    await tui.click('Continue in a browser');
     expect(attempts).toHaveLength(1);
     expect(tui.text()).toContain('Sign in to Ontrack');
   });
@@ -162,7 +147,7 @@ describe('choosing how', () => {
     const { tui } = await start({ renderer: 'cells' });
     expect(tui.text()).toContain('▌\nContinue in a browser');
     await tui.press('down');
-    expect(tui.text()).toContain('▌\nContinue with a pairing link');
+    expect(tui.text()).toContain('▌\nContinue with a password');
   });
 
   test.each(['q', 'Q'])('%s and ctrl+c leave', async (letter) => {
@@ -179,42 +164,10 @@ describe('choosing how', () => {
   });
 });
 
-describe('pairing', () => {
-  test('shows the link and the code, and copies either', async () => {
-    const { tui, attempts, signedIn } = await start();
-    await tui.press('2');
-    expect(tui.text()).toContain('Creating a link');
-    attempts[0]!.hooks.onPairingSession(PAIRING);
-    await tui.see('Open this link on any device');
-    expect(tui.text()).toContain(PAIRING.pairingUrl);
-    expect(tui.text()).toContain(PAIRING.displayCode);
-
-    const drawn = record(tui);
-    const copied = () => [...drawn().matchAll(/"op":"setClipboard","text":"([^"]*)"/gu)];
-    await tui.press('l', 'c', 'enter');
-    await tui.click(PAIRING.displayCode);
-    // The keys are shown in capitals, and with Caps Lock that is what arrives.
-    await tui.press('L', 'C');
-    expect(copied().map(([, text]) => text)).toEqual([
-      PAIRING.pairingUrl,
-      PAIRING.displayCode,
-      PAIRING.pairingUrl,
-      PAIRING.displayCode,
-      PAIRING.pairingUrl,
-      PAIRING.displayCode,
-    ]);
-
-    attempts[0]!.succeed('alice');
-    await tui.see('Loading tasks');
-    expect(tui.text()).not.toContain(PAIRING.pairingUrl);
-    expect(signedIn).toEqual(['alice']);
-  });
-});
-
 describe('username and password', () => {
   test('moves between the fields with every key and with the mouse', async () => {
     const { tui, attempts } = await start();
-    await tui.press('3', 'enter');
+    await tui.press('2', 'enter');
     await tui.type('ab');
     await tui.press('tab');
     await tui.type('x');
@@ -242,7 +195,7 @@ describe('username and password', () => {
   test('draws the password as dots only, and pastes into both fields', async () => {
     const { tui, attempts } = await start();
     const drawn = record(tui);
-    await tui.press('3');
+    await tui.press('2');
     await tui.paste(' abcd0001\n');
     await tui.press('enter');
     await tui.type('made');
@@ -260,7 +213,7 @@ describe('username and password', () => {
 
   test('a long password stays inside its field', async () => {
     const { tui } = await start();
-    await tui.press('3', 'tab');
+    await tui.press('2', 'tab');
     await tui.paste('x'.repeat(80));
     expect(tui.text()).toContain('•'.repeat(32));
     expect(tui.text()).not.toContain('•'.repeat(33));
@@ -268,7 +221,7 @@ describe('username and password', () => {
 
   test('a missing part is asked for instead of sent', async () => {
     const { tui, attempts } = await start();
-    await tui.press('3');
+    await tui.press('2');
     await tui.click('Sign in');
     await tui.press('down');
     await tui.type('pw');
@@ -293,13 +246,13 @@ describe('username and password', () => {
 
   test('ctrl+c leaves from inside a field', async () => {
     const { tui } = await start();
-    await tui.press('3', 'a', 'ctrl+c');
+    await tui.press('2', 'a', 'ctrl+c');
     await tui.done;
   });
 
   test('escape goes back, keeps the username and forgets the password', async () => {
     const { tui, attempts } = await start();
-    await tui.press('3');
+    await tui.press('2');
     await tui.type('abcd0001');
     await tui.press('tab', 'p', 'w', 'escape');
     expect(tui.text()).toContain('Continue in a browser');
@@ -390,7 +343,6 @@ describe('cancelling', () => {
     // Whatever the attempt still says, the screen does not change.
     expect(attempt.hooks.signal.aborted).toBe(true);
     attempt.hooks.onStep('mfa_wait');
-    attempt.hooks.onPairingSession(PAIRING);
     attempt.hooks.onMfaNumberChallenge(['42']);
     attempt.hooks.onDiagnostic({ code: 'refresh_cookie_persistence_failed', message: 'late' });
     expect(await attempt.hooks.chooseMfaMethod(MFA)).toBeNull();
@@ -413,10 +365,10 @@ describe('cancelling', () => {
     await read();
     await tui.click('Cancel');
     expect(tui.text()).toContain('Continue in a browser');
-    await tui.press('2');
+    await tui.press('1');
     attempts[0]!.fail(new Error('window closed'));
-    attempts[1]!.hooks.onPairingSession(PAIRING);
-    await tui.see(PAIRING.displayCode);
+    await tui.settle();
+    expect(tui.text()).toContain('Waiting for the browser');
     expect(tui.text()).not.toContain('window closed');
     attempts[1]!.succeed('alice');
     await tui.see('Loading tasks');
@@ -457,7 +409,7 @@ describe('failing', () => {
 
   test('an error that quotes the password is shown without it', async () => {
     const { tui, attempts } = await start();
-    await tui.press('3');
+    await tui.press('2');
     await tui.type('abcd0001');
     await tui.press('tab');
     await tui.paste('pa"ss');

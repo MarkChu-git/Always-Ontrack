@@ -2,11 +2,11 @@
 
 ← [README](../README.md)
 
-`ontrack login` supports five credential paths: pairing-relay sign-in,
-controlled-browser capture, terminal username/password (hidden-browser guided
-Okta), manual redirect URL import, and direct token login.
+`ontrack login` supports four credential paths: controlled-browser capture,
+terminal username/password (hidden-browser guided Okta), manual redirect URL
+import, and direct token login.
 Interactive `ontrack login` (and the TUI sign-in wizard) asks which of the first
-three to use. Only the terminal path types a password into the CLI or TUI.
+two to use. Only the terminal path types a password into the CLI or TUI.
 
 ## Recommended login: `ontrack login`
 
@@ -19,97 +19,27 @@ ontrack login
 This flow:
 
 1. first renews the saved refresh cookie over plain HTTP, without a browser, and skips sign-in when OnTrack accepts it; a browser is started only to probe a saved state from before doubtfire-web 11 (whose token sat in page storage) or an opted-in system browser profile
-2. in an interactive terminal, recommends a browser window on this machine and still offers pairing or terminal username/password (`--pair` / `--auto` / `--sso` skip the prompt; non-interactive login still defaults to pairing when a relay is configured)
-3. pairing prints a one-time link — you sign in in your own browser on any device, reusing an existing OnTrack session if you have one, and the credential arrives end-to-end encrypted (see the pairing section below)
-4. this-machine / `--auto` opens a visible browser window on machines with a display, captures the one-time login token from the sign-in redirect, and exchanges it itself, which also stores a refresh cookie
-5. terminal / `--sso` asks for Monash username and password in the terminal and fills Okta in a hidden browser; MFA stays in the CLI or TUI
-6. captures the resulting credentials, exchanging them through `/api/auth` only when they are not already API credentials
-7. stores a local session cache
-8. tells you how to install a browser runtime manually if one is missing
+2. in an interactive terminal, recommends a browser window on this machine and still offers terminal username/password (`--auto` / `--sso` skip the prompt; non-interactive login uses the browser)
+3. this-machine / `--auto` opens a visible browser window on machines with a display, captures the one-time login token from the sign-in redirect, and exchanges it itself, which also stores a refresh cookie
+4. terminal / `--sso` asks for Monash username and password in the terminal and fills Okta in a hidden browser; MFA stays in the CLI or TUI
+5. captures the resulting credentials, exchanging them through `/api/auth` only when they are not already API credentials
+6. stores a local session cache
+7. tells you how to install a browser runtime manually if one is missing
 
-## Pairing sign-in
-
-Interactive `ontrack login` recommends this-machine capture as option 1
-(a renewable session on this computer). Pairing is option 2. Terminal
-username/password is option 3. `--auto` / `--pair` / `--sso` skip the prompt.
-Non-interactive login (scripts, CI, e2e) still defaults to pairing when a
-relay is configured:
+The prompt looks like this:
 
 ```text
 $ ontrack login
 [SIGN IN]
 - 1. This machine (recommended) — Open a browser here. Renews silently for about a week.
-- 2. Pairing — Use any already signed-in browser. Short session.
-- 3. Terminal — Type username and password here. Hidden browser fills Okta.
-How do you want to sign in? [1/2/3] (1 recommended): 2
-[PAIRING SIGN-IN]
-- Open the link below on any device and sign in with SSO.
-- Pairing code: XXXX-XXXX-XXXX-XXXX
-https://pair.markchu.work/#c=...&k=...
-Waiting for pairing sign-in... (5 min left)
+- 2. Terminal — Type username and password here. Hidden browser fills Okta.
+How do you want to sign in? [1/2] (1 recommended):
 ```
 
-You open the link on any device (phone or laptop), sign in through the real
-Monash SSO pages in your own browser — your password and MFA never leave your
-device — and click the pairing bookmarklet the page gives you (first use: drag
-it to your bookmarks bar once). The bookmark is permanent: each time it asks
-you to paste that session's pairing link into its prompt, then it captures the
-credential — on current OnTrack (doubtfire ≥11) by minting a fresh token from
-the `POST /api/auth/access-token` endpoint with your HttpOnly refresh cookie,
-on older versions by reading the legacy `localStorage` keys. The captured
-credential is encrypted in your
-browser to a one-time key only the CLI holds, and travels through a blind
-relay mailbox that only ever sees ciphertext. The CLI polls the mailbox and
-decrypts locally.
-
-A minted token is already an API credential, so the CLI keeps it as it arrived
-rather than replaying it through `POST /api/auth`, which answers 419 for an
-already active token. One authenticated read confirms the credential before
-anything is stored, so a dead one is reported by `login` itself instead of
-failing every later command. A credential the server rejects is only offered to
-the exchange when the bookmarklet did not say what it captured — an older
-bookmarklet may have caught a pending one-time login token from the landing URL.
-Either way, if OnTrack refuses it, `login` asks you to pair again instead of
-leaving a dead session behind.
-
-### How long a paired session lasts, and why it cannot last longer
-
-A paired session lives exactly as long as the access token it was handed —
-OnTrack has been observed issuing ten minutes — and `login` says so. This is a
-property of the OnTrack API, not a gap in the pairing implementation, and it is
-worth spelling out because the obvious fixes all fail on inspection of
-[doubtfire-api](https://github.com/doubtfire-lms/doubtfire-api) and
-[doubtfire-web](https://github.com/doubtfire-lms/doubtfire-web):
-
-- Only `POST /api/auth` returns a refresh cookie, and it only accepts a pending
-  one-time login token. Those tokens come from `generate_temporary_authentication_token!`,
-  which expires them after **30 seconds**, and the web app spends the one in the
-  `sign_in` landing URL as soon as `/api/auth/method` answers — the server then
-  destroys it. So there is no window, human or automated, in which a page's
-  JavaScript can hand a spendable login token to the CLI.
-- The refresh cookie itself is `HttpOnly` with `path=/api/auth`, so no
-  bookmarklet, pairing page, or relay can ever read it.
-- Renewal (`POST /api/auth/access-token`) requires that cookie, and no endpoint
-  renews an access token from the access token alone. A paired session therefore
-  cannot keep itself alive either.
-
-So pair again when the session expires, or choose this-machine / `--auto` on a
-machine with a display: that flow does the real SSO sign-in in a browser the CLI
-controls, which is what puts a renewable refresh cookie (about one week) on disk.
-
-- `--pair` / `--auto` / `--sso` / `--no-pair`: skip the interactive method prompt
-  (`--no-pair` means the --auto browser-capture/manual flows). A saved session
-  that still renews is reused before any of them applies; run `ontrack logout`
-  first to sign in afresh or as someone else.
-- `--relay-url URL` or `ONTRACK_RELAY_URL`: point at another relay (self-hosters);
-  set it empty to disable pairing entirely.
-- `--pair-timeout-sec N`: pairing wait budget (default 300, minimum 60).
-- If pairing times out or the relay is unreachable, the CLI falls back to the
-  manual redirect URL flow automatically.
-
-See [PAIRING_RELAY_LOGIN_PLAN.md](PAIRING_RELAY_LOGIN_PLAN.md) for the protocol
-and trust model, and the `ontrack-pair-relay` repository for the relay worker
-and pairing page.
+A saved session that still renews is reused before `--auto` or `--sso` applies;
+run `ontrack logout` first to sign in afresh or as someone else. On a machine
+without a display, such as over SSH, choose the terminal: a browser there stays
+hidden, so you could not sign in through it.
 
 ## Terminal username/password: `--sso`, `--sso-username`, `--sso-timeout-sec`
 
@@ -139,8 +69,7 @@ yourself.
 
 `--auto` is an explicit alias for the default browser-capture mode. The browser
 window is visible by default on machines with a display; `--hide-browser`
-forces a hidden capture (useful on headless environments together with
-`--no-pair`), and `--show-browser` forces a visible one.
+forces a hidden capture, and `--show-browser` forces a visible one.
 
 The capture implementation can read credentials from:
 
@@ -216,10 +145,8 @@ https://ontrack.infotech.monash.edu/sign_in?authToken=...&username=...
 
 That token expires 30 seconds after OnTrack issues it, and the web app spends it
 on load, so copying one out of a browser that opened the page is a race you lose:
-expect `login` to report a rejected credential and ask you to sign in again. This
-path is for a redirect URL you can feed straight to the CLI without letting a
-browser load it — the same reason the pairing page's paste box is a last resort
-rather than a substitute for the bookmarklet.
+expect `login` to fail with a 419. This path is for a redirect URL you can feed
+straight to the CLI without letting a browser load it.
 
 Browser capture automatically falls back to this manual redirect mode when the
 browser flow hits captcha, selector mismatch, or timeout. Treat this as a backup
@@ -287,20 +214,17 @@ and never prints it.
 
 `ontrack login` renders sign-in progress with styled terminal panels and event lines:
 
-- sign-in method panel (this machine, pairing, or terminal) in an interactive terminal
-- pairing sign-in panel with the one-time link and pairing code
+- sign-in method panel (this machine or terminal) in an interactive terminal
 - guided Monash SSO panels when terminal username/password is chosen
 - login success panel with account, role, and suggested next commands
 
 ## TUI login
 
 Without a session, the TUI (`ontrack` with no arguments, or `bun run tui`)
-starts at sign-in, with the same three methods and numbers:
+starts at sign-in, with the same two methods and numbers:
 
 - `1` browser: opens a controlled browser window on this machine.
-- `2` pairing: shows a link and a code; `L` and `C` copy them. Left out when the
-  relay URL is empty.
-- `3` password: asks for the username and password, and for MFA, in the TUI. A
+- `2` password: asks for the username and password, and for MFA, in the TUI. A
   hidden browser fills Okta.
 
 `Esc` cancels an attempt or goes back.

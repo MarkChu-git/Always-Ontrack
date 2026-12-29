@@ -112,7 +112,6 @@ export const SAMPLE_TASKS: readonly TuiTask[] = [
 ];
 
 export const sampleAuth: TuiAuthActions = {
-  pairingAvailable: true,
   login: () => new Promise(() => {}),
   logout: async () =>
     ({ remoteSignOutFailed: false }) as Awaited<ReturnType<TuiAuthActions['logout']>>,

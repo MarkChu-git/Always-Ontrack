@@ -677,8 +677,7 @@ export type LoginMode = 'manual' | 'auto';
  * Login route decision:
  * - direct credentials / redirect URL imply manual mode
  * - otherwise browser-capture mode is the default: the user signs in through
- *   the real SSO pages in an opened browser window (pairing mode on headless
- *   environments is decided separately by the CLI).
+ *   the real SSO pages in an opened browser window.
  */
 export interface LoginModeInputs {
   hasAuthToken: boolean;

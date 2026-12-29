@@ -256,7 +256,6 @@ export function tuiSmokeEnvironment(configRoot: string): Record<string, string> 
     // Pin a refused loopback so CI never calls production or launches a browser.
     ONTRACK_BASE_URL: 'http://127.0.0.1:1',
     ONTRACK_HEADLESS: '1',
-    ONTRACK_RELAY_URL: '',
     TEMP: configRoot,
     TERM: 'xterm-256color',
     TMP: configRoot,

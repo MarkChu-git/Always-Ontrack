@@ -99,8 +99,8 @@ export const MUTANTS: Mutant[] = [
   {
     bug: 'BUG-043',
     file: 'src/lib/login-finalize.ts',
-    find: "  if (captured.contract === 'access-token') {\n    // A minted token",
-    replace: '  if (false) {\n    // A minted token',
+    find: '      throw new StoredBrowserCredentialRejectedError();',
+    replace: '      session = await sessionFromExchange(api, material, savedAt, reportDiagnostic);',
     test: `${T}/login-finalize.property.test.ts`,
   },
   {

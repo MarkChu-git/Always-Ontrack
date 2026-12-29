@@ -67,6 +67,7 @@ export type CredentialSource =
   | 'manual-sign-in'
   | 'browser-sso'
   | 'access-token'
+  // Only in sessions saved by versions with pairing sign-in; they stay valid until they expire.
   | 'pair-relay';
 
 /**

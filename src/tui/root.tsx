@@ -53,7 +53,6 @@ export function screenOf(info: EngineInfo): Screen {
 
 interface Host {
   readonly quit: () => void;
-  readonly copy: (text: string) => void;
   readonly subscribe: (listener: () => void) => () => void;
   readonly screen: () => Screen;
 }
@@ -73,11 +72,6 @@ export function useScreen(): Screen {
 
 export function useQuit(): () => void {
   return useHost().quit;
-}
-
-/** Put text on the clipboard, through the terminal, so it also works over SSH. */
-export function useCopy(): (text: string) => void {
-  return useHost().copy;
 }
 
 export function toKey(event: EngineKeyEvent): Key {
@@ -218,7 +212,6 @@ export function mount(app: ReactNode, engine: NativeEngine): Mounted {
 
   const host: Host = {
     quit: stop,
-    copy: (text) => root.setClipboard(text),
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

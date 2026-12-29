@@ -116,6 +116,7 @@ import {
   getTaskName,
   getTaskStatus,
   hasFlag,
+  isFlag,
   isHeadlessServerEnvironment,
   isStaffLikeRole,
   normalizeBaseUrl,
@@ -154,15 +155,8 @@ import type {
 } from './lib/types.js';
 import { STUDENT_STATUS_TRIGGERS } from './lib/types.js';
 import {
-  pairForCredentials,
-  PairLoginTimeoutError,
-  PairRelayUnavailableError,
-  resolveRelayUrl,
-} from './lib/pair-login.js';
-import {
+  LOGIN_METHOD_CHOICES,
   LOGIN_METHOD_NUMBER,
-  availableLoginMethods,
-  defaultLoginMethod,
   parseLoginMethodChoice,
   resolveLoginMethod,
   shouldPromptLoginMethod,
@@ -258,7 +252,6 @@ Usage:
   ontrack login [--base-url URL] --auth-token TOKEN --username USERNAME
   ontrack login [--base-url URL] --auto [--auto-timeout-sec N] [--show-browser|--hide-browser]
   ontrack login [--base-url URL] [--sso] [--sso-username USERNAME] [--sso-timeout-sec N] [--show-browser|--hide-browser]
-  ontrack login [--base-url URL] [--pair|--no-pair] [--relay-url URL] [--pair-timeout-sec N]
   ontrack logout
   ontrack whoami [--json]
   ontrack projects [--json]
@@ -291,15 +284,13 @@ Notes:
   - Default base URL is https://ontrack.infotech.monash.edu/api
   - This site currently reports SAML SSO.
   - --task-definition-id is the unambiguous selector. Deprecated --task-id remains available for legacy definition/instance ids.
-  - Interactive "ontrack login" (and the TUI sign-in wizard) recommends a browser window on this machine (renewable session) and still offers pairing or terminal username/password. --pair / --auto / --sso skip the prompt. Non-interactive login still defaults to pairing when a relay is configured.
-  - Pairing prints a one-time link; you sign in in your own browser on any device (reusing an existing OnTrack session if you have one), and the credential arrives end-to-end encrypted via a blind relay. The session lasts only as long as the access token.
+  - Interactive "ontrack login" (and the TUI sign-in wizard) recommends a browser window on this machine (renewable session) and still offers terminal username/password. --auto / --sso skip the prompt. Non-interactive login uses the browser window.
   - "ontrack login --auto" (or choosing this machine) opens a visible browser window on machines with a display, captures the one-time login token from the sign-in redirect, and exchanges it itself, which also stores a refresh cookie that can renew silently for about a week.
   - "ontrack login --sso" (or choosing terminal) asks for Monash username and password in the terminal and fills Okta in a hidden browser. MFA (method pick, TOTP, Okta Verify) stays in the terminal. Passwords must never be passed on the command line.
-  - Use --no-pair to opt out of pairing, --relay-url or ONTRACK_RELAY_URL to point at another relay (empty disables pairing).
   - Before opening a browser, login reuses only its saved OnTrack browser state. Live system browser-profile reuse is disabled unless ONTRACK_ENABLE_SYSTEM_BROWSER_PROFILE=1.
   - Use --show-browser to force a visible browser, or --hide-browser to force a hidden capture (this-machine / --auto default visible on a display; terminal / --sso defaults hidden).
   - If Chromium runtime is missing, install it manually through a reviewed dependency-management workflow.
-  - Manual redirect URL paste is backup-only (copy the sign_in?authToken=... entry from your browser history), used when pairing and browser capture fall back or when --redirect-url is provided.
+  - Manual redirect URL paste is backup-only (copy the sign_in?authToken=... entry from your browser history), used when browser capture falls back or when --redirect-url is provided.
   - PDF and task-resource commands save files into ./downloads by default.
   - Download output directories are workspace-scoped and symlink-safe by default; use --allow-external-dir only for explicit external output.
   - Batch selectors support repeated flags and comma-separated values, e.g. --abbr P1 --abbr D4 or --abbr P1,D4.
@@ -1651,26 +1642,40 @@ async function handleAuthEnsure(args: string[]): Promise<void> {
   });
 }
 
-/** Ask this-machine vs pairing vs terminal in an interactive terminal. */
-async function promptLoginMethod(pairingAvailable: boolean): Promise<LoginMethod> {
-  const choices = availableLoginMethods(pairingAvailable);
+/** Everything `ontrack login` accepts; the password flags get their own refusal. */
+const LOGIN_FLAGS: ReadonlySet<string> = new Set([
+  '--auth-token',
+  '--auto',
+  '--auto-timeout-sec',
+  '--base-url',
+  '--hide-browser',
+  '--no-open',
+  '--password',
+  '--redirect-url',
+  '--show-browser',
+  '--sso',
+  '--sso-password',
+  '--sso-timeout-sec',
+  '--sso-username',
+  '--username',
+]);
+
+/** Ask this-machine vs terminal in an interactive terminal. */
+async function promptLoginMethod(): Promise<LoginMethod> {
   renderTerminalPanel(
     'SIGN IN',
-    choices.map((choice) => {
+    LOGIN_METHOD_CHOICES.map((choice) => {
       const mark = choice.recommended ? ' (recommended)' : '';
       return `${LOGIN_METHOD_NUMBER[choice.id]}. ${choice.title}${mark} — ${choice.summary}`;
     }),
   );
-  const allowed = pairingAvailable ? '1, 2, or 3' : '1 or 3';
   for (;;) {
-    const raw = await prompt(
-      `How do you want to sign in? [${pairingAvailable ? '1/2/3' : '1/3'}] (1 recommended): `,
-    );
+    const raw = await prompt('How do you want to sign in? [1/2] (1 recommended): ');
     const choice = raw.trim() === '' ? 'browser' : parseLoginMethodChoice(raw);
-    if (choice && (choice !== 'pair' || pairingAvailable)) {
+    if (choice) {
       return choice;
     }
-    console.log(`Please enter ${allowed} (1 this machine, recommended).`);
+    console.log('Please enter 1 or 2 (1 this machine, recommended).');
   }
 }
 
@@ -1680,10 +1685,17 @@ async function promptLoginMethod(pairingAvailable: boolean): Promise<LoginMethod
  * Priority:
  * - direct token/login flags when provided
  * - stored refresh-cookie renewal over plain HTTP, then stored browser-session reuse
- * - interactive method choice (this machine / pairing / terminal)
+ * - interactive method choice (this machine / terminal)
  * - browser-assisted and manual redirect as fallback paths
  */
 async function handleLogin(args: string[]): Promise<void> {
+  const unknown = args.find((arg) => isFlag(arg) && !LOGIN_FLAGS.has(arg));
+  if (unknown) {
+    throw new AgentProtocolError({
+      code: 'INVALID_ARGUMENT',
+      summary: `Unknown login option: ${unknown}.`,
+    });
+  }
   const api = new OnTrackApiClient(normalizeBaseUrl(getFlagValue(args, '--base-url')));
   // Security policy: password must never be passed on command line (history/process list leak).
   if (hasFlag(args, '--password') || hasFlag(args, '--sso-password')) {
@@ -1692,7 +1704,7 @@ async function handleLogin(args: string[]): Promise<void> {
     );
   }
   // Parse mode flags. --auto is this-machine capture, --sso is terminal
-  // username/password (hidden browser), --pair is the pairing relay.
+  // username/password (hidden browser).
   const auto = hasFlag(args, '--auto');
   const sso = hasFlag(args, '--sso');
   const showBrowserFlag = hasFlag(args, '--show-browser');
@@ -1716,46 +1728,13 @@ async function handleLogin(args: string[]): Promise<void> {
     throw new Error('--sso-timeout-sec must be >= 60 seconds.');
   }
 
-  // Pairing-relay flags: headless environments default to pairing unless disabled.
-  const pairFlag = hasFlag(args, '--pair');
-  const noPairFlag = hasFlag(args, '--no-pair');
-  if (pairFlag && noPairFlag) {
-    throw new Error('Use either --pair or --no-pair, not both.');
-  }
   if (auto && sso) {
     throw new Error('Use either --auto or --sso, not both.');
   }
-  if (auto && (pairFlag || noPairFlag)) {
-    throw new Error('--pair/--no-pair cannot be combined with --auto.');
-  }
-  if (sso && (pairFlag || noPairFlag)) {
-    throw new Error('--pair/--no-pair cannot be combined with --sso.');
-  }
-  const pairTimeoutSec = hasFlag(args, '--pair-timeout-sec')
-    ? parseIntegerFlagValue(getFlagValue(args, '--pair-timeout-sec'), '--pair-timeout-sec')
-    : 300;
-  if (pairTimeoutSec < 60) {
-    throw new Error('--pair-timeout-sec must be >= 60 seconds.');
-  }
-  const relayUrl = resolveRelayUrl(getFlagValue(args, '--relay-url'));
-  if (pairFlag && !relayUrl) {
-    throw new Error(
-      'Pairing is disabled because the relay URL is empty; unset --pair or configure --relay-url/ONTRACK_RELAY_URL.',
-    );
-  }
-  // Interactive terminals ask this-machine vs pairing vs terminal unless a
-  // flag already chose. Non-interactive callers (scripts, e2e, CI) still
-  // default to pairing when a relay is configured, otherwise this-machine.
-  // --auto / --no-pair force this-machine capture; --sso forces terminal
-  // username/password. The prompt waits until stored-session reuse has had a
-  // chance to skip sign-in entirely.
-  const resolvedMethod = resolveLoginMethod({
-    auto,
-    pairFlag,
-    noPairFlag,
-    sso,
-    relayAvailable: Boolean(relayUrl),
-  });
+  // Interactive terminals ask this-machine vs terminal unless a flag already
+  // chose; non-interactive callers get this-machine capture. The prompt waits
+  // until stored-session reuse has had a chance to skip sign-in entirely.
+  const resolvedMethod = resolveLoginMethod({ auto, sso });
 
   // Direct credential flags are accepted for advanced/manual flows.
   let authToken = getFlagValue(args, '--auth-token');
@@ -1833,13 +1812,10 @@ async function handleLogin(args: string[]): Promise<void> {
         }
       }
 
-      let chosenMethod: LoginMethod =
-        resolvedMethod === 'choose' ? defaultLoginMethod(Boolean(relayUrl)) : resolvedMethod;
+      let chosenMethod: LoginMethod = resolvedMethod === 'choose' ? 'browser' : resolvedMethod;
       if (resolvedMethod === 'choose' && shouldPromptLoginMethod()) {
-        chosenMethod = await promptLoginMethod(Boolean(relayUrl));
+        chosenMethod = await promptLoginMethod();
       }
-      const pairingApplies = chosenMethod === 'pair' && Boolean(relayUrl);
-      const terminalApplies = chosenMethod === 'terminal';
       const terminalHeadless = !(showBrowserFlag && !hideBrowserFlag);
 
       // Last-resort fallback retained for edge MFA/captcha/selector issues.
@@ -1871,12 +1847,7 @@ async function handleLogin(args: string[]): Promise<void> {
         ({ authToken, username } = parseSsoRedirectUrl(pasted));
       };
 
-      // Last-resort fallback retained for edge MFA/captcha/selector issues is
-      // defined above. Pairing-relay and this-machine capture sit beside the
-      // restored terminal username/password path (hidden-browser guided Okta).
-      let pairingHandled = false;
-
-      if (terminalApplies) {
+      if (chosenMethod === 'terminal') {
         let guidedUsername = parseOptionalString(args, '--sso-username');
         if (!guidedUsername) {
           guidedUsername = await prompt('Monash username: ');
@@ -2006,7 +1977,6 @@ async function handleLogin(args: string[]): Promise<void> {
           credentialContract = captured.contract;
           capturedRefreshCookie = captured.refreshCookie;
           credentialSource = captured.contract === 'access-token' ? 'access-token' : 'browser-sso';
-          pairingHandled = true;
           renderTerminalEvent(
             `Guided SSO captured credentials from ${captured.source}.`,
             'success',
@@ -2040,76 +2010,17 @@ async function handleLogin(args: string[]): Promise<void> {
             capturedRefreshCookie = captured.refreshCookie;
             credentialSource =
               captured.contract === 'access-token' ? 'access-token' : 'browser-sso';
-            pairingHandled = true;
             console.log(`Browser-assisted SSO captured credentials from ${captured.source}.`);
           } catch (assistedError) {
             const assistedDetail = toRedactedError(assistedError).message;
             console.log(`[warn] Browser-assisted SSO failed: ${assistedDetail}`);
             console.log('[info] Falling back to manual redirect URL flow (last-resort).');
             await manualRedirectCapture();
-            pairingHandled = true;
           }
         } finally {
           password = '';
         }
-      }
-
-      // Pairing-relay: the user signs in in their own browser (reusing any
-      // existing OnTrack session); the credential arrives end-to-end encrypted
-      // via a blind relay mailbox. Falls back to the manual redirect paste
-      // when pairing fails or the relay is unreachable.
-      if (pairingApplies && relayUrl) {
-        try {
-          let lastReportedMinute = -1;
-          const material = await pairForCredentials({
-            relayUrl,
-            timeoutMs: pairTimeoutSec * 1000,
-            onPairingSession: (session) => {
-              renderTerminalPanel(
-                'PAIRING SIGN-IN',
-                [
-                  'Open the link below on any device and sign in with SSO.',
-                  `Pairing code: ${session.displayCode}`,
-                  'The link carries the code and a one-time key in its fragment;',
-                  'the relay only ever stores an encrypted payload.',
-                ],
-                'info',
-              );
-              // Printed on its own line so terminals keep the full URL clickable.
-              console.log(session.pairingUrl);
-            },
-            onProgress: (remainingMs) => {
-              const remainingMinute = Math.ceil(remainingMs / 60_000);
-              if (remainingMinute !== lastReportedMinute) {
-                lastReportedMinute = remainingMinute;
-                console.log(`Waiting for pairing sign-in... (${remainingMinute} min left)`);
-              }
-            },
-          });
-          authToken = material.authToken;
-          username = material.username;
-          credentialExpiresAt = material.expiresAt;
-          credentialContract = material.contract;
-          credentialSource = material.source;
-          pairingHandled = true;
-          renderTerminalEvent('Pairing sign-in received credentials.', 'success');
-        } catch (pairError) {
-          const detail = toRedactedError(pairError).message;
-          if (
-            pairError instanceof PairLoginTimeoutError ||
-            pairError instanceof PairRelayUnavailableError
-          ) {
-            console.log(`[warn] Pairing sign-in failed: ${detail}`);
-          } else {
-            console.log(`[warn] Pairing sign-in failed unexpectedly: ${detail}`);
-          }
-          console.log('[info] Falling back to manual redirect URL flow.');
-          await manualRedirectCapture();
-          pairingHandled = true;
-        }
-      }
-
-      if (!pairingHandled && chosenMethod === 'browser' && loginMode === 'auto') {
+      } else if (loginMode === 'auto') {
         // Browser capture mode: the user signs in through the real SSO pages in
         // an opened browser window (visible by default on machines with a
         // display); the CLI captures the one-time login token and exchanges it
@@ -2139,7 +2050,7 @@ async function handleLogin(args: string[]): Promise<void> {
           console.log('[info] Falling back to manual redirect URL flow.');
           await manualRedirectCapture();
         }
-      } else if (!pairingHandled) {
+      } else {
         // Explicit manual mode.
         await manualRedirectCapture();
       }
@@ -2152,7 +2063,7 @@ async function handleLogin(args: string[]): Promise<void> {
 
   if (!authToken || !username) {
     throw new Error(
-      'Unable to obtain login credentials. Retry login with --sso, --auto, --pair, or --redirect-url.',
+      'Unable to obtain login credentials. Retry login with --sso, --auto, or --redirect-url.',
     );
   }
 
@@ -2166,14 +2077,8 @@ async function handleLogin(args: string[]): Promise<void> {
   });
 
   if (!readStoredRefreshCookie({ targetOrigin: new URL(api.base).origin })) {
-    // A paired session is short by construction, so this is information rather
-    // than a warning, and there is nothing the user can do differently while
-    // pairing: see docs/authentication.md for why no browser-side capture can
-    // reach a renewable credential.
     console.log(
-      session.source !== 'pair-relay'
-        ? '[warn] Login succeeded, but no refresh cookie was captured; silent renewal is unavailable and the session will expire shortly. Retry login, and report this if it repeats.'
-        : '[info] A paired session cannot renew itself silently and lasts only as long as its access token, because the credential that renews one is an HttpOnly cookie in your own browser that no bookmark can read. Pair again when it expires, or use --auto for a session that renews itself.',
+      '[warn] Login succeeded, but no refresh cookie was captured; silent renewal is unavailable and the session will expire shortly. Retry login, and report this if it repeats.',
     );
   }
   renderLoginSuccessPanel(session);

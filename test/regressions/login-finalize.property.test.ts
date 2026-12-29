@@ -1,5 +1,5 @@
 /**
- * BUG-018, BUG-041..043: which captured credentials may be offered to
+ * BUG-018, BUG-042, BUG-043: which captured credentials may be offered to
  * `POST /auth`. doubtfire-api answers 419 for anything but a pending one-time
  * login token, so replaying a live token throws a working credential away.
  * See test/regressions/LEDGER.md.
@@ -10,12 +10,9 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OnTrackApiClient } from '../../src/lib/api.js';
-import { OnTrackHttpError } from '../../src/lib/auth.js';
 import { setBrowserSessionStatePathForTests } from '../../src/lib/auto-login.js';
 import {
-  finalizeCapturedLogin,
   finalizeStoredBrowserCapture,
-  PairedCredentialRejectedError,
   StoredBrowserCredentialRejectedError,
 } from '../../src/lib/login-finalize.js';
 import { fc, fcConfig } from '../support/fc.js';
@@ -97,116 +94,7 @@ const exchangeStatus = fc.constantFrom(201, 200, 401, 419, 403, 500);
 const expiresAt = fc.option(fc.constant('2030-06-01T00:00:00.000Z'), { nil: undefined });
 const definiteRejection = (status: Verification): boolean => status === 401 || status === 419;
 
-test('BUG-042/043 a paired credential reaches POST /auth only when it can still be a pending login token', async () => {
-  await fc.assert(
-    fc.asyncProperty(
-      fc.record({
-        authToken: token,
-        contract: fc.constantFrom(undefined, 'access-token' as const, 'legacy-auth' as const),
-        verification,
-        exchangeStatus,
-        expiresAt,
-      }),
-      async (input) => {
-        await rm(join(root, 'ontrack-cli'), { recursive: true, force: true });
-        const server = serve(input.verification, input.exchangeStatus);
-        const outcome = await finalizeCapturedLogin(
-          new OnTrackApiClient(BASE_URL),
-          {
-            authToken: input.authToken,
-            username: 'student1',
-            source: 'pair-relay',
-            contract: input.contract,
-            expiresAt: input.expiresAt,
-          },
-          () => undefined,
-        ).then(
-          (session) => ({ session, error: undefined }),
-          (error: unknown) => ({ session: undefined, error }),
-        );
-
-        const mayExchange =
-          input.contract === 'legacy-auth' ||
-          (input.contract === undefined && definiteRejection(input.verification));
-        // The invariant #65 broke: a live token is never replayed.
-        assert.deepEqual(server.exchanged, mayExchange ? [input.authToken] : []);
-        assert.equal(server.reads, input.contract === 'legacy-auth' ? 0 : 1);
-
-        if (!mayExchange) {
-          if (input.contract === 'access-token' && definiteRejection(input.verification)) {
-            // BUG-043: a minted token OnTrack rejects is dead, not pending.
-            assert.ok(outcome.error instanceof PairedCredentialRejectedError);
-            assert.equal(await persistedToken(), null);
-          } else {
-            // A 403, a 5xx or a transport failure never discards the credential.
-            assert.equal(outcome.session?.authToken, input.authToken);
-            assert.equal(outcome.session?.expiresAt, input.expiresAt);
-            assert.equal(await persistedToken(), input.authToken);
-          }
-          return;
-        }
-        if (input.exchangeStatus < 400) {
-          assert.equal(outcome.session?.authToken, EXCHANGED_TOKEN);
-          assert.equal(await persistedToken(), EXCHANGED_TOKEN);
-        } else if (input.exchangeStatus === 401 || input.exchangeStatus === 419) {
-          // BUG-041: a spent landing-URL token reads as "pair again", never a bare 419.
-          assert.ok(outcome.error instanceof PairedCredentialRejectedError);
-          assert.doesNotMatch((outcome.error as Error).message, /419|401/);
-          assert.equal(await persistedToken(), null);
-        } else {
-          assert.ok(outcome.error instanceof OnTrackHttpError);
-          assert.equal(await persistedToken(), null);
-        }
-      },
-    ),
-    fcConfig({
-      examples: [
-        // #65: the bookmarklet's minted token went to POST /auth and got 419.
-        [
-          {
-            authToken: 'paired-token',
-            contract: undefined,
-            verification: 200,
-            exchangeStatus: 419,
-            expiresAt: undefined,
-          },
-        ],
-        // #65 self-review: a declared access-token fell back to the exchange.
-        [
-          {
-            authToken: 'paired-token',
-            contract: 'access-token',
-            verification: 419,
-            exchangeStatus: 419,
-            expiresAt: undefined,
-          },
-        ],
-        // #65: a 403 for a restricted role must not recreate the bug.
-        [
-          {
-            authToken: 'paired-token',
-            contract: undefined,
-            verification: 403,
-            exchangeStatus: 419,
-            expiresAt: undefined,
-          },
-        ],
-        // #69: the paste fallback's spent token surfaced OnTrack's raw 419.
-        [
-          {
-            authToken: 'paired-token',
-            contract: 'legacy-auth',
-            verification: 200,
-            exchangeStatus: 419,
-            expiresAt: undefined,
-          },
-        ],
-      ],
-    }),
-  );
-});
-
-test('BUG-018 a stored-browser capture is exchanged only when it is the landing-URL login token', async () => {
+test('BUG-018/042/043 a stored-browser capture is exchanged only when it is the landing-URL login token', async () => {
   await fc.assert(
     fc.asyncProperty(
       fc.record({
@@ -245,12 +133,13 @@ test('BUG-018 a stored-browser capture is exchanged only when it is the landing-
           assert.deepEqual(server.exchanged, [input.authToken]);
           return;
         }
-        // The page's live token is kept as it is; POST /auth would answer 419.
+        // BUG-043: the page's live token is never exchanged; POST /auth would answer 419.
         assert.deepEqual(server.exchanged, []);
         if (definiteRejection(input.verification)) {
           assert.ok(outcome.error instanceof StoredBrowserCredentialRejectedError);
           assert.equal(await persistedToken(), null);
         } else {
+          // BUG-042: a 403, a 5xx or a transport failure never discards the credential.
           assert.equal(outcome.session?.authToken, input.authToken);
           assert.equal(await persistedToken(), input.authToken);
         }
@@ -265,6 +154,28 @@ test('BUG-018 a stored-browser capture is exchanged only when it is the landing-
             contract: 'access-token',
             source: 'storage',
             verification: 200,
+            exchangeStatus: 419,
+            expiresAt: undefined,
+          },
+        ],
+        // #65: a 403 for a restricted role must not discard the token.
+        [
+          {
+            authToken: 'storage-token',
+            contract: 'access-token',
+            source: 'storage',
+            verification: 403,
+            exchangeStatus: 419,
+            expiresAt: undefined,
+          },
+        ],
+        // #65: a live token OnTrack rejects is dead, not pending.
+        [
+          {
+            authToken: 'storage-token',
+            contract: 'access-token',
+            source: 'storage',
+            verification: 419,
             exchangeStatus: 419,
             expiresAt: undefined,
           },

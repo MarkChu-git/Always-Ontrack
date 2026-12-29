@@ -10,17 +10,10 @@
  * Which of the two a credential is decides whether login works at all: `POST
  * /auth` only accepts a pending one-time login token and answers 419 for an
  * active access token, so replaying a live token there throws away a working
- * credential. The browser capture paths report their contract; pairing
- * bookmarklets old enough to report nothing are resolved against the server.
- *
- * It also decides how long the session lives, and a paired credential cannot
- * win that: only the exchange returns a refresh cookie, only a refresh cookie
- * lets a session renew silently, and nothing reachable from a page's JavaScript
- * yields either one (see docs/authentication.md). A paired session therefore
- * lives exactly as long as the access token it was handed.
+ * credential. Every browser capture path reports which contract its token has.
  */
 import type { OnTrackApiClient } from './api.js';
-import { classifyAuthFailure, createSessionFromAccessToken, OnTrackHttpError } from './auth.js';
+import { classifyAuthFailure, createSessionFromAccessToken } from './auth.js';
 import { persistRefreshCookie, type LoginCredentials } from './auto-login.js';
 import { saveSession } from './session.js';
 import type {
@@ -42,17 +35,6 @@ import {
  */
 const CREDENTIAL_VERIFICATION_ROUTE = '/api/projects';
 
-/** Raised when OnTrack refuses a paired credential on both available paths. */
-export class PairedCredentialRejectedError extends Error {
-  constructor(options?: { cause?: unknown }) {
-    super(
-      'OnTrack rejected the paired credential. Sign in again to pair a fresh one; if that keeps failing, reinstall the pairing bookmarklet.',
-      options,
-    );
-    this.name = 'PairedCredentialRejectedError';
-  }
-}
-
 /** Raised when OnTrack refuses the live token a saved browser session held. */
 export class StoredBrowserCredentialRejectedError extends Error {
   constructor() {
@@ -71,13 +53,6 @@ function persistCapturedRefreshCookie(
     () => persistRefreshCookie(cookie, { targetOrigin: new URL(baseUrl).origin }),
     reportDiagnostic,
   );
-}
-
-function translatePairedAuthRejection(error: unknown): never {
-  if (error instanceof OnTrackHttpError && error.authFailure !== 'other') {
-    throw new PairedCredentialRejectedError({ cause: error });
-  }
-  throw error;
 }
 
 /** Convert a credential captured from the verified access-token response into a session. */
@@ -205,49 +180,6 @@ async function verifyLiveCredential(
 }
 
 /**
- * Persist a credential that arrived through the pairing relay. The bookmarklet
- * mints it from `POST /auth/access-token`, so it is normally already a live API
- * token and must not be replayed through `POST /auth`. One authenticated read
- * confirms that before anything is written, so a dead credential is reported at
- * login instead of failing every later command. Only a rejected credential that
- * declared nothing is worth trying as a pending one-time login token — that is
- * what a bookmarklet predating the contract field may have caught from the
- * `sign_in` landing URL, and what the pairing page's paste box always sends.
- */
-async function sessionFromPairedCredential(
-  api: OnTrackApiClient,
-  captured: CapturedLoginMaterial,
-  savedAt: string,
-  reportDiagnostic: AuthDiagnosticSink,
-  signal?: AbortSignal,
-): Promise<SessionData> {
-  if (captured.contract === 'legacy-auth') {
-    try {
-      return await sessionFromExchange(api, captured, savedAt, reportDiagnostic, signal);
-    } catch (error) {
-      // A spent landing-URL token answers 419 here. Reporting that verbatim is
-      // the raw expiry message this whole path exists to translate.
-      translatePairedAuthRejection(error);
-    }
-  }
-  const candidate = sessionFromLiveCredential(api.base, captured, savedAt);
-  if ((await verifyLiveCredential(api, candidate)) !== 'rejected') {
-    return candidate;
-  }
-  if (captured.contract === 'access-token') {
-    // A minted token is a live credential by definition, so a rejection means
-    // it is dead rather than pending. Offering it to `POST /auth` would be the
-    // 419 this path exists to avoid.
-    throw new PairedCredentialRejectedError();
-  }
-  try {
-    return await sessionFromExchange(api, captured, savedAt, reportDiagnostic, signal);
-  } catch (error) {
-    translatePairedAuthRejection(error);
-  }
-}
-
-/**
  * Persist a credential the stored-browser-session probe read back out of a
  * page. Only the sign_in landing URL's one-time login token is pending, and
  * only it goes through the `/auth` exchange. Everything else a page holds — its
@@ -298,21 +230,19 @@ export async function finalizeCapturedLogin(
   signal?.throwIfAborted();
   const savedAt = new Date().toISOString();
   const session =
-    captured.source === 'pair-relay'
-      ? await sessionFromPairedCredential(api, captured, savedAt, reportDiagnostic, signal)
-      : captured.contract === 'access-token'
-        ? sessionFromAccessTokenCapture(
-            api.base,
-            {
-              authToken: captured.authToken,
-              username: captured.username,
-              expiresAt: captured.expiresAt,
-              source: 'auth_response',
-              contract: captured.contract,
-            },
-            savedAt,
-          )
-        : await sessionFromExchange(api, captured, savedAt, reportDiagnostic, signal);
+    captured.contract === 'access-token'
+      ? sessionFromAccessTokenCapture(
+          api.base,
+          {
+            authToken: captured.authToken,
+            username: captured.username,
+            expiresAt: captured.expiresAt,
+            source: 'auth_response',
+            contract: captured.contract,
+          },
+          savedAt,
+        )
+      : await sessionFromExchange(api, captured, savedAt, reportDiagnostic, signal);
 
   signal?.throwIfAborted();
   // Persist session for subsequent CLI/TUI commands.

@@ -88,8 +88,8 @@ This installs the `ontrack` command. To run it from a source checkout, see
 
 ## Quick start
 
-1. Sign in — `ontrack login` asks how: a browser on this machine (recommended),
-   pairing (any already signed-in browser), or terminal username/password:
+1. Sign in — `ontrack login` asks how: a browser on this machine (recommended)
+   or terminal username/password:
 
    ```bash
    ontrack login
@@ -135,17 +135,13 @@ anywhere. End-to-end recipes: [docs/workflows.md](docs/workflows.md).
 ## Authentication
 
 `ontrack login` in an interactive terminal recommends a browser window on this
-machine (renewable session) and still offers pairing or terminal
-username/password. `--pair` / `--auto` / `--sso` skip the prompt. Pairing sends
-the credential end-to-end encrypted; `--auto` captures a refresh cookie that can
-renew silently; `--sso` types credentials in the terminal and fills Okta in a
-hidden browser. Both sign in through a private browser profile the CLI keeps, so
-Okta can recognize this machine between logins. Manual redirect URL import and direct
-`--auth-token` login remain as fallbacks. A paired session cannot renew: the
-credential that renews a session is an HttpOnly cookie no bookmark can read, so
-it lasts as long as its access token and `login` says so. See
-[docs/authentication.md](docs/authentication.md) for every login flow, the
-session cache locations, login output, and logout.
+machine and still offers terminal username/password. `--auto` / `--sso` skip the
+prompt. `--auto` captures a refresh cookie that can renew silently; `--sso` types
+credentials in the terminal and fills Okta in a hidden browser. Both sign in
+through a private browser profile the CLI keeps, so Okta can recognize this
+machine between logins. Manual redirect URL import and direct `--auth-token`
+login remain as fallbacks. See [docs/authentication.md](docs/authentication.md)
+for every login flow, the session cache locations, login output, and logout.
 
 ## Command reference
 
@@ -153,7 +149,7 @@ session cache locations, login output, and logout.
 | --- | --- |
 | `ontrack` | Full-screen task TUI in interactive terminals; the numbered launcher on Windows and musl Linux |
 | `ontrack welcome` | Numbered launcher with guided task selection |
-| `ontrack login` / `logout` / `whoami` | Interactive sign-in (this machine / pairing / terminal), session cleanup, cached account |
+| `ontrack login` / `logout` / `whoami` | Interactive sign-in (this machine / terminal), session cleanup, cached account |
 | `ontrack auth-method` / `auth status` / `auth ensure` | Authentication method and credential lifecycle |
 | `ontrack projects` / `units` / `tasks` / `inbox` | List project, unit, and task data |
 | `ontrack task show` / `task resources` / `task set-status` | Task detail, resource archives, student status transitions |
@@ -173,7 +169,6 @@ The full reference with every flag and safety note: [docs/commands.md](docs/comm
 | Variable | Purpose | Notes |
 | --- | --- | --- |
 | `ONTRACK_BASE_URL` | Override the default API base URL | Defaults to `https://ontrack.infotech.monash.edu/api` |
-| `ONTRACK_RELAY_URL` | Override the pairing-relay base URL | Set empty to disable pairing; https required except loopback |
 | `ONTRACK_BROWSER_PATH` | Set the Chromium-family browser executable path for SSO automation | Not used by the Lightpanda experiment |
 | `ONTRACK_BROWSER` | Set to `lightpanda` for the [Lightpanda experiment](docs/development.md#lightpanda-experiment) | Cannot sign in |
 | `ONTRACK_EXPERIMENTAL_LIGHTPANDA` | Set to `1` to allow the Lightpanda experiment | Required together with `ONTRACK_BROWSER=lightpanda` |

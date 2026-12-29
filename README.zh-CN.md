@@ -86,8 +86,8 @@ bun add --global ontrack-cli
 
 ## 快速开始
 
-1. 登录——`ontrack login` 会询问方式：本机打开浏览器（推荐）、配对（任意已登录
-   浏览器），或在终端输入用户名和密码:
+1. 登录——`ontrack login` 会询问方式：本机打开浏览器（推荐），或在终端输入
+   用户名和密码:
 
    ```bash
    ontrack login
@@ -130,14 +130,11 @@ bun add --global ontrack-cli
 
 ## 认证
 
-`ontrack login` 在交互式终端里会推荐本机打开浏览器（可静默续期），配对或终端
-用户名/密码仍可作为另两个选项。`--pair` / `--auto` / `--sso` 跳过询问。配对把
-凭证端到端加密传回；`--auto` 能拿到可静默续期的 refresh cookie；`--sso` 在
-终端输入用户名密码，由隐藏浏览器填写 Okta。这两种方式都在 CLI 自己保留的私有
-浏览器 profile 里登录，Okta 能在多次登录之间认出这台机器。手动 redirect URL 导入与直接
-`--auth-token` 登录作为后备路径保留。配对得到的会话拿不到 refresh cookie——能续期
-的凭证是浏览器里的 HttpOnly cookie，任何书签都读不到它，所以配对会话只能活到
-access token 过期为止，`login` 会明确提示这一点。
+`ontrack login` 在交互式终端里会推荐本机打开浏览器，也可以选择在终端输入
+用户名和密码。`--auto` / `--sso` 跳过询问。`--auto` 能拿到可静默续期的 refresh
+cookie；`--sso` 在终端输入用户名密码，由隐藏浏览器填写 Okta。这两种方式都在 CLI
+自己保留的私有浏览器 profile 里登录，Okta 能在多次登录之间认出这台机器。手动
+redirect URL 导入与直接 `--auth-token` 登录作为后备路径保留。
 全部登录流程、会话缓存位置、登录输出与退出登录详见
 [docs/authentication.md](docs/authentication.md)（英文）。
 
@@ -147,7 +144,7 @@ access token 过期为止，`login` 会明确提示这一点。
 | --- | --- |
 | `ontrack` | 在交互式终端中打开全屏任务 TUI；在 Windows 与 musl Linux 上打开编号启动器 |
 | `ontrack welcome` | 编号启动器，支持引导选择任务 |
-| `ontrack login` / `logout` / `whoami` | 交互登录（本机 / 配对 / 终端）、清理会话、查看缓存账号 |
+| `ontrack login` / `logout` / `whoami` | 交互登录（本机 / 终端）、清理会话、查看缓存账号 |
 | `ontrack auth-method` / `auth status` / `auth ensure` | 认证方式与 credential 生命周期 |
 | `ontrack projects` / `units` / `tasks` / `inbox` | 列出项目、课程和任务数据 |
 | `ontrack task show` / `task resources` / `task set-status` | 任务详情、资源压缩包、学生侧状态流转 |
@@ -167,7 +164,6 @@ access token 过期为止，`login` 会明确提示这一点。
 | 环境变量 | 作用 | 备注 |
 | --- | --- | --- |
 | `ONTRACK_BASE_URL` | 覆盖默认 API base URL | 默认值为 `https://ontrack.infotech.monash.edu/api` |
-| `ONTRACK_RELAY_URL` | 覆盖配对中继 base URL | 置空则完全禁用配对；除 loopback 外要求 https |
 | `ONTRACK_BROWSER_PATH` | 指定 SSO 自动化使用的 Chromium 系浏览器可执行文件 | 未启用 Lightpanda 实验时使用 |
 | `ONTRACK_BROWSER` | 设为 `lightpanda` 以启用 [Lightpanda 实验](docs/development.md#lightpanda-experiment) | 不能用于登录 |
 | `ONTRACK_EXPERIMENTAL_LIGHTPANDA` | 设为 `1` 以允许 Lightpanda 实验 | 必须与 `ONTRACK_BROWSER=lightpanda` 同时设置 |

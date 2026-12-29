@@ -1,17 +1,16 @@
 /**
  * TUI auth actions: the production implementations behind the login wizard
  * and the logout command. Both are thin compositions of src/lib primitives —
- * the wizard asks this-machine vs pairing vs terminal, then persists through
+ * the wizard asks this-machine vs terminal, then persists through
  * `finalizeCapturedLogin`, and logout delegates to `signOutEverywhere`, the
  * same orchestration `ontrack logout` uses.
  *
- * Pairing reuses any existing OnTrack session in the user's own browser.
  * This-machine capture opens a visible window on a display (or a hidden one
  * on headless hosts) and can keep a refresh cookie. Terminal asks for
  * username and password in the wizard and fills Okta in a hidden browser;
  * MFA stays in the TUI. Deliberate differences from the CLI login command:
  * the CLI's stored-browser-session fast path and manual paste fallback stay
- * CLI-only for now, and the browser/pairing timeouts are fixed instead of
+ * CLI-only for now, and the timeouts are fixed instead of
  * flag-configurable.
  *
  * Everything here is injectable into the App for headless smoke tests; nothing
@@ -30,27 +29,19 @@ import {
 import { ssoRedirectUrl } from '../lib/auth';
 import type { LoginMethod } from '../lib/login-method';
 import { finalizeCapturedLogin, type CapturedLoginMaterial } from '../lib/login-finalize';
-import { pairForCredentials, PairLoginTimeoutError, resolveRelayUrl } from '../lib/pair-login';
 import { signOutEverywhere, type SignOutResult } from '../lib/sign-out';
 import { isHeadlessServerEnvironment, normalizeBaseUrl, redactSensitiveText } from '../lib/utils';
 
 export type { LoginMethod, MfaMethodOption, SsoStep };
 
-/** Browser capture / pairing wait budget (fixed; the CLI's are flag-based). */
+/** Browser capture wait budget (fixed; the CLI's are flag-based). */
 const TUI_LOGIN_TIMEOUT_MS = 300_000;
 
 /** Same default the CLI uses for `--sso-timeout-sec`. */
 const TUI_SSO_TIMEOUT_MS = 420_000;
 
-/** Pairing session details the wizard renders while it waits. */
-export interface PairingSessionInfo {
-  pairingUrl: string;
-  displayCode: string;
-}
-
-/** One login attempt: pairing, this-machine capture, or terminal credentials. */
+/** One login attempt: this-machine capture, or terminal credentials. */
 export type LoginRequest =
-  | { method: 'pair' }
   | { method: 'browser' }
   | { method: 'terminal'; username: string; password: string };
 
@@ -58,7 +49,6 @@ export type LoginRequest =
 export interface LoginHooks {
   /** Ends the attempt: its browser closes, and it saves no session. */
   signal?: AbortSignal;
-  onPairingSession?(info: PairingSessionInfo): void;
   onDiagnostic?(diagnostic: AuthDiagnostic): void;
   onStep?(step: SsoStep): void;
   chooseMfaMethod?(options: MfaMethodOption[]): Promise<number | null>;
@@ -84,8 +74,7 @@ export function isLoginFailure(error: unknown): error is LoginFailure {
 export type LoginRunner = (hooks: LoginHooks, request: LoginRequest) => Promise<string>;
 
 /**
- * Production runner: pairing, this-machine capture, or terminal guided SSO.
- * Pairing reuses any existing OnTrack session in the user's own browser.
+ * Production runner: this-machine capture or terminal guided SSO.
  * A visible controlled browser window is the this-machine path.
  * Terminal types credentials in the wizard and drives a hidden browser.
  */
@@ -106,24 +95,6 @@ export const runChosenLogin: LoginRunner = async (hooks, request) => {
     if (!redirectTo) {
       throw new Error(
         'This server does not advertise SSO. Use `ontrack login` with manual credentials instead.',
-      );
-    }
-
-    if (request.method === 'pair') {
-      const relayUrl = resolveRelayUrl(undefined);
-      if (!relayUrl) {
-        throw new Error(
-          'Pairing is disabled because the relay URL is empty; choose this-machine or terminal sign-in, or configure ONTRACK_RELAY_URL.',
-        );
-      }
-      return await save(
-        await pairForCredentials({
-          relayUrl,
-          timeoutMs: TUI_LOGIN_TIMEOUT_MS,
-          onPairingSession: ({ pairingUrl, displayCode }) =>
-            hooks.onPairingSession?.({ pairingUrl, displayCode }),
-          signal,
-        }),
       );
     }
 
@@ -161,7 +132,7 @@ export const runChosenLogin: LoginRunner = async (hooks, request) => {
     });
   } catch (error) {
     const failure: LoginFailure = {
-      reason: error instanceof PairLoginTimeoutError ? 'timeout' : classifySsoFallback(error),
+      reason: classifySsoFallback(error),
       message: redactSensitiveText(error instanceof Error ? error.message : String(error)),
     };
     throw failure;
@@ -177,12 +148,9 @@ export async function logoutOnTrack(reportDiagnostic?: AuthDiagnosticSink): Prom
 export interface TuiAuthActions {
   login: LoginRunner;
   logout: (reportDiagnostic?: AuthDiagnosticSink) => Promise<SignOutResult>;
-  /** When false, the wizard hides pairing and still offers this-machine + terminal. */
-  pairingAvailable?: boolean;
 }
 
 export const DEFAULT_TUI_AUTH: TuiAuthActions = {
   login: runChosenLogin,
   logout: logoutOnTrack,
-  pairingAvailable: Boolean(resolveRelayUrl(undefined)),
 };
