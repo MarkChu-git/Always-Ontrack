@@ -126,7 +126,7 @@ export function dueLabel(task: TuiTask): string {
 }
 
 /** Only a deadline the student can still act on gets a colour. */
-export function dueColor(task: TuiTask, theme: Theme): string {
+export function dueColor(task: TuiTask, theme: Pick<Theme, 'muted' | 'soon' | 'urgent'>): string {
   const days = task.dueInDays;
   if (days === null || !OPEN.includes(task.status) || days > 3) return theme.muted;
   return days < 0 ? theme.urgent : theme.soon;

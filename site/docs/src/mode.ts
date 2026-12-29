@@ -31,6 +31,8 @@ export const DRAW_STORED = `(${draw})((${stored})('${KEY}'))`;
 
 let current: ThemeMode | undefined;
 const mode = () => (current ??= stored(KEY));
+/** Whether storage has the choice, or only this page. */
+let kept = true;
 const listeners = new Set<() => void>();
 
 function change(next: ThemeMode) {
@@ -42,20 +44,27 @@ function change(next: ThemeMode) {
 export function setMode(next: ThemeMode) {
   try {
     localStorage.setItem(KEY, next);
+    kept = true;
   } catch {
     // The choice then lasts as long as this page.
+    kept = false;
   }
   change(next);
 }
 
-/** Another tab chose, or this page comes back as it was left. */
-const onStorage = ({ key }: StorageEvent) => (key === KEY || key === null) && change(stored(KEY));
-const onReturn = ({ persisted }: PageTransitionEvent) => persisted && change(stored(KEY));
+/** Another tab may have chosen meanwhile. */
+function reread() {
+  if (kept) change(stored(KEY));
+}
+const onStorage = ({ key }: StorageEvent) => (key === KEY || key === null) && reread();
+const onReturn = ({ persisted }: PageTransitionEvent) => persisted && reread();
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
   addEventListener('storage', onStorage);
   addEventListener('pageshow', onReturn);
+  // Since the script in the head ran, nothing was listening.
+  reread();
   return () => {
     listeners.delete(listener);
     if (listeners.size > 0) return;
