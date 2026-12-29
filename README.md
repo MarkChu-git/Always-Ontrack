@@ -37,7 +37,7 @@ and so does your agent.
 
 | | |
 | --- | --- |
-| **Sign in once** | A browser on this machine, pairing with any signed-in browser, or username and password in the terminal. Sessions renew silently where the login method allows it. |
+| **Sign in once** | A browser on this machine, or username and password in the terminal. Sessions renew silently where the login method allows it. |
 | **See your work** | Units, tasks, due dates and what needs you next, on a full screen with `ontrack` or one list at a time with `projects`, `units`, `tasks`, `inbox` and `task show`. |
 | **Follow feedback** | Read what your tutor wrote with `feedback list`, or leave `feedback watch` or `watch` open and see it as it arrives. |
 | **Move files** | Task sheets, resources and your own submissions come down with `pdf` and `task resources`. Files go up with `submission upload`, a dry run until `--confirm`. |

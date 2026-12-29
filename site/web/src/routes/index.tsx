@@ -5,7 +5,6 @@ import { createFileRoute } from '@tanstack/react-router';
 
 import { Bytes } from '../home/bytes';
 import { Hero } from '../home/hero';
-import { Pair } from '../home/pair';
 import { Features, Install, News } from '../home/rest';
 import { Split } from '../home/split';
 import { Submit } from '../home/submit';
@@ -34,7 +33,6 @@ function Home() {
         <Split />
         <Bytes />
         <Submit />
-        <Pair />
         <Features />
         <News releases={news} />
         <Install />
