@@ -56,7 +56,12 @@ export function setMode(next: ThemeMode) {
 function reread() {
   if (kept) change(stored(KEY));
 }
-const onStorage = ({ key }: StorageEvent) => (key === KEY || key === null) && reread();
+/** Another tab has chosen, later than this one. */
+function onStorage({ key }: StorageEvent) {
+  if (key !== KEY && key !== null) return;
+  kept = true;
+  reread();
+}
 const onReturn = ({ persisted }: PageTransitionEvent) => persisted && reread();
 
 function subscribe(listener: () => void) {
