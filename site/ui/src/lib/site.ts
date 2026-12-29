@@ -1,6 +1,8 @@
 export const NAME = 'Always Ontrack';
 /** Where the site is. The Worker answers at this name, and links that need all of an address start with it. */
 export const HOST = 'ontrack.hanyang.app';
+/** What every page lies on, in light and in dark. */
+export const PAPER = { light: '#fcfcfd', dark: '#08090a' };
 export const SITE_URL = `https://${HOST}`;
 export const REPO = 'MarkChu-git/Always-Ontrack';
 export const REPO_URL = `https://github.com/${REPO}`;

@@ -1,12 +1,12 @@
 import { Button } from '@astryxdesign/core/Button';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { Kbd } from '@astryxdesign/core/Kbd';
-import type { ThemeMode } from '@astryxdesign/core/theme';
 import * as stylex from '@stylexjs/stylex';
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 
 import { NAME, REPO_URL } from './lib/site';
 import { Logo } from './logo';
+import { flip, useMode } from './mode';
 import { control } from './styles';
 import { color, when } from './tokens.stylex';
 
@@ -20,17 +20,14 @@ const LINKS = [
   ['changelog', 'Changelog', '/changelog'],
 ] as const;
 
-export interface BarProps {
+interface BarProps {
   /** Which link the page belongs to. */
   here?: (typeof LINKS)[number][0];
-  /** Of the page, for what opens over it. */
-  mode?: ThemeMode;
-  /** More controls. On a phone they take the place of Install. */
-  tools?: ReactNode;
 }
 
 /** A strip of glass over the page. */
-export function Bar({ here, mode = 'dark', tools }: BarProps) {
+export function Bar({ here }: BarProps) {
+  const mode = useMode();
   const [isAsked, setAsked] = useState(false);
   const [isOpen, setOpen] = useState(false);
   const open = () => {
@@ -65,7 +62,7 @@ export function Bar({ here, mode = 'dark', tools }: BarProps) {
               variant="ghost"
               size="sm"
               aria-current={here === id ? 'page' : undefined}
-              xstyle={[control.link, styles.item, here === id && styles.here, id === 'agents' && styles.wide, id === 'changelog' && tools == null && styles.roomy]}
+              xstyle={[control.link, styles.item, here === id && styles.here, id === 'agents' && styles.wide, id === 'changelog' && styles.roomy]}
             />
           ))}
         </nav>
@@ -99,8 +96,23 @@ export function Bar({ here, mode = 'dark', tools }: BarProps) {
           }
           xstyle={[control.link, styles.wide]}
         />
-        {tools}
-        <Button label="Install" href="/docs/start/" variant="primary" size="sm" xstyle={[styles.install, tools != null && styles.wide]} />
+        <IconButton
+          label="Switch theme"
+          variant="ghost"
+          size="sm"
+          onClick={flip}
+          icon={
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" {...stylex.props(styles.glyph)}>
+              <path
+                d="M8 5.25a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 0 0 0-5.5ZM8 1.5v1M8 13.5v1M1.5 8h1M13.5 8h1M3.4 3.4l.7.7M11.9 11.9l.7.7M12.6 3.4l-.7.7M4.1 11.9l-.7.7"
+                {...stylex.props(styles.sun)}
+              />
+              <path d="M13.6 9.4A5.9 5.9 0 0 1 6.6 2.4a5.9 5.9 0 1 0 7 7Z" {...stylex.props(styles.moon)} />
+            </svg>
+          }
+          xstyle={[control.link, styles.item]}
+        />
+        <Button label="Install" href="/docs/start/" variant="primary" size="sm" xstyle={styles.install} />
       </div>
       {isAsked && (
         <Suspense>
@@ -152,15 +164,18 @@ const styles = stylex.create({
     fontWeight: 600,
     letterSpacing: '-0.018em',
     whiteSpace: 'nowrap',
-    display: { default: 'inline', '@media (max-width: 27rem)': 'none' },
+    display: { default: 'inline', '@media (max-width: 32.99rem)': 'none' },
   },
   links: { display: 'flex', marginInlineStart: { default: '1.25rem', [when.phone]: '0.25rem' }, marginInlineEnd: 'auto' },
   item: { flexShrink: 0 },
   here: { color: color.text },
   wide: { display: { default: 'inline-flex', [when.phone]: 'none' } },
   // Next to Install there is no room for it on the smallest phones. The footer has it too.
-  roomy: { display: { default: 'inline-flex', '@media (max-width: 21.99rem)': 'none' } },
-  glyph: { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' },
+  roomy: { display: { default: 'inline-flex', '@media (max-width: 25.49rem)': 'none' } },
+  glyph: { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' },
+  // The page's scheme shows one of them, so it is right before any script has run.
+  sun: { stroke: 'light-dark(currentColor, transparent)' },
+  moon: { stroke: 'light-dark(transparent, currentColor)' },
   keys: { display: { default: 'inline-flex', [when.phone]: 'none', '@media (hover: none)': 'none' } },
   install: { flexShrink: 0, marginInlineStart: '0.375rem' },
 });

@@ -4,6 +4,7 @@
  * copy of that app's. It plays by itself until somebody touches it.
  */
 import { Logo } from '../logo';
+import { useTheme } from '@astryxdesign/core/theme';
 import * as stylex from '@stylexjs/stylex';
 import {
   useEffect,
@@ -69,15 +70,14 @@ interface Action {
 interface TuiProps {
   root: RefObject<HTMLDivElement | null>;
   isPlaying: boolean;
-  /** What the page around it looks like. */
-  scheme: 'light' | 'dark';
   onTakeOver(): void;
 }
 
-export function Tui({ root, isPlaying, scheme, onTakeOver }: TuiProps) {
+export function Tui({ root, isPlaying, onTakeOver }: TuiProps) {
   /** Chosen in its menu. Without one it goes along with the page. */
-  const [ownScheme, setOwnScheme] = useState<TuiProps['scheme']>();
-  const isDark = (ownScheme ?? scheme) === 'dark';
+  const [ownScheme, setOwnScheme] = useState<'light' | 'dark'>();
+  const page = useTheme();
+  const isDark = (ownScheme ?? page.mode) === 'dark';
   const [tasks, setTasks] = useState(TASKS);
   const [view, setView] = useState<ViewId>('active');
   const [unit, setUnit] = useState<string>();

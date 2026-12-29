@@ -1,11 +1,14 @@
 /**
- * The mark, as an object. Three bars stand in a dark room and are the only
- * thing in it that gives light: every colour on the page starts here.
+ * The mark, as an object. On a dark page three bars stand in a dark room and are
+ * the only thing in it that gives light. On a light page the room is bright, and
+ * they colour what comes through them.
  *
  * One full-screen triangle, signed distance fields traced from the paths of
  * assets/brand/logo.svg. It draws only while it is on screen, and not at all where
  * the processor would have to: a picture of it, from scripts/still.ts, stays there.
  */
+import { PAPER } from './lib/site';
+
 const VERTEX = `#version 300 es
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
 
@@ -19,12 +22,19 @@ uniform vec2 look;
 uniform vec3 place;
 /** Left and right end of what it stands on, how round its corners are, and how far down something covers it. */
 uniform vec4 ledge;
+/** On a light page it is coloured glass in a bright room instead, still with its light inside. */
+uniform bool day;
 
 const vec3 BLUE=vec3(.075,.31,1.);
 const vec3 INDIGO=vec3(.09,.06,1.);
 const vec3 MINT=vec3(.10,.86,.62);
 const float DEPTH=17.;
 const float BEVEL=6.5;
+/** The light page, and what the glass lets through of a bright room. */
+const vec3 PAGE=vec3(${[1, 3, 5].map((at) => (parseInt(PAPER.light.slice(at, at + 2), 16) / 255).toFixed(4))});
+const vec3 BLUE_GLASS=vec3(.13,.47,1.);
+const vec3 INDIGO_GLASS=vec3(.30,.27,1.);
+const vec3 MINT_GLASS=vec3(.22,.86,.70);
 /** The logo's corners, taken off as far as glass needs it. */
 const float CORNER=5.;
 
@@ -103,6 +113,7 @@ float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return 
 /** Set where one sample is not enough: along an outline and on a turning edge. */
 bool rim;
 vec3 soft(vec3 s){return s/(1.+max(s.r,max(s.g,s.b))*.22);}
+vec3 tone(vec3 s){return day?s:soft(s);}
 vec3 shade(vec2 uv){
   vec2 a=vec2(-.52,.20)+look*vec2(.16,-.10)+vec2(sin(time*.23)*.03,cos(time*.19)*.018);
   vec3 from=turn(vec3((uv-place.xy)*place.z*.62,-620.),a);
@@ -121,7 +132,12 @@ vec3 shade(vec2 uv){
   if(!hit&&scene(p)<.5)hit=true;
   float dot_=place.z/size.y;
   rim=!hit&&near<dot_*1.6;
-  if(!hit)return glow;
+  if(!hit){
+    if(!day)return glow;
+    /* Its light falls on the page and takes the other colours out of it. */
+    float most=max(glow.r,max(glow.g,glow.b));
+    return PAGE-(most-glow)*1.1/(1.+most*1.5);
+  }
   vec3 n=normal(p),d=bars(p);
   rim=dot(n,ray)>-.55;
   int id=d.x<d.y&&d.x<d.z?0:d.y<d.z?1:2;
@@ -136,6 +152,16 @@ vec3 shade(vec2 uv){
   }
   vec3 wall=p+in_*far,back=normal(wall);
   vec3 bounce=reflect(in_,back);
+  float turned=1.-clamp(-dot(n,ray),0.,1.);
+  if(day){
+    vec3 glass=id==0?BLUE_GLASS:id==1?INDIGO_GLASS:MINT_GLASS;
+    /* The deeper the way through it, the more colour. */
+    vec3 c=mix(vec3(1.),glass,1.-exp(-far*.065));
+    c*=1.-.10*smoothstep(.95,.3,abs(back.z));
+    c+=(inside(id,p,in_)*.30+inside(id,wall,bounce)*.12);
+    c*=mix(vec3(1.),glass,pow(turned,3.)*.55);
+    return min(c+studio(reflect(ray,n))*(fresnel*.9+.10),vec3(1.));
+  }
   vec3 c=tint*.035;
   c+=inside(id,p,in_)*.62;
   c+=inside(id,wall,bounce)*.42*(.4+.6*smoothstep(.95,.3,abs(back.z)));
@@ -148,7 +174,6 @@ vec3 shade(vec2 uv){
     +(id!=2?MINT*exp(-max(e.z,0.)*.05):vec3(0))*.08;
   c+=studio(reflect(ray,n))*(fresnel*1.5+.07)*vec3(.90,.95,1.);
   /* Glass is brightest where it turns away: a line that parts it from its own light. */
-  float turned=1.-clamp(-dot(n,ray),0.,1.);
   c+=mix(tint,vec3(.75,.88,1.),.3)*pow(turned,9.)*1.8;
   return c+glow*.35;
 }
@@ -165,26 +190,27 @@ void main(){
   if(mirrored&&under>ledge.w&&min(mid.x-ledge.x,ledge.y-mid.x)>.014){pixel=vec4(0);return;}
   if(mirrored){
     float fade=.42*exp(-under*9.);
+    if(day)c=PAGE*(1.-fade);
     for(int i=0;i<8;i++){
       float turnBy=(float(i)+rough)*2.39996,far=sqrt((float(i)+.5)/8.);
       vec2 at=vec2(mid.x,ground+under)+vec2(cos(turnBy),sin(turnBy))*far*under*.12;
-      c+=soft(shade(at)*fade)/8.;
+      c+=day?shade(at)*fade/8.:soft(shade(at)*fade)/8.;
     }
   }else{
-    c=soft(shade(mid));
+    c=tone(shade(mid));
     /* Fine lines inside the glass are found by how much the next pixel differs. */
     float edge=dot(fwidth(c),vec3(.4));
     if(rim||edge>.035){
       for(int i=0;i<8;i++){
         vec2 o=vec2(fract(float(i)*.375+.0625),(float(i)+.5)/8.)-.5;
-        c+=soft(shade(mid+o/size.y));
+        c+=tone(shade(mid+o/size.y));
       }
       c/=9.;
     }
   }
-  c=pow(max(c,0.),vec3(.4545*1.12));
+  if(!day)c=pow(max(c,0.),vec3(.4545*1.12));
   c+=(hash(gl_FragCoord.xy)-.5)/170.;
-  float a=clamp(max(c.r,max(c.g,c.b))*1.6,0.,1.);
+  float a=day?1.:clamp(max(c.r,max(c.g,c.b))*1.6,0.,1.);
   pixel=vec4(max(c,0.),a);
 }`;
 
@@ -193,6 +219,8 @@ export interface MarkOptions {
   place(width: number, height: number): [x: number, y: number, scale: number];
   /** Of what it stands on, in the same measure as x: both ends, the radius of its corners, and how much of it shows. */
   ledge(width: number, height: number): [left: number, right: number, radius: number, depth: number];
+  /** Whether the page is a light one. */
+  isDay(): boolean;
   /** Ends it. */
   signal: AbortSignal;
   onFirstFrame?(): void;
@@ -204,7 +232,7 @@ export interface MarkOptions {
 const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render/iu;
 
 export async function startMark(canvas: HTMLCanvasElement, options: MarkOptions): Promise<void> {
-  const { place, ledge, signal } = options;
+  const { place, ledge, isDay, signal } = options;
   let { onFirstFrame } = options;
   const gl = canvas.getContext('webgl2', {
     alpha: true,
@@ -248,6 +276,7 @@ export async function startMark(canvas: HTMLCanvasElement, options: MarkOptions)
     look: at('look'),
     place: at('place'),
     ledge: at('ledge'),
+    day: at('day'),
   };
 
   let frame = 0;
@@ -307,6 +336,7 @@ export async function startMark(canvas: HTMLCanvasElement, options: MarkOptions)
     gl.uniform2f(uniforms.look, look[0]!, look[1]!);
     gl.uniform3f(uniforms.place, ...place(canvas.clientWidth, canvas.clientHeight));
     gl.uniform4f(uniforms.ledge, ...ledge(canvas.clientWidth, canvas.clientHeight));
+    gl.uniform1i(uniforms.day, Number(isDay()));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     onFirstFrame?.();
     onFirstFrame = undefined;

@@ -74,16 +74,19 @@ const styles = stylex.create({
   cell: {
     aspectRatio: '1.35',
     borderRadius: { default: 7, [when.phone]: 4 },
-    backgroundColor: 'rgb(255 255 255 / 0.2)',
+    backgroundColor: 'light-dark(rgb(9 10 12 / 0.16), rgb(255 255 255 / 0.2))',
     transitionProperty: 'background-color, box-shadow',
     transitionDuration: { default: '280ms', [when.calm]: '0ms' },
     transitionDelay: { default: 'var(--late)', [when.calm]: '0ms' },
     transitionTimingFunction: ease.out,
   },
-  out: { backgroundColor: 'rgb(255 255 255 / 0.035)', boxShadow: 'inset 0 0 0 1px rgb(255 255 255 / 0.035)' },
+  out: {
+    backgroundColor: 'light-dark(rgb(9 10 12 / 0.03), rgb(255 255 255 / 0.035))',
+    boxShadow: 'inset 0 0 0 1px light-dark(rgb(9 10 12 / 0.04), rgb(255 255 255 / 0.035))',
+  },
   lit: {
     backgroundColor: color.blue,
-    boxShadow: '0 0 0 1px rgb(160 205 255 / 0.5), 0 0 28px rgb(77 155 255 / 0.65), 0 0 90px rgb(77 155 255 / 0.3)',
+    boxShadow: '0 0 0 1px light-dark(rgb(47 125 246 / 0.4), rgb(160 205 255 / 0.5)), 0 0 28px light-dark(rgb(47 125 246 / 0.35), rgb(77 155 255 / 0.65)), 0 0 90px light-dark(rgb(47 125 246 / 0.16), rgb(77 155 255 / 0.3))',
   },
   steps: { display: 'grid', gridAutoRows: '1fr' },
   step: {

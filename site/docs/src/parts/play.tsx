@@ -1,4 +1,3 @@
-import { useTheme } from '@astryxdesign/core/theme';
 import { pane } from '@site/ui/styles';
 import { Tui } from '@site/ui/tui/tui';
 import * as stylex from '@stylexjs/stylex';
@@ -9,7 +8,7 @@ export function Play() {
   const screen = useRef<HTMLDivElement>(null);
   return (
     <div {...stylex.props(pane.glass, styles.frame)}>
-      <Tui root={screen} isPlaying={false} scheme={useTheme().mode} onTakeOver={() => {}} />
+      <Tui root={screen} isPlaying={false} onTakeOver={() => {}} />
     </div>
   );
 }

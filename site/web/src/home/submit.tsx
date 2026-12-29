@@ -50,7 +50,7 @@ export function Submit() {
   const isOpen = step === 'sent' || step === 'again';
   return (
     <Section title="Nothing is sent until you say so.">
-      <div {...stylex.props(pane.glass, styles.figure)}>
+      <div {...stylex.props(pane.glass, pane.figure, styles.figure)}>
         <div {...stylex.props(styles.road)}>
           <div {...stylex.props(styles.place)}>
             <svg viewBox="0 0 40 48" aria-hidden="true" {...stylex.props(styles.file)}>
@@ -127,8 +127,8 @@ const styles = stylex.create({
   file: {
     width: { default: 50, [when.phone]: 40 },
     height: { default: 60, [when.phone]: 48 },
-    fill: 'rgb(255 255 255 / 0.06)',
-    stroke: '#e6ebf2',
+    fill: 'light-dark(rgb(9 10 12 / 0.03), rgb(255 255 255 / 0.06))',
+    stroke: 'light-dark(#3b414b, #e6ebf2)',
     strokeWidth: 1.5,
     strokeLinecap: 'round',
     strokeLinejoin: 'round',
@@ -143,7 +143,7 @@ const styles = stylex.create({
     transitionProperty: 'color, text-shadow',
     transitionDuration: { default: '240ms', [when.calm]: '0ms' },
   },
-  counted: { color: color.text, textShadow: '0 0 36px rgb(80 227 194 / 0.8)' },
+  counted: { color: color.text, textShadow: '0 0 36px light-dark(rgb(18 184 146 / 0.45), rgb(80 227 194 / 0.8))' },
   track: { position: 'relative', display: 'flex', alignItems: 'center', height: 48 },
   half: {
     flex: 1,
@@ -153,9 +153,9 @@ const styles = stylex.create({
     transitionDuration: { default: '240ms', [when.calm]: '0ms' },
   },
   // Dots, for as long as nothing has gone this way.
-  ahead: { backgroundImage: 'radial-gradient(circle, rgb(255 255 255 / 0.3) 1px, transparent 1.2px)', backgroundSize: '10px 2px' },
-  lit: { backgroundColor: color.blue, boxShadow: '0 0 18px rgb(77 155 255 / 0.7)' },
-  arrived: { backgroundImage: 'none', backgroundColor: color.mint, boxShadow: '0 0 18px rgb(80 227 194 / 0.7)', transitionDelay: { default: '160ms', [when.calm]: '0ms' } },
+  ahead: { backgroundImage: 'radial-gradient(circle, light-dark(rgb(9 10 12 / 0.35), rgb(255 255 255 / 0.3)) 1px, transparent 1.2px)', backgroundSize: '10px 2px' },
+  lit: { backgroundColor: color.blue, boxShadow: '0 0 18px light-dark(rgb(47 125 246 / 0.35), rgb(77 155 255 / 0.7))' },
+  arrived: { backgroundImage: 'none', backgroundColor: color.mint, boxShadow: '0 0 18px light-dark(rgb(18 184 146 / 0.35), rgb(80 227 194 / 0.7))', transitionDelay: { default: '160ms', [when.calm]: '0ms' } },
   gate: {
     width: { default: 72, [when.phone]: 28 },
     height: 2,
@@ -174,8 +174,8 @@ const styles = stylex.create({
     height: 10,
     margin: '-5px 0 0 -5px',
     borderRadius: 99,
-    backgroundColor: '#ffffff',
-    boxShadow: '0 0 22px 6px rgb(120 180 255 / 0.9)',
+    backgroundColor: 'light-dark(#2f7df6, #fff)',
+    boxShadow: '0 0 22px 6px light-dark(rgb(47 125 246 / 0.4), rgb(120 180 255 / 0.9))',
     opacity: 0,
     animationTimingFunction: 'cubic-bezier(0.45, 0, 0.2, 1)',
     display: { default: 'block', [when.calm]: 'none' },
@@ -191,7 +191,7 @@ const styles = stylex.create({
     borderBlockStartWidth: 1,
     borderBlockStartStyle: 'solid',
     borderBlockStartColor: color.line,
-    backgroundColor: 'rgb(0 0 0 / 0.25)',
+    backgroundColor: 'light-dark(rgb(9 10 12 / 0.025), rgb(0 0 0 / 0.25))',
   },
   terminal: {
     display: 'grid',
@@ -201,7 +201,7 @@ const styles = stylex.create({
   },
   whole: { whiteSpace: 'nowrap' },
   dollar: { color: color.faint },
-  confirm: { color: color.mint },
+  confirm: { color: 'light-dark(#08775c, #50e3c2)' },
   output: { marginTop: '0.375rem', color: color.quiet },
   said: { gridArea: '1 / 1', minWidth: 0, overflowWrap: 'anywhere' },
   unsaid: { visibility: 'hidden' },

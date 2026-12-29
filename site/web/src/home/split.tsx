@@ -4,14 +4,14 @@ import * as stylex from '@stylexjs/stylex';
 import { useState } from 'react';
 
 import type { TaskStatus } from '../../../../src/tui/tasks';
-import { darkTheme } from '../../../../src/tui/theme';
 import { dueColor, dueLabel, splitTitle, statusLabel } from '../../../../src/tui/view-model';
 import { rows } from '../recorded';
+import { colours } from '@site/ui/tui/colours';
 import { StatusIcon } from '@site/ui/tui/icons';
 import { Section } from './section';
 import { TASKS } from '@site/ui/tui/tui-tasks';
 
-const tint = (status: string) => darkTheme.status[status as TaskStatus];
+const tint = (status: string) => colours.status[status as TaskStatus];
 /** The same tasks, in the words of the terminal app. */
 const tasks = rows.map(([abbr]) => TASKS.find(({ id }) => id === abbr)!);
 
@@ -29,16 +29,16 @@ export function Split() {
           Your agent, another.
         </>
       }>
-      <div {...stylex.props(pane.glass, styles.figure)}>
+      <div {...stylex.props(pane.glass, pane.figure, styles.figure)}>
         <div {...stylex.props(styles.side, styles.human)} style={{ maskImage: `linear-gradient(90deg, #000 calc(${at}% - ${FADE}), transparent ${at}%)` }}>
           <ul {...stylex.props(styles.rows)}>
             {tasks.map((task) => (
               <li key={task.id} {...stylex.props(styles.row)}>
-                <StatusIcon status={task.status} color={tint(task.status)} behind={darkTheme.panel} />
+                <StatusIcon status={task.status} color={tint(task.status)} behind={colours.panel} />
                 <span {...stylex.props(type.quiet)}>{task.id}</span>
                 <span {...stylex.props(styles.name)}>{splitTitle(task.title).name}</span>
                 <span {...stylex.props(styles.status)}>{statusLabel(task)}</span>
-                <span {...stylex.props(type.numbers, styles.due)} style={{ color: dueColor(task, darkTheme) }}>
+                <span {...stylex.props(type.numbers, styles.due)} style={{ color: dueColor(task, colours) }}>
                   {dueLabel(task)}
                 </span>
               </li>
@@ -92,15 +92,15 @@ const styles = stylex.create({
   figure: {
     position: 'relative',
     overflow: 'hidden',
-    outline: { default: 'none', ':focus-within': '2px solid rgb(255 255 255 / 0.4)' },
+    outline: { default: 'none', ':focus-within': '2px solid var(--focus-outline-color)' },
     outlineOffset: 3,
   },
   side: { paddingBlock: { default: '1.5rem', [when.phone]: '1rem' } },
-  human: { backgroundColor: 'rgb(255 255 255 / 0.02)' },
+  human: { backgroundColor: 'light-dark(transparent, rgb(255 255 255 / 0.02))' },
   agent: {
     position: 'absolute',
     inset: 0,
-    backgroundColor: '#0b0d12',
+    backgroundColor: 'light-dark(#f5f8fe, #0b0d12)',
     backgroundImage: 'linear-gradient(90deg, rgb(77 155 255 / 0.05), transparent)',
   },
   edge: { position: 'absolute', inset: 0, pointerEvents: 'none', backgroundColor: 'transparent' },
@@ -130,7 +130,7 @@ const styles = stylex.create({
     color: color.faint,
   },
   last: { gridColumnStart: { default: 'auto', [when.phone]: 2 } },
-  value: { fontWeight: 480, color: '#c9d4e3' },
+  value: { fontWeight: 480, color: 'light-dark(#2b3a52, #c9d4e3)' },
   name: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   status: { color: color.quiet, display: { default: 'block', [when.phone]: 'none' } },
   due: { textAlign: 'end' },
@@ -139,7 +139,7 @@ const styles = stylex.create({
     insetBlock: 0,
     width: 1,
     backgroundColor: color.blue,
-    boxShadow: '0 0 24px 1px rgb(77 155 255 / 0.55), 0 0 90px 12px rgb(77 155 255 / 0.22)',
+    boxShadow: '0 0 24px 1px light-dark(rgb(47 125 246 / 0.3), rgb(77 155 255 / 0.55)), 0 0 90px 12px light-dark(rgb(47 125 246 / 0.14), rgb(77 155 255 / 0.22))',
     pointerEvents: 'none',
   },
   grip: {
@@ -150,8 +150,8 @@ const styles = stylex.create({
     height: 44,
     marginTop: -22,
     borderRadius: 99,
-    backgroundColor: '#dbe9ff',
-    boxShadow: '0 0 18px rgb(77 155 255 / 0.9)',
+    backgroundColor: 'light-dark(#2f7df6, #dbe9ff)',
+    boxShadow: '0 0 18px light-dark(rgb(47 125 246 / 0.45), rgb(77 155 255 / 0.9))',
   },
   range: {
     position: 'absolute',

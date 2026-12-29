@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 
 import { COMMANDS } from '../docs/src/commands.ts';
-import { DRAW_STORED } from '../docs/src/mode.ts';
+import { DRAW_STORED } from '../ui/src/mode.ts';
 import { inShort, parseRelease } from '../ui/src/lib/releases.ts';
 import { agentCommands, fields, parseAgentMessage, parseFeatures } from '../ui/src/lib/repo.ts';
 import { rank } from '../ui/src/search.ts';
@@ -122,14 +122,20 @@ test('every command line in the docs is one the CLI takes', () => {
 test('the script in the head draws the chosen mode, and needs nothing from outside itself', () => {
   const run = (getItem: () => string | null) => {
     const root = { dataset: { theme: 'light' } as { theme?: string } };
-    const metas = ['light', 'dark'].map((scheme) => ({ dataset: { scheme }, media: '' }));
-    const page = { documentElement: root, querySelectorAll: () => metas };
+    const ones = ['light', 'dark'].flatMap((scheme) => [{}, { when: '(max-width: 9rem)' }].map((more) => ({ dataset: { scheme, ...more }, media: '' })));
+    const page = { documentElement: root, querySelectorAll: () => ones };
     new Function('localStorage', 'document', DRAW_STORED)({ getItem }, page);
-    return [root.dataset.theme, ...metas.map(({ media }) => media)];
+    return [root.dataset.theme, ...ones.map(({ media }) => media)];
   };
-  expect(run(() => 'dark')).toEqual(['dark', 'not all', 'all']);
-  expect(run(() => 'light')).toEqual(['light', 'all', 'not all']);
+  expect(run(() => 'dark')).toEqual(['dark', 'not all', 'not all', 'all', '(max-width: 9rem)']);
+  expect(run(() => 'light')).toEqual(['light', 'all', '(max-width: 9rem)', 'not all', 'not all']);
   for (const none of [() => null, () => 'blue', () => { throw new Error('Storage is off'); }]) {
-    expect(run(none)).toEqual([undefined, '(prefers-color-scheme: light)', '(prefers-color-scheme: dark)']);
+    expect(run(none)).toEqual([
+      undefined,
+      'all and (prefers-color-scheme: light)',
+      '(max-width: 9rem) and (prefers-color-scheme: light)',
+      'all and (prefers-color-scheme: dark)',
+      '(max-width: 9rem) and (prefers-color-scheme: dark)',
+    ]);
   }
 });

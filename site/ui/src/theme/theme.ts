@@ -7,7 +7,9 @@
  */
 import { defineTheme } from '@astryxdesign/core/theme';
 
-/** Every colour is a pair: on a light page, on a dark one. Only the docs can be light. */
+import { PAPER } from '../lib/site';
+
+/** Every colour is a pair: on a light page, on a dark one. */
 export const ontrackTheme = defineTheme({
   name: 'ontrack',
   typography: {
@@ -18,7 +20,7 @@ export const ontrackTheme = defineTheme({
   },
   radius: { base: 4, multiplier: 1.25 },
   tokens: {
-    '--color-background-body': ['#fcfcfd', '#08090a'],
+    '--color-background-body': [PAPER.light, PAPER.dark],
     '--color-background-surface': ['#ffffff', '#0f1012'],
     '--color-background-card': ['#ffffff', '#0f1012'],
     '--color-background-popover': ['#ffffff', '#16171a'],

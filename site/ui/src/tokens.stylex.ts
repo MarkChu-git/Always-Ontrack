@@ -11,9 +11,8 @@ export const color = stylex.defineConsts({
   edge: 'var(--color-border-emphasized)',
   wash: 'var(--color-background-muted)',
   /** The light of the three bars. */
-  blue: '#4d9bff',
-  indigo: '#6a66ff',
-  mint: '#50e3c2',
+  blue: 'light-dark(#2f7df6, #4d9bff)',
+  mint: 'light-dark(#12b892, #50e3c2)',
 });
 
 export const font = stylex.defineConsts({
