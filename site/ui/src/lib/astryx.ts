@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { Plugin } from 'vite';
 
 const home = new URL('../../node_modules/@astryxdesign/core/', import.meta.url);
 const { exports } = JSON.parse(readFileSync(new URL('package.json', home), 'utf8')) as {
@@ -14,11 +13,11 @@ const { exports } = JSON.parse(readFileSync(new URL('package.json', home), 'utf8
  * The palette is the exception: StyleX has one stylesheet for the whole site, and the
  * rules of a palette nobody has opened do not belong in it. It brings Astryx's own.
  */
-export const astryx = (): Plugin => ({
+export const astryx = () => ({
   name: 'astryx-source',
-  enforce: 'pre',
-  resolveId(id, importer) {
-    if (!id.startsWith('@astryxdesign/core/') || importer?.endsWith('/palette.tsx')) return;
+  enforce: 'pre' as const,
+  resolveId(id: string, importer?: string) {
+    if (!id.startsWith('@astryxdesign/core/') || importer?.endsWith('/palette.tsx')) return undefined;
     const source = exports[id.replace('@astryxdesign/core', '.')]?.source;
     return source && fileURLToPath(new URL(source, home));
   },
