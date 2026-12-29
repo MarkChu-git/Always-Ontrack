@@ -1,4 +1,11 @@
 <p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/brand/cover-dark.jpg" />
+    <img src="./assets/brand/cover-light.jpg" alt="Always Ontrack. Never miss a task again." width="880" />
+  </picture>
+</p>
+
+<p align="center">
   <img src="./assets/brand/logo.svg" alt="" width="96" />
 </p>
 
@@ -21,13 +28,6 @@
 
 <p align="center">
   <a href="./README.md">English</a> · <a href="https://ontrack.hanyang.app">网站</a> · <a href="https://ontrack.hanyang.app/docs/start/">文档</a> · <a href="https://ontrack.hanyang.app/changelog">更新日志</a>
-</p>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/brand/cover-dark.jpg" />
-    <img src="./assets/brand/cover-light.jpg" alt="全屏任务列表，任务按状态分组。" width="880" />
-  </picture>
 </p>
 
 DDL 和导师的反馈都在 OnTrack 里。现在打开终端就能看到，也可以让 Agent 替你盯着。
@@ -126,6 +126,13 @@ bun add --global ontrack-cli
 
 在终端里不带参数运行 `ontrack` 会打开[全屏界面](https://ontrack.hanyang.app/docs/app/)。在 Windows 与 musl Linux
 上打开的是编号菜单。
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/brand/app-dark.jpg" />
+    <img src="./assets/brand/app-light.jpg" alt="全屏任务列表，任务按状态分组。" width="880" />
+  </picture>
+</p>
 
 ## 文档
 

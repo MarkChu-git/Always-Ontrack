@@ -1,4 +1,11 @@
 <p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/brand/cover-dark.jpg" />
+    <img src="./assets/brand/cover-light.jpg" alt="Always Ontrack. Never miss a task again." width="880" />
+  </picture>
+</p>
+
+<p align="center">
   <img src="./assets/brand/logo.svg" alt="" width="96" />
 </p>
 
@@ -21,13 +28,6 @@
 
 <p align="center">
   <a href="./README.zh-CN.md">简体中文</a> · <a href="https://ontrack.hanyang.app">Website</a> · <a href="https://ontrack.hanyang.app/docs/start/">Docs</a> · <a href="https://ontrack.hanyang.app/changelog">Changelog</a>
-</p>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/brand/cover-dark.jpg" />
-    <img src="./assets/brand/cover-light.jpg" alt="The full-screen task list, with every task grouped by status." width="880" />
-  </picture>
 </p>
 
 OnTrack knows what's due and what your tutor said. Now your terminal does too,
@@ -129,6 +129,13 @@ This installs the `ontrack` command. To run it from a source checkout, see
 
 In a terminal, `ontrack` with no arguments opens the [full-screen app](https://ontrack.hanyang.app/docs/app/). On
 Windows and musl Linux it opens a numbered menu.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/brand/app-dark.jpg" />
+    <img src="./assets/brand/app-light.jpg" alt="The full-screen task list, with every task grouped by status." width="880" />
+  </picture>
+</p>
 
 ## Docs
 
