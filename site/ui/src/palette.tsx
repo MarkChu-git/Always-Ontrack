@@ -1,6 +1,6 @@
 import css from '@astryxdesign/core/astryx.css?inline';
 import { CommandPalette } from '@astryxdesign/core/CommandPalette';
-import { Theme } from '@astryxdesign/core/theme';
+import { Theme, type ThemeMode } from '@astryxdesign/core/theme';
 import * as stylex from '@stylexjs/stylex';
 import { useMemo, type KeyboardEvent } from 'react';
 
@@ -16,6 +16,7 @@ const load = () =>
   }));
 
 interface PaletteProps {
+  mode: ThemeMode;
   isOpen: boolean;
   onOpenChange(isOpen: boolean): void;
 }
@@ -30,7 +31,7 @@ async function openFirst(event: KeyboardEvent<HTMLElement>) {
 }
 
 /** Astryx's command palette over the search index of the docs. */
-export default function Palette({ isOpen, onOpenChange }: PaletteProps) {
+export default function Palette({ mode, isOpen, onOpenChange }: PaletteProps) {
   const source = useMemo(
     () => ({
       search: async (query: string) => rank(await load(), query),
@@ -39,7 +40,7 @@ export default function Palette({ isOpen, onOpenChange }: PaletteProps) {
     [],
   );
   return (
-    <Theme theme={ontrackTheme} mode="dark">
+    <Theme theme={ontrackTheme} mode={mode}>
       {/* As text, which comes with this file: Astro would have every page wait for a stylesheet.
           In the body, because the first styles in a page decide the order of all layers. */}
       <style>{css}</style>

@@ -17,7 +17,6 @@ import {
 } from 'react';
 
 import { TRIGGERS, humanizeStatus, type TaskStatus, type TuiTask } from '../../../../src/tui/tasks';
-import { darkTheme, lightTheme, type Theme } from '../../../../src/tui/theme';
 import {
   dueColor,
   dueLabel,
@@ -30,6 +29,7 @@ import {
   viewOf,
   type ViewId,
 } from '../../../../src/tui/view-model';
+import { colours } from './colours';
 import { Icon, StatusIcon, type IconName } from './icons';
 import { KeyCap, Menu, reveal, search, type MenuItem } from './tui-menu';
 import { TASKS, TODAY, type DemoTask } from './tui-tasks';
@@ -69,11 +69,15 @@ interface Action {
 interface TuiProps {
   root: RefObject<HTMLDivElement | null>;
   isPlaying: boolean;
+  /** What the page around it looks like. */
+  scheme: 'light' | 'dark';
   onTakeOver(): void;
 }
 
-export function Tui({ root, isPlaying, onTakeOver }: TuiProps) {
-  const [theme, setTheme] = useState(darkTheme);
+export function Tui({ root, isPlaying, scheme, onTakeOver }: TuiProps) {
+  /** Chosen in its menu. Without one it goes along with the page. */
+  const [ownScheme, setOwnScheme] = useState<TuiProps['scheme']>();
+  const isDark = (ownScheme ?? scheme) === 'dark';
   const [tasks, setTasks] = useState(TASKS);
   const [view, setView] = useState<ViewId>('active');
   const [unit, setUnit] = useState<string>();
@@ -188,8 +192,8 @@ export function Tui({ root, isPlaying, onTakeOver }: TuiProps) {
       ]
     : [];
 
-  const statusIcon = (status: TaskStatus, behind = theme.raised) => (
-    <StatusIcon status={status} color={theme.status[status]} behind={behind} />
+  const statusIcon = (status: TaskStatus, behind = colours.raised) => (
+    <StatusIcon status={status} color={colours.status[status]} behind={behind} />
   );
   const menuItems = (): MenuItem[] => {
     if (!menu) return [];
@@ -252,9 +256,9 @@ export function Tui({ root, isPlaying, onTakeOver }: TuiProps) {
       {
         id: 'theme',
         section: 'Ontrack',
-        label: theme === darkTheme ? 'Light theme' : 'Dark theme',
+        label: isDark ? 'Light theme' : 'Dark theme',
         icon: <Icon name="theme" />,
-        run: () => setTheme(theme === darkTheme ? lightTheme : darkTheme),
+        run: () => setOwnScheme(isDark ? 'light' : 'dark'),
       },
       ...tasks
         .filter(({ id }) => id !== target?.id)
@@ -402,7 +406,7 @@ export function Tui({ root, isPlaying, onTakeOver }: TuiProps) {
       onKeyDown={onKeyDown}
       onFocus={onTakeOver}
       onPointerDown={onTakeOver}
-      {...withStyle(stylex.props(styles.screen), variables(theme))}
+      {...withStyle(stylex.props(styles.screen), { ...VARIABLES, colorScheme: ownScheme })}
     >
       <div inert={menu !== undefined || uploading !== undefined} {...stylex.props(styles.columns)}>
         <div {...stylex.props(styles.side)}>
@@ -518,8 +522,7 @@ export function Tui({ root, isPlaying, onTakeOver }: TuiProps) {
               key={open.id}
               task={open}
               before={open.after.map(([id, status]) => [tasks.find((one) => one.id === id)!, status])}
-              theme={theme}
-              icon={statusIcon(open.status, theme.panel)}
+              icon={statusIcon(open.status, colours.panel)}
               actions={actions}
               onStatus={() => openMenu('status')}
               onOpen={openTask}
@@ -529,7 +532,7 @@ export function Tui({ root, isPlaying, onTakeOver }: TuiProps) {
               {groups.map((group) => (
                 <section key={group.label} aria-label={group.label} {...stylex.props(styles.group)}>
                   <p {...stylex.props(styles.groupHead)}>
-                    {statusIcon(group.status, theme.hover)}
+                    {statusIcon(group.status, colours.hover)}
                     {group.label}
                     <span {...stylex.props(styles.quiet)}>{group.tasks.length}</span>
                   </p>
@@ -537,8 +540,7 @@ export function Tui({ root, isPlaying, onTakeOver }: TuiProps) {
                     <TaskRow
                       key={task.id}
                       task={task}
-                      theme={theme}
-                      icon={statusIcon(task.status, task === selected ? theme.selection : theme.panel)}
+                      icon={statusIcon(task.status, task === selected ? colours.selection : colours.panel)}
                       isSelected={task === selected}
                       codeWidth={codeWidth}
                       showUnit={!unit}
@@ -577,7 +579,6 @@ export function Tui({ root, isPlaying, onTakeOver }: TuiProps) {
         <Upload
           key={uploading.id}
           task={uploading}
-          theme={theme}
           isFocused={matchMedia('(hover: hover)').matches}
           keys={uploadKeys}
           onUploaded={(status) => setStatus(uploading, status, { uploaded: TODAY })}
@@ -596,26 +597,24 @@ const withStyle = <T extends { style?: object }>(props: T, style: CSSProperties)
   style: { ...props.style, ...style },
 });
 
-const variables = (theme: Theme) =>
-  ({
-    '--t-bg': theme.bg,
-    '--t-panel': theme.panel,
-    '--t-raised': theme.raised,
-    '--t-border': theme.border,
-    '--t-edge': theme.edge,
-    '--t-fg': theme.fg,
-    '--t-soft': theme.soft,
-    '--t-muted': theme.muted,
-    '--t-faint': theme.faint,
-    '--t-selection': theme.selection,
-    '--t-hover': theme.hover,
-    '--t-accent': theme.accent,
-    '--t-primary': theme.primary,
-    '--t-on-primary': theme.onPrimary,
-    '--t-shade': theme.shade,
-    '--t-urgent': theme.urgent,
-    colorScheme: theme.name,
-  }) as CSSProperties;
+const VARIABLES = {
+  '--t-bg': colours.bg,
+  '--t-panel': colours.panel,
+  '--t-raised': colours.raised,
+  '--t-border': colours.border,
+  '--t-edge': colours.edge,
+  '--t-fg': colours.fg,
+  '--t-soft': colours.soft,
+  '--t-muted': colours.muted,
+  '--t-faint': colours.faint,
+  '--t-selection': colours.selection,
+  '--t-hover': colours.hover,
+  '--t-accent': colours.accent,
+  '--t-primary': colours.primary,
+  '--t-on-primary': colours.onPrimary,
+  '--t-shade': colours.shade,
+  '--t-urgent': colours.urgent,
+} as CSSProperties;
 
 interface BackProps {
   label: string;
@@ -658,7 +657,6 @@ const SideItem = ({ icon, label, count, isSelected, onPress }: SideItemProps) =>
 
 interface TaskRowProps {
   task: TuiTask;
-  theme: Theme;
   icon: ReactNode;
   isSelected: boolean;
   codeWidth: string;
@@ -667,7 +665,7 @@ interface TaskRowProps {
   onOpen(): void;
 }
 /** Reached with the arrow keys, as in the terminal, so Tab goes past the whole list. */
-const TaskRow = ({ task, theme, icon, isSelected, codeWidth, showUnit, onHover, onOpen }: TaskRowProps) => {
+const TaskRow = ({ task, icon, isSelected, codeWidth, showUnit, onHover, onOpen }: TaskRowProps) => {
   const { code, name } = splitTitle(task.title);
   return (
     <button
@@ -684,7 +682,7 @@ const TaskRow = ({ task, theme, icon, isSelected, codeWidth, showUnit, onHover, 
       {icon}
       <span {...stylex.props(styles.grow, task.status === 'complete' && styles.muted)}>{name}</span>
       {showUnit && <span {...stylex.props(styles.detail, styles.wide)}>{task.unit}</span>}
-      <span {...stylex.props(styles.detail, styles.due)} style={{ color: dueColor(task, theme) }}>
+      <span {...stylex.props(styles.detail, styles.due)} style={{ color: dueColor(task, colours) }}>
         {dueLabel(task)}
       </span>
     </button>
@@ -694,13 +692,12 @@ const TaskRow = ({ task, theme, icon, isSelected, codeWidth, showUnit, onHover, 
 interface TaskPageProps {
   task: DemoTask;
   before: [task: TuiTask, status: string][];
-  theme: Theme;
   icon: ReactNode;
   actions: Action[];
   onStatus(): void;
   onOpen(task: TuiTask): void;
 }
-const TaskPage = ({ task, before, theme, icon, actions, onStatus, onOpen }: TaskPageProps) => {
+const TaskPage = ({ task, before, icon, actions, onStatus, onOpen }: TaskPageProps) => {
   const due = dueLabel(task);
   return (
     <div {...stylex.props(styles.page)}>
@@ -725,7 +722,7 @@ const TaskPage = ({ task, before, theme, icon, actions, onStatus, onOpen }: Task
                 onClick={() => onOpen(one)}
                 {...stylex.props(styles.row, styles.before)}
               >
-                <StatusIcon status={one.status} color={theme.status[one.status]} behind={theme.panel} />
+                <StatusIcon status={one.status} color={colours.status[one.status]} behind={colours.panel} />
                 <span {...stylex.props(styles.cut)}>{splitTitle(one.title).name}</span>
                 {!meets(one, status) && (
                   <span {...stylex.props(styles.quiet, styles.grow)}>
@@ -745,7 +742,7 @@ const TaskPage = ({ task, before, theme, icon, actions, onStatus, onOpen }: Task
               {...stylex.props(styles.button, index === 0 && styles.primary)}
             >
               {action.label}
-              <KeyCap isDark={index === 0}>{action.key.toUpperCase()}</KeyCap>
+              <KeyCap on={index === 0 ? 'primary' : 'grey'}>{action.key.toUpperCase()}</KeyCap>
             </button>
           ))}
         </div>
@@ -759,7 +756,7 @@ const TaskPage = ({ task, before, theme, icon, actions, onStatus, onOpen }: Task
         <p {...stylex.props(styles.row, styles.fact)}>
           <span {...stylex.props(styles.name)}>Due</span>
           {task.due}
-          {due !== task.due && <span style={{ color: dueColor(task, theme) }}>{due}</span>}
+          {due !== task.due && <span style={{ color: dueColor(task, colours) }}>{due}</span>}
         </p>
         <p {...stylex.props(styles.row, styles.fact)}>
           <span {...stylex.props(styles.name)}>Unit</span>

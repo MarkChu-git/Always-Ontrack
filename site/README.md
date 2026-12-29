@@ -57,6 +57,9 @@ Buttons, key caps, the palette and the navigation of the docs are Astryx's; thei
 `ui/src/theme/theme.ts`. `ui/src/lib/astryx.ts` compiles them from source, so
 that a page carries only the styles it uses.
 
+Every colour is a pair, for a light page and a dark one. The docs follow the reader's
+system or what they chose in the bar (`docs/src/mode.ts`). The other pages are always dark.
+
 ## Deployment
 
 The site is at <https://ontrack.hanyang.app>. That name is in `ui/src/lib/site.ts`,

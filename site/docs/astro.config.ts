@@ -4,7 +4,7 @@ import sitemap from '@astrojs/sitemap';
 import stylex from '@stylexjs/unplugin';
 import { defineConfig } from 'astro/config';
 
-import { astryx } from '../ui/src/lib/astryx.ts';
+import { astryx, stylexOptions } from '../ui/src/lib/astryx.ts';
 import { SITE_URL } from '../ui/src/lib/site.ts';
 import { code } from './src/code.ts';
 
@@ -22,7 +22,7 @@ export default defineConfig({
     shikiConfig: code,
   },
   vite: {
-    plugins: [astryx(), stylex.vite({ useCSSLayers: true })],
+    plugins: [astryx(), stylex.vite(stylexOptions)],
     server: { fs: { allow: ['../..'] } },
   },
 });

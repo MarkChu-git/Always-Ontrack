@@ -22,3 +22,12 @@ export const astryx = () => ({
     return source && fileURLToPath(new URL(source, home));
   },
 });
+
+/**
+ * How StyleX writes its rules. The targets are the first browsers that know `light-dark()`, which
+ * Astryx needs anyway: for older ones it is rewritten into variables that nothing here sets.
+ */
+export const stylexOptions = {
+  useCSSLayers: true,
+  lightningcssOptions: { targets: { chrome: 123 << 16, firefox: 120 << 16, safari: (17 << 16) | (5 << 8) } },
+};

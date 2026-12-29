@@ -6,7 +6,7 @@ import { ontrackTheme } from '@site/ui/theme/ontrack';
 import * as stylex from '@stylexjs/stylex';
 
 export const Side = ({ here }: { here: string }) => (
-  <Theme theme={ontrackTheme} mode="dark">
+  <Theme theme={ontrackTheme}>
     <SideNav xstyle={styles.nav}>
       {DOCS.map(({ group, pages }) => (
         <SideNavSection key={group} title={group} xstyle={styles.group}>

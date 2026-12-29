@@ -7,10 +7,7 @@
  */
 import { defineTheme } from '@astryxdesign/core/theme';
 
-const both = (value: string): [string, string] => [value, value];
-
-export const colorModes = ['dark'];
-
+/** Every colour is a pair: on a light page, on a dark one. Only the docs can be light. */
 export const ontrackTheme = defineTheme({
   name: 'ontrack',
   typography: {
@@ -21,22 +18,26 @@ export const ontrackTheme = defineTheme({
   },
   radius: { base: 4, multiplier: 1.25 },
   tokens: {
-    '--color-background-body': both('#08090a'),
-    '--color-background-surface': both('#0f1012'),
-    '--color-background-card': both('#0f1012'),
-    '--color-background-popover': both('#16171a'),
-    '--color-background-muted': both('rgb(255 255 255 / 0.05)'),
-    '--color-text-primary': both('#f5f6f7'),
-    '--color-text-secondary': both('#9a9fa8'),
-    '--color-text-disabled': both('#7c818a'),
-    '--color-border': both('rgb(255 255 255 / 0.08)'),
-    '--color-border-emphasized': both('rgb(255 255 255 / 0.16)'),
-    '--color-accent': both('#f5f6f7'),
-    '--color-on-accent': both('#08090a'),
-    '--color-text-accent': both('#f5f6f7'),
-    '--color-icon-accent': both('#f5f6f7'),
-    '--focus-outline-color': both('rgb(255 255 255 / 0.55)'),
-    '--color-accent-muted': both('rgb(255 255 255 / 0.08)'),
+    '--color-background-body': ['#fcfcfd', '#08090a'],
+    '--color-background-surface': ['#ffffff', '#0f1012'],
+    '--color-background-card': ['#ffffff', '#0f1012'],
+    '--color-background-popover': ['#ffffff', '#16171a'],
+    '--color-background-muted': ['rgb(9 10 12 / 0.045)', 'rgb(255 255 255 / 0.05)'],
+    '--color-text-primary': ['#17181a', '#f5f6f7'],
+    '--color-text-secondary': ['#5b5f67', '#9a9fa8'],
+    '--color-text-disabled': ['#6c7078', '#7c818a'],
+    '--color-border': ['rgb(9 10 12 / 0.09)', 'rgb(255 255 255 / 0.08)'],
+    '--color-border-emphasized': ['rgb(9 10 12 / 0.18)', 'rgb(255 255 255 / 0.16)'],
+    '--color-accent': ['#17181a', '#f5f6f7'],
+    '--color-on-accent': ['#ffffff', '#08090a'],
+    '--color-text-accent': ['#17181a', '#f5f6f7'],
+    '--color-icon-accent': ['#17181a', '#f5f6f7'],
+    '--focus-outline-color': ['rgb(9 10 12 / 0.5)', 'rgb(255 255 255 / 0.55)'],
+    '--color-neutral': ['rgb(9 10 12 / 0.06)', 'rgb(255 255 255 / 0.08)'],
+    '--color-overlay': ['rgb(9 10 12 / 0.3)', 'rgb(4 4 5 / 0.6)'],
+    '--color-overlay-hover': ['rgb(9 10 12 / 0.04)', 'rgb(255 255 255 / 0.05)'],
+    '--color-overlay-pressed': ['rgb(9 10 12 / 0.08)', 'rgb(255 255 255 / 0.1)'],
+    '--color-accent-muted': ['rgb(9 10 12 / 0.06)', 'rgb(255 255 255 / 0.08)'],
   },
   components: {
     button: {
@@ -50,8 +51,9 @@ export const ontrackTheme = defineTheme({
         fontSize: 'clamp(0.875rem, 0.6rem + 1.2vw, 1.375rem)',
       },
       'variant:secondary': {
-        backgroundColor: 'rgb(255 255 255 / 0.06)',
-        boxShadow: 'inset 0 0 0 1px rgb(255 255 255 / 0.09), inset 0 1px 0 rgb(255 255 255 / 0.08)',
+        backgroundColor: 'light-dark(rgb(9 10 12 / 0.05), rgb(255 255 255 / 0.06))',
+        boxShadow:
+          'inset 0 0 0 1px light-dark(rgb(9 10 12 / 0.08), rgb(255 255 255 / 0.09)), inset 0 1px 0 light-dark(transparent, rgb(255 255 255 / 0.08))',
       },
     },
     'kbd-key': {
@@ -61,9 +63,9 @@ export const ontrackTheme = defineTheme({
         paddingInline: '0.3125rem',
         borderRadius: '6px',
         borderWidth: '0',
-        backgroundColor: 'rgb(255 255 255 / 0.07)',
-        boxShadow: 'inset 0 0 0 1px rgb(255 255 255 / 0.07)',
-        color: '#9a9fa8',
+        backgroundColor: 'light-dark(rgb(9 10 12 / 0.05), rgb(255 255 255 / 0.07))',
+        boxShadow: 'inset 0 0 0 1px light-dark(rgb(9 10 12 / 0.07), rgb(255 255 255 / 0.07))',
+        color: 'var(--color-text-secondary)',
         fontSize: '0.75rem',
       },
     },

@@ -68,7 +68,7 @@
     color: inherit;
   }
   :root {
-    color-scheme: dark;
+    color-scheme: light dark;
     background: var(--color-background-body);
     scroll-padding-top: 6rem;
     -webkit-text-size-adjust: 100%;
@@ -85,7 +85,7 @@
     -moz-osx-font-smoothing: grayscale;
   }
   :focus-visible:not(input) {
-    outline: 2px solid rgb(255 255 255 / 0.55);
+    outline: 2px solid var(--focus-outline-color);
     outline-offset: 3px;
   }
   /* The palette has one field, and it always has the focus: the caret says so. */
