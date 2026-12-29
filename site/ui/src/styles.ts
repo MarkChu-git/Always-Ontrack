@@ -68,7 +68,8 @@ export const control = stylex.create({
 export const pane = stylex.create({
   glass: {
     borderRadius: '1.125rem',
-    backgroundColor: 'rgb(255 255 255 / 0.028)',
-    boxShadow: 'inset 0 0 0 1px rgb(255 255 255 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.09)',
+    backgroundColor: 'light-dark(rgb(9 10 12 / 0.03), rgb(255 255 255 / 0.028))',
+    boxShadow:
+      'inset 0 0 0 1px light-dark(rgb(9 10 12 / 0.08), rgb(255 255 255 / 0.07)), inset 0 1px 0 light-dark(transparent, rgb(255 255 255 / 0.09))',
   },
 });

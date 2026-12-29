@@ -3,10 +3,11 @@ import '@site/ui/base.css';
 import './docs.css';
 import geist from '@site/ui/geist';
 import geistMono from '@site/ui/geist-mono';
-import { Bar } from '@site/ui/bar';
 import { Footer } from '@site/ui/footer';
 import { DOCS, docsPath, markdownPath, NAME, pageOf } from '@site/ui/lib/site';
+import { DocsBar } from './bar';
 import { Contents } from './contents';
+import { APPLY_MODE } from './mode';
 import { PAGES } from './nav';
 import { Side } from './side';
 
@@ -30,7 +31,9 @@ const url = new URL(here, Astro.site);
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#08090a" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fcfcfd" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#08090a" />
+    <script is:inline set:html={APPLY_MODE} />
     <title>{title} · {NAME}</title>
     <meta name="description" content={summary} />
     <link rel="canonical" href={url} />
@@ -50,7 +53,7 @@ const url = new URL(here, Astro.site);
   </head>
   <body>
     <a class="skip" href="#page">Skip to the text</a>
-    <Bar client:load here={slug.startsWith('agent') ? 'agents' : 'docs'} />
+    <DocsBar client:load here={slug.startsWith('agent') ? 'agents' : 'docs'} />
     <div class="frame">
       <div class="side"><Side here={here} /></div>
       <details class="menu">

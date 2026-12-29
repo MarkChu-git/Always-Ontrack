@@ -42,7 +42,7 @@ export const Route = createRootRoute({
 
 function Root() {
   return (
-    <html lang="en" data-astryx-theme="ontrack">
+    <html lang="en" data-astryx-theme="ontrack" data-theme="dark">
       <head>
         <HeadContent />
         <script type="speculationrules" dangerouslySetInnerHTML={{ __html: NEAR }} />

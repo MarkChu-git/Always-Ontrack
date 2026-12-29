@@ -1,8 +1,9 @@
 import { Button } from '@astryxdesign/core/Button';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { Kbd } from '@astryxdesign/core/Kbd';
+import type { ThemeMode } from '@astryxdesign/core/theme';
 import * as stylex from '@stylexjs/stylex';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 
 import { NAME, REPO_URL } from './lib/site';
 import { Logo } from './logo';
@@ -19,13 +20,17 @@ const LINKS = [
   ['changelog', 'Changelog', '/changelog'],
 ] as const;
 
-interface BarProps {
+export interface BarProps {
   /** Which link the page belongs to. */
   here?: (typeof LINKS)[number][0];
+  /** How the page is drawn. */
+  mode?: ThemeMode;
+  /** More controls. */
+  children?: ReactNode;
 }
 
 /** A strip of glass over the page. */
-export function Bar({ here }: BarProps) {
+export function Bar({ here, mode = 'dark', children }: BarProps) {
   const [isAsked, setAsked] = useState(false);
   const [isOpen, setOpen] = useState(false);
   const open = () => {
@@ -60,7 +65,7 @@ export function Bar({ here }: BarProps) {
               variant="ghost"
               size="sm"
               aria-current={here === id ? 'page' : undefined}
-              xstyle={[control.link, styles.item, here === id && styles.here, id === 'agents' && styles.wide]}
+              xstyle={[control.link, styles.item, here === id && styles.here, id === 'agents' && styles.wide, id === 'changelog' && !children && styles.roomy]}
             />
           ))}
         </nav>
@@ -94,11 +99,12 @@ export function Bar({ here }: BarProps) {
           }
           xstyle={[control.link, styles.wide]}
         />
-        <Button label="Install" href="/docs/start/" variant="primary" size="sm" xstyle={styles.install} />
+        {children}
+        <Button label="Install" href="/docs/start/" variant="primary" size="sm" xstyle={[styles.install, children != null && styles.wide]} />
       </div>
       {isAsked && (
         <Suspense>
-          <Palette isOpen={isOpen} onOpenChange={setOpen} />
+          <Palette mode={mode} isOpen={isOpen} onOpenChange={setOpen} />
         </Suspense>
       )}
     </header>
@@ -125,9 +131,9 @@ const styles = stylex.create({
     height: '3.25rem',
     paddingInline: '1rem 0.4375rem',
     borderRadius: 999,
-    backgroundColor: 'rgb(20 21 23 / 0.7)',
+    backgroundColor: 'light-dark(rgb(255 255 255 / 0.72), rgb(20 21 23 / 0.7))',
     boxShadow:
-      'inset 0 0 0 1px rgb(255 255 255 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.12), 0 14px 44px rgb(0 0 0 / 0.42)',
+      'inset 0 0 0 1px light-dark(rgb(9 10 12 / 0.09), rgb(255 255 255 / 0.08)), inset 0 1px 0 light-dark(transparent, rgb(255 255 255 / 0.12)), 0 14px 44px light-dark(rgb(9 10 12 / 0.08), rgb(0 0 0 / 0.42))',
     pointerEvents: 'auto',
   },
   // Larger than the glass and cut to it: a blur thins out towards its own edge, and what is
@@ -152,6 +158,8 @@ const styles = stylex.create({
   item: { flexShrink: 0 },
   here: { color: color.text },
   wide: { display: { default: 'inline-flex', [when.phone]: 'none' } },
+  // Next to Install there is no room for it on the smallest phones. The footer has it too.
+  roomy: { display: { default: 'inline-flex', '@media (max-width: 21.99rem)': 'none' } },
   glyph: { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' },
   keys: { display: { default: 'inline-flex', [when.phone]: 'none', '@media (hover: none)': 'none' } },
   install: { flexShrink: 0, marginInlineStart: '0.375rem' },

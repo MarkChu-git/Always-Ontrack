@@ -1,5 +1,17 @@
 /* The text of the docs is Markdown, so it is styled by element. Layers: see ui/src/base.css. */
 @layer base {
+  :root {
+    --prose: light-dark(#3a3d43, #d3d6db);
+    --ink: light-dark(#000, #fff);
+    --wash: light-dark(rgb(9 10 12 / 0.05), rgb(255 255 255 / 0.07));
+    --hair: light-dark(rgb(9 10 12 / 0.09), rgb(255 255 255 / 0.07));
+    /* An edge that catches light from above. On a light page there is none to catch. */
+    --shine: light-dark(transparent, rgb(255 255 255 / 0.06));
+    --pane: light-dark(#fff, rgb(255 255 255 / 0.028));
+    --well: light-dark(#f5f6f7, #0e0f12);
+    --thumb: light-dark(rgb(9 10 12 / 0.2), rgb(255 255 255 / 0.2));
+  }
+
   .skip {
     position: fixed;
     top: 0.75rem;
@@ -7,8 +19,8 @@
     z-index: 20;
     padding: 0.5rem 1rem;
     border-radius: 99px;
-    color: #08090a;
-    background: #fff;
+    color: var(--color-on-accent);
+    background: var(--color-accent);
     translate: 0 -5rem;
   }
   .skip:focus-visible {
@@ -63,10 +75,10 @@
   .prose {
     margin-top: 2.5rem;
     line-height: 1.65;
-    color: #d3d6db;
+    color: var(--prose);
   }
   .prose > * + *,
-  .prose section > * + * {
+  .prose section:not(:where(.play *)) > * + * {
     margin-top: 1.125rem;
   }
   .prose .play,
@@ -108,7 +120,7 @@
   .prose a {
     color: var(--color-text-primary);
     text-decoration: underline;
-    text-decoration-color: rgb(255 255 255 / 0.3);
+    text-decoration-color: light-dark(rgb(9 10 12 / 0.3), rgb(255 255 255 / 0.3));
     text-underline-offset: 0.2em;
     text-decoration-thickness: 1px;
   }
@@ -137,8 +149,8 @@
   .prose blockquote {
     padding: 1rem 1.25rem;
     border-radius: 0.75rem;
-    background: rgb(255 197 61 / 0.05);
-    box-shadow: inset 0 0 0 1px rgb(255 197 61 / 0.2);
+    background: light-dark(rgb(222 150 0 / 0.07), rgb(255 197 61 / 0.05));
+    box-shadow: inset 0 0 0 1px light-dark(rgb(190 125 0 / 0.28), rgb(255 197 61 / 0.2));
   }
   .prose blockquote > * + * {
     margin-top: 0.75rem;
@@ -153,8 +165,8 @@
     font-family: inherit;
     font-size: 0.8125rem;
     color: var(--color-text-primary);
-    background: rgb(255 255 255 / 0.07);
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+    background: var(--wash);
+    box-shadow: inset 0 0 0 1px var(--hair);
   }
 
   /* Steps: a list whose items are more than a line. */
@@ -186,8 +198,8 @@
     font-size: 0.8125rem;
     font-weight: 560;
     color: var(--color-text-primary);
-    background: rgb(255 255 255 / 0.07);
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+    background: var(--wash);
+    box-shadow: inset 0 0 0 1px var(--hair);
   }
   .prose > ol:has(> li > p) > li:not(:last-child)::after {
     content: '';
@@ -210,20 +222,20 @@
     letter-spacing: -0.02em;
     overflow-wrap: anywhere;
     color: var(--color-text-primary);
-    background: rgb(255 255 255 / 0.07);
+    background: var(--wash);
   }
 
   .astro-code {
-    --astro-code-foreground: #d3d6db;
-    --astro-code-token-comment: #7d828b;
-    --astro-code-token-function: #fff;
-    --astro-code-token-keyword: #fff;
-    --astro-code-token-constant: #a9b8d0;
-    --astro-code-token-string: #d3d6db;
-    --astro-code-token-string-expression: #d3d6db;
-    --astro-code-token-parameter: #d3d6db;
-    --astro-code-token-punctuation: #8b9099;
-    --astro-code-token-link: #d3d6db;
+    --astro-code-foreground: var(--prose);
+    --astro-code-token-comment: light-dark(#686c74, #7d828b);
+    --astro-code-token-function: var(--ink);
+    --astro-code-token-keyword: var(--ink);
+    --astro-code-token-constant: light-dark(#2f5597, #a9b8d0);
+    --astro-code-token-string: var(--prose);
+    --astro-code-token-string-expression: var(--prose);
+    --astro-code-token-parameter: var(--prose);
+    --astro-code-token-punctuation: light-dark(#6a6e76, #8b9099);
+    --astro-code-token-link: var(--prose);
   }
   .code {
     position: relative;
@@ -236,12 +248,12 @@
     font-size: 0.875rem;
     line-height: 1.7;
     letter-spacing: -0.01em;
-    background: #0e0f12 !important;
+    background: var(--well) !important;
     box-shadow:
-      inset 0 0 0 1px rgb(255 255 255 / 0.07),
-      inset 0 1px 0 rgb(255 255 255 / 0.05);
+      inset 0 0 0 1px var(--hair),
+      inset 0 1px 0 var(--shine);
     scrollbar-width: thin;
-    scrollbar-color: rgb(255 255 255 / 0.2) transparent;
+    scrollbar-color: var(--thumb) transparent;
   }
   .code button {
     position: absolute;
@@ -253,7 +265,7 @@
     height: 2.25rem;
     border-radius: 0.5rem;
     color: var(--color-text-secondary);
-    background: #16171a;
+    background: light-dark(#ebecee, #16171a);
     transition: opacity 160ms;
   }
   .code button svg {
@@ -283,10 +295,10 @@
   .shown {
     border-radius: 0.75rem;
     overflow: hidden;
-    background: #0b0c0e;
+    background: light-dark(#fff, #0b0c0e);
     box-shadow:
-      inset 0 0 0 1px rgb(255 255 255 / 0.07),
-      inset 0 1px 0 rgb(255 255 255 / 0.05);
+      inset 0 0 0 1px var(--hair),
+      inset 0 1px 0 var(--shine);
   }
   .shown pre {
     border-radius: 0;
@@ -326,10 +338,10 @@
     padding: 1.125rem 1.25rem;
     border-radius: 0.75rem;
     text-decoration: none;
-    background: rgb(255 255 255 / 0.028);
+    background: var(--pane);
     box-shadow:
-      inset 0 0 0 1px rgb(255 255 255 / 0.07),
-      inset 0 1px 0 rgb(255 255 255 / 0.07);
+      inset 0 0 0 1px var(--hair),
+      inset 0 1px 0 var(--shine);
     transition: background-color 160ms;
   }
   .prose .cards b {
@@ -359,11 +371,11 @@
   .bars i {
     height: 0.625rem;
     border-radius: 99px;
-    background: rgb(255 255 255 / 0.16);
+    background: light-dark(rgb(9 10 12 / 0.16), rgb(255 255 255 / 0.16));
   }
   .bars div:last-child i {
     background: #4d9bff;
-    box-shadow: 0 0 18px rgb(77 155 255 / 0.6);
+    box-shadow: 0 0 18px light-dark(transparent, rgb(77 155 255 / 0.6));
   }
   .bars span:last-child {
     text-align: end;
@@ -447,7 +459,7 @@
   .prose .table {
     overflow-x: auto;
     scrollbar-width: thin;
-    scrollbar-color: rgb(255 255 255 / 0.2) transparent;
+    scrollbar-color: var(--thumb) transparent;
   }
   .prose table {
     width: 100%;
@@ -523,7 +535,7 @@
       color: var(--color-text-primary);
     }
     .prose .cards a:hover {
-      background: rgb(255 255 255 / 0.055);
+      background: light-dark(#f7f7f8, rgb(255 255 255 / 0.055));
     }
   }
 
@@ -548,8 +560,8 @@
       display: block;
       margin-bottom: 2.5rem;
       border-radius: 0.875rem;
-      background: rgb(255 255 255 / 0.04);
-      box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+      background: var(--pane);
+      box-shadow: inset 0 0 0 1px var(--hair);
     }
     .menu summary {
       display: flex;

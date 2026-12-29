@@ -3,8 +3,8 @@ import * as stylex from '@stylexjs/stylex';
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react';
 
 import { humanizeStatus, type TaskStatus } from '../../../../src/tui/tasks';
-import type { Theme } from '../../../../src/tui/theme';
 import { splitTitle } from '../../../../src/tui/view-model';
+import { colours } from './colours';
 import { Icon, StatusIcon } from './icons';
 import { KeyCap, Panel } from './tui-menu';
 import type { DemoTask } from './tui-tasks';
@@ -15,7 +15,6 @@ type Step = 'files' | 'review' | 'sending' | 'uploaded';
 
 interface UploadProps {
   task: DemoTask;
-  theme: Theme;
   /** Take the keyboard. Not to raise the keyboard of a phone. */
   isFocused: boolean;
   keys: Ref<Press>;
@@ -23,7 +22,7 @@ interface UploadProps {
   onClose(): void;
 }
 
-export function Upload({ task, theme, isFocused, keys, onUploaded, onClose }: UploadProps) {
+export function Upload({ task, isFocused, keys, onUploaded, onClose }: UploadProps) {
   const files = task.uploadRequirements;
   const [step, setStep] = useState<Step>('files');
   const [paths, setPaths] = useState(() => files.map(({ path }) => path));
@@ -89,7 +88,7 @@ export function Upload({ task, theme, isFocused, keys, onUploaded, onClose }: Up
         </span>
         {step === 'uploaded' ? (
           <span role="status" {...stylex.props(styles.done)}>
-            <span style={{ display: 'flex', color: theme.status.complete }}>
+            <span style={{ display: 'flex', color: colours.status.complete }}>
               <Icon name="done" />
             </span>
             Uploaded
@@ -134,7 +133,7 @@ export function Upload({ task, theme, isFocused, keys, onUploaded, onClose }: Up
                 {...stylex.props(styles.choice)}
               >
                 <Fact name="Status">
-                  <StatusIcon status={status} color={theme.status[status]} behind={theme.raised} />
+                  <StatusIcon status={status} color={colours.status[status]} behind={colours.raised} />
                   <span {...stylex.props(styles.grow)}>{humanizeStatus(status)}</span>
                   {step === 'review' && (
                     <span {...stylex.props(styles.hotkey)}>

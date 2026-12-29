@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 
 import { COMMANDS } from '../docs/src/commands.ts';
+import { APPLY_MODE } from '../docs/src/mode.ts';
 import { inShort, parseRelease } from '../ui/src/lib/releases.ts';
 import { agentCommands, fields, parseAgentMessage, parseFeatures } from '../ui/src/lib/repo.ts';
 import { rank } from '../ui/src/search.ts';
@@ -115,5 +116,20 @@ test('every command line in the docs is one the CLI takes', () => {
     for (const flag of rest.replace('--output agent-json', '').match(/--[a-z][a-z-]*/gu) ?? []) {
       expect({ file, line, has: command.usage.some((usage) => usage.match(/--[a-z][a-z-]*/gu)?.includes(flag)) }).toEqual({ file, line, has: true });
     }
+  }
+});
+
+test('the script in the head draws the chosen mode, and needs nothing from outside itself', () => {
+  const run = (getItem: () => string | null) => {
+    const root = { dataset: { theme: 'light' } as { theme?: string } };
+    const metas = ['light', 'dark'].map((scheme) => ({ media: `(prefers-color-scheme: ${scheme})`, content: '' }));
+    const page = { documentElement: root, querySelectorAll: () => metas };
+    new Function('localStorage', 'document', APPLY_MODE)({ getItem }, page);
+    return [root.dataset.theme, ...metas.map(({ content }) => content)];
+  };
+  expect(run(() => 'dark')).toEqual(['dark', '#08090a', '#08090a']);
+  expect(run(() => 'light')).toEqual(['light', '#fcfcfd', '#fcfcfd']);
+  for (const none of [() => null, () => 'blue', () => { throw new Error('Storage is off'); }]) {
+    expect(run(none)).toEqual([undefined, '#fcfcfd', '#08090a']);
   }
 });

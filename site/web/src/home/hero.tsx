@@ -51,7 +51,7 @@ export function Hero({ latest }: { latest: Release | undefined }) {
               xstyle={[control.link, styles.play]}
             />
           </div>
-          <Tui root={screen} isPlaying={isPlaying} onTakeOver={() => setPlaying(false)} />
+          <Tui root={screen} isPlaying={isPlaying} scheme="dark" onTakeOver={() => setPlaying(false)} />
         </div>
       </div>
     </section>

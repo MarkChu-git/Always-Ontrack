@@ -4,7 +4,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
-import { astryx } from '../ui/src/lib/astryx.ts';
+import { astryx, stylexOptions } from '../ui/src/lib/astryx.ts';
 import { parseAgentMessage, parseFeatures, read } from '../ui/src/lib/repo.ts';
 
 /** `virtual:product`: what the page says about the product, from the product's own files. */
@@ -30,7 +30,7 @@ export default defineConfig({
   plugins: [
     product(),
     astryx(),
-    stylex.vite({ useCSSLayers: true }),
+    stylex.vite(stylexOptions),
     cloudflare({ viteEnvironment: { name: 'ssr' } }),
     tanstackStart(),
     react(),
