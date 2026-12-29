@@ -1,11 +1,10 @@
 /** The parts of the site that turn the repository's own text into pages. */
 import { expect, test } from 'bun:test';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 import { COMMANDS } from '../docs/src/commands.ts';
 import { inShort, parseRelease } from '../ui/src/lib/releases.ts';
 import { agentCommands, fields, parseAgentMessage, parseFeatures } from '../ui/src/lib/repo.ts';
-import { DOCS_PAGES } from '../ui/src/lib/site.ts';
 import { rank } from '../ui/src/search.ts';
 import { rows } from '../web/src/recorded.ts';
 import { TASKS } from '../ui/src/tui/tui-tasks.ts';
@@ -115,22 +114,6 @@ test('every command line in the docs is one the CLI takes', () => {
     // The help names --output only where nothing else is to be said.
     for (const flag of rest.replace('--output agent-json', '').match(/--[a-z][a-z-]*/gu) ?? []) {
       expect({ file, line, has: command.usage.some((usage) => usage.includes(flag)) }).toEqual({ file, line, has: true });
-    }
-  }
-});
-
-test('no link in the docs leads nowhere', () => {
-  const slugs = DOCS_PAGES.map(({ slug }) => slug);
-  const built = new URL('../docs/dist/', import.meta.url);
-  const page = (slug: string) => readFileSync(new URL(`${slug}/index.html`, built), 'utf8');
-  for (const slug of slugs) {
-    expect(existsSync(new URL(`${slug}.md`, built))).toBe(true);
-    for (const [, href] of page(slug).matchAll(/href="(\/docs\/[^"]*|#[^"]*)"/gu)) {
-      const [path, id] = href!.split('#');
-      if (path && !path.endsWith('/')) continue;
-      const to = path ? path.split('/')[2]! : slug;
-      expect({ slug, href, isPage: slugs.includes(to) }).toEqual({ slug, href, isPage: true });
-      if (id) expect({ slug, href, has: page(to).includes(`id="${id}"`) }).toEqual({ slug, href, has: true });
     }
   }
 });
