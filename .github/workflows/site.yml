@@ -12,7 +12,7 @@ on:
     branches: [master]
     paths:
       - site/**
-      - docs/**
+      - src/cli.ts
       - README.md
       - contracts/**
       - src/tui/**

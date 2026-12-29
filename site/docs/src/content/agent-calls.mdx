@@ -1,0 +1,79 @@
+## Find a command
+
+```bash
+ontrack agent list
+```
+
+This lists every command with its inputs and the fields it returns. For most calls that is enough. For the full schema of one:
+
+```bash
+ontrack agent describe tasks.list
+```
+
+Both work offline and without signing in. The same is on [Agent commands](/docs/agent-commands/).
+
+## Make a call
+
+Start with the projects. The other commands need a `project_id`.
+
+<Shown name="agentProjects" />
+
+Then the tasks of one:
+
+<Shown name="agentTasks" />
+
+The input is one JSON object. `--input -` reads it from stdin. A field that a command does not know is refused.
+
+## Keep it short
+
+| Option | |
+| --- | --- |
+| `--fields a,b,c` | Only these fields, in this order |
+| `--limit 20` | At most 20 rows |
+| `--offset 20` | Skip the first 20 |
+| `--compact` | Column names once, then only values |
+
+`page.next_offset` is there while more rows remain.
+
+<Session />
+
+## Read the answer
+
+Every call prints one line of JSON.
+
+| Field | |
+| --- | --- |
+| `status` | `success`, `warning`, `error`, `auth_required` or `action_required` |
+| `data` | What the command returned |
+| `error` | `code`, and whether trying again can help (`retryable`) |
+| `next_actions` | What to do now, such as the fields that do exist |
+| `artifacts` | Files it has saved |
+
+## When it fails
+
+The exit code says what kind of problem it is.
+
+| Exit code | `error.code` | What to do |
+| --- | --- | --- |
+| 2 | `INVALID_ARGUMENT` | Correct the input |
+| 3 | `AUTH_REQUIRED`, `AUTH_REFRESH_FAILED`, `HUMAN_VERIFICATION_REQUIRED` | [Ask the user to sign in](/docs/agent-writes/#sign-in) |
+| 4 | `FORBIDDEN` | This account may not do that |
+| 5 | `NOT_FOUND` | Check the project and the task |
+| 6 | `CONFLICT`, `CONFIRMATION_REQUIRED` | Read `next_actions` |
+| 7 | `RATE_LIMITED`, `REMOTE_UNAVAILABLE` | Wait, then try again |
+| 8 | `IDEMPOTENCY_OUTCOME_UNKNOWN` | [Look before you send it again](/docs/agent-writes/#no-answer) |
+| 10 | `INTERNAL_ERROR` | [Report it](https://github.com/MarkChu-git/Always-Ontrack/issues) |
+
+## Watch for changes
+
+```bash
+ontrack agent stream feedback.watch --input-json '{"project_id":87,"abbreviation":"D4"}'
+```
+
+Each line is one JSON object. The first is what is there now, and every later line only what is new. Stop it with `SIGINT`.
+
+For a whole project, statuses and dates included:
+
+```bash
+ontrack watch --project-id 87 --output agent-json
+```

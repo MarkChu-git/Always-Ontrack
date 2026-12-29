@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="./README.zh-CN.md">简体中文</a> · <a href="docs/authentication.md">Authentication</a> · <a href="docs/agent-usage.md">Agent usage</a> · <a href="docs/commands.md">Commands</a> · <a href="docs/workflows.md">Workflows</a> · <a href="docs/troubleshooting.md">Troubleshooting</a> · <a href="docs/development.md">Development</a>
+  <a href="./README.zh-CN.md">简体中文</a> · <a href="https://ontrack.hanyang.app">Website</a> · <a href="https://ontrack.hanyang.app/docs/start/">Docs</a> · <a href="https://ontrack.hanyang.app/changelog">Changelog</a>
 </p>
 
 <p align="center">
@@ -56,7 +56,7 @@ Install ontrack-cli, the command line for Monash OnTrack, and set it up for me.
    done. Never ask me for my password or MFA code.
 4. Run `ontrack agent list` to see what you can call, then list my projects.
 Do not submit files or change a task's status unless I ask you to.
-Guide: https://github.com/MarkChu-git/Always-Ontrack/blob/master/docs/agent-usage.md
+Guide: https://ontrack.hanyang.app/docs/agent-calls.md
 ```
 
 Then just ask: "What's due this week?", "What did my tutor say about D4?",
@@ -72,8 +72,8 @@ ontrack agent call tasks.list --input-json '{"project_id":87}' \
   --fields abbreviation,status,due_date --limit 20 --compact
 ```
 
-The last line of flags keeps the output short, so it costs fewer tokens. Every
-command, with an example: [docs/agent-usage.md](docs/agent-usage.md).
+The last line of flags keeps the output short, so it costs fewer tokens.
+[Set up your agent](https://ontrack.hanyang.app/docs/agents/) says what else it can do.
 
 ## Installation
 
@@ -127,88 +127,19 @@ This installs the `ontrack` command. To run it from a source checkout, see
    ontrack submission upload --project-id 87 --abbr D4 --file ./report.pdf --confirm
    ```
 
-Running `ontrack` with no arguments opens the
-[full-screen TUI](docs/commands.md#tui) in an interactive terminal. On Windows
-and musl Linux it opens the numbered launcher, which `ontrack welcome` opens
-anywhere. End-to-end recipes: [docs/workflows.md](docs/workflows.md).
+Running `ontrack` with no arguments opens the [full-screen app](https://ontrack.hanyang.app/docs/app/). On
+Windows and musl Linux it opens a numbered menu.
 
-## Authentication
+## Docs
 
-`ontrack login` in an interactive terminal recommends a browser window on this
-machine and still offers terminal username/password. `--auto` / `--sso` skip the
-prompt. `--auto` captures a refresh cookie that can renew silently; `--sso` types
-credentials in the terminal and fills Okta in a hidden browser. Both sign in
-through a private browser profile the CLI keeps, so Okta can recognize this
-machine between logins. Manual redirect URL import and direct `--auth-token`
-login remain as fallbacks. See [docs/authentication.md](docs/authentication.md)
-for every login flow, the session cache locations, login output, and logout.
+Everything else is at **[ontrack.hanyang.app/docs](https://ontrack.hanyang.app/docs/start/)**:
+[signing in](https://ontrack.hanyang.app/docs/sign-in/), [handing in work](https://ontrack.hanyang.app/docs/submit/),
+[every command](https://ontrack.hanyang.app/docs/commands/), [settings](https://ontrack.hanyang.app/docs/settings/) and
+[troubleshooting](https://ontrack.hanyang.app/docs/troubleshooting/).
 
-## Command reference
+## Development
 
-| Command | Purpose |
-| --- | --- |
-| `ontrack` | Full-screen task TUI in interactive terminals; the numbered launcher on Windows and musl Linux |
-| `ontrack welcome` | Numbered launcher with guided task selection |
-| `ontrack login` / `logout` / `whoami` | Interactive sign-in (this machine / terminal), session cleanup, cached account |
-| `ontrack auth-method` / `auth status` / `auth ensure` | Authentication method and credential lifecycle |
-| `ontrack projects` / `units` / `tasks` / `inbox` | List project, unit, and task data |
-| `ontrack task show` / `task resources` / `task set-status` | Task detail, resource archives, student status transitions |
-| `ontrack feedback list` / `feedback watch` / `watch` | Feedback reads and live tracking |
-| `ontrack pdf task` / `pdf submission` | Download task and submission PDFs |
-| `ontrack submission upload` / `upload-new-files` | Dry-run by default; `--confirm` dispatches once |
-| `ontrack doctor` / `discover` / `discover --probe` | Diagnostics and API discovery |
-| `ontrack capabilities` / `schema` | Agent protocol discovery (compatibility Adapter) |
-
-The full reference with every flag and safety note: [docs/commands.md](docs/commands.md).
-
-## Environment variables
-
-<details>
-<summary>All environment variables</summary>
-
-| Variable | Purpose | Notes |
-| --- | --- | --- |
-| `ONTRACK_BASE_URL` | Override the default API base URL | Defaults to `https://ontrack.infotech.monash.edu/api` |
-| `ONTRACK_BROWSER_PATH` | Set the Chromium-family browser executable path for SSO automation | Not used by the Lightpanda experiment |
-| `ONTRACK_BROWSER` | Set to `lightpanda` for the [Lightpanda experiment](docs/development.md#lightpanda-experiment) | Cannot sign in |
-| `ONTRACK_EXPERIMENTAL_LIGHTPANDA` | Set to `1` to allow the Lightpanda experiment | Required together with `ONTRACK_BROWSER=lightpanda` |
-| `ONTRACK_LIGHTPANDA_PATH` | Absolute path to your Lightpanda binary | Required for the experiment; `PATH` is not searched |
-| `ONTRACK_SSO_PROFILE` | Set to `ephemeral` to sign in with a throwaway browser every time | By default the CLI keeps a private SSO browser profile so Okta recognizes this machine; `ontrack logout` deletes it |
-| `ONTRACK_ENABLE_SYSTEM_BROWSER_PROFILE` | Explicitly allow live browser-profile credential discovery | Disabled by default; do not enable for shared/untrusted profiles |
-| `ONTRACK_BROWSER_USER_DATA_DIR` | Override Chromium/Chrome user data root | Used only with `ONTRACK_ENABLE_SYSTEM_BROWSER_PROFILE=1` |
-| `ONTRACK_BROWSER_PROFILE_DIR` | Override profile directory name under user data root | Used only with explicit profile reuse; defaults to `Default` |
-| `FORCE_COLOR` | Force colored terminal output | Example: `FORCE_COLOR=1` |
-| `NO_COLOR` | Disable colored output | Useful for plain logs or CI |
-| `XDG_CONFIG_HOME` | Override the config root on Linux and macOS | Affects session storage |
-| `APPDATA` | Config root on Windows | Affects session storage |
-
-</details>
-
-## Current scope
-
-The current version supports real-account-driven read flows, live feedback
-tracking, PDF download, and upload operations, but keeps write capabilities
-intentionally narrow.
-
-Supported now: login; units, projects, tasks, and inbox reads; feedback reads
-and live conversation watch; task and submission PDF download; submission
-upload; new evidence or new file upload; posting a comment after upload; student
-task status transitions (`task set-status`).
-
-Not expanded yet: more complex staff-side write workflows, and persistent long-term watch deduplication across processes.
-
-If you plan to extend the project, the main entry point is [cli.ts](src/cli.ts)
-and the protocol layer is [api.ts](src/lib/api.ts).
-
-## Troubleshooting and development
-
-All known issues and fixes — unit-listing 403s, inbox fallback, missing browser
-executables, `419 Authentication Timeout`, ambiguous abbreviations, upload key
-mismatches, and missing colors — live in
-[docs/troubleshooting.md](docs/troubleshooting.md).
-
-Local setup, tests, coverage gates, the real-account smoke check, and the
-Lightpanda spike live in [docs/development.md](docs/development.md).
+Setup, tests and the project's layout: [docs/development.md](docs/development.md).
 
 ## License
 

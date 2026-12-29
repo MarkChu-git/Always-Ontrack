@@ -113,12 +113,26 @@ try {
   const afterReplay = writes();
   const { before, after } = await measureAgentSession();
 
+  /** What the docs show: the command, and all it prints. */
+  const docs: Record<string, { command: string; output: string }> = {};
+  const show = async (name: string, ...args: string[]) => {
+    const quoted = args.map((arg) => (arg.startsWith('{') ? `'${arg}'` : arg)).join(' ');
+    docs[name] = { command: `ontrack ${quoted}`, output: await run(...args) };
+  };
+  await show('projects', 'projects');
+  await show('agentProjects', 'agent', 'call', 'projects.list', '--input-json', '{}', '--fields', 'project_id,unit_code', '--compact');
+  await show(
+    ...(['agentTasks', 'agent', 'call', 'tasks.list', '--input-json', JSON.stringify({ project_id: PROJECT_ID })] as const),
+    ...['--fields', 'abbreviation,status,due_date', '--limit', '3', '--compact'],
+  );
+
   await Bun.write(
     join(ROOT, 'site/ui/src/recorded.json'),
     `${JSON.stringify(
       {
         tasks,
         upload: { preview, confirmed, replayed, writes: [afterPreview, afterConfirm, afterReplay] },
+        docs,
         session: before.map((step, index) => ({ label: step.label, before: step.bytes, after: after[index]!.bytes })),
       },
       null,

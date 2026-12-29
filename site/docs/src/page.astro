@@ -5,24 +5,19 @@ import geist from '@site/ui/geist';
 import geistMono from '@site/ui/geist-mono';
 import { Bar } from '@site/ui/bar';
 import { Footer } from '@site/ui/footer';
-import { NAME } from '@site/ui/lib/site';
+import { DOCS, docsPath, NAME } from '@site/ui/lib/site';
 import { Contents } from './contents';
-import { PAGES } from './nav';
+import { pageOf, PAGES } from './nav';
 import { Side } from './side';
 
 interface Props {
-  title: string;
-  /** For search engines and link previews. */
-  summary: string;
+  slug: string;
   /** Of the headings to list beside the page. */
   headings: { id: string; label: string; level: number }[];
-  /** The file on GitHub that this page is made from. */
-  edit: string;
-  /** The page as Markdown, for agents. */
-  markdown?: string;
 }
-const { title, summary, headings, edit, markdown } = Astro.props;
-const here = Astro.url.pathname;
+const { slug, headings } = Astro.props;
+const { title, summary, href: here } = pageOf(slug);
+const markdown = `/docs/${slug}.md`;
 const at = PAGES.findIndex((page) => page.href === here);
 const before = PAGES[at - 1];
 const after = PAGES[at + 1];
@@ -45,7 +40,7 @@ const url = new URL(here, Astro.site);
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="preload" href={geist} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={geistMono} as="font" type="font/woff2" crossorigin />
-    {markdown && <link rel="alternate" type="text/markdown" href={markdown} />}
+    <link rel="alternate" type="text/markdown" href={markdown} />
     <script
       is:inline
       type="speculationrules"
@@ -54,23 +49,27 @@ const url = new URL(here, Astro.site);
   </head>
   <body>
     <a class="skip" href="#page">Skip to the text</a>
-    <Bar client:load here={here === '/docs/agents/' ? 'agents' : 'docs'} />
+    <Bar client:load here={slug.startsWith('agent') ? 'agents' : 'docs'} />
     <div class="frame">
-      <div class="side"><Side pages={PAGES} here={here} /></div>
+      <div class="side"><Side here={here} /></div>
       <details class="menu">
-        <summary>All pages</summary>
+        <summary>{title}</summary>
         <nav aria-label="Pages">
-          {PAGES.map((page) => <a href={page.href} aria-current={page.href === here ? 'page' : undefined}>{page.title}</a>)}
+          {DOCS.map(({ group, pages }) => (
+            <>
+            <p>{group}</p>
+            {pages.map((page) => <a href={docsPath(page.slug)} aria-current={page.slug === slug ? 'page' : undefined}>{page.title}</a>)}
+            </>
+          ))}
         </nav>
       </details>
       <main id="page">
-        <h1>{title}</h1>
+        <div class="title">
+          <h1>{title}</h1>
+          <button type="button" class="take" data-from={markdown}>Copy as Markdown</button>
+        </div>
         <article class="prose"><slot /></article>
         <div class="end">
-          <p class="source">
-            <a href={edit}>Edit this page</a>
-            {markdown && <a href={markdown}>Read as Markdown</a>}
-          </p>
           <nav aria-label="Next and previous page" class="next">
             {before && <a rel="prev" href={before.href}>{before.title}</a>}
             {after && <a rel="next" href={after.href}>{after.title}</a>}
@@ -83,6 +82,16 @@ const url = new URL(here, Astro.site);
     </div>
     <Footer />
     <script>
+      const take = document.querySelector<HTMLButtonElement>('.take')!;
+      take.addEventListener('click', async () => {
+        const text = fetch(take.dataset.from!).then((response) => response.text());
+        // Safari lets go of the click before the text is there, unless it is promised one.
+        await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then((all) => new Blob([all], { type: 'text/plain' })) })]);
+        const label = take.textContent;
+        take.textContent = 'Copied';
+        setTimeout(() => (take.textContent = label), 1800);
+      });
+
       // Every block of code can be taken along.
       const icon =
         '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M5.5 5.5v-2a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M3.5 5.5h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"/><path d="m3 8.5 3.2 3.2L13 4.8"/></svg>';

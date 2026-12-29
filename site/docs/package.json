@@ -10,6 +10,7 @@
     "check": "astro check"
   },
   "dependencies": {
+    "@astrojs/mdx": "^8.2.1",
     "@astrojs/react": "^7.1.10",
     "@astrojs/sitemap": "^3.7.8",
     "@astryxdesign/core": "^0.7.32",

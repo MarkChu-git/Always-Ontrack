@@ -1,0 +1,29 @@
+## Read it
+
+```bash
+ontrack feedback list --project-id 87 --abbr D4
+```
+
+`--abbr D4,P1` reads several tasks, `--all-tasks` the whole unit.
+
+## Follow one task
+
+New comments appear as they arrive. Press <kbd>Ctrl</kbd> <kbd>C</kbd> to stop.
+
+```bash
+ontrack feedback watch --project-id 87 --abbr D4
+```
+
+It looks every 15 seconds and starts with the latest comments. To see only new ones, looking once a minute:
+
+```bash
+ontrack feedback watch --project-id 87 --abbr D4 --history 0 --interval 60
+```
+
+## Follow a whole unit
+
+```bash
+ontrack watch --project-id 87
+```
+
+This also tells you when a status or a due date changes. It looks once a minute. Without `--project-id` it follows every unit.

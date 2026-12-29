@@ -1,0 +1,61 @@
+```bash
+ontrack
+```
+
+<Play />
+
+It shows the units you are taking now, grouped by what needs you first. It runs on macOS and Linux.
+
+## Keys
+
+### Move around
+
+| Key | |
+| --- | --- |
+| <kbd>↑</kbd> <kbd>↓</kbd> or <kbd>K</kbd> <kbd>J</kbd> | Previous or next task |
+| <kbd>Enter</kbd> | Open the task |
+| <kbd>Esc</kbd> | Go back, or clear what narrows the list |
+| <kbd>Tab</kbd> | Next view |
+| <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> | Active, Submitted, Done, All tasks |
+| <kbd>/</kbd> | Search tasks |
+| <kbd>Ctrl</kbd> <kbd>K</kbd> | Search tasks, units and commands |
+
+### Work on a task
+
+| Key | |
+| --- | --- |
+| <kbd>S</kbd> | Change its status |
+| <kbd>U</kbd> | Upload files |
+| <kbd>D</kbd> | Download the task sheet |
+| <kbd>R</kbd> | Download the resources |
+| <kbd>P</kbd> | Download what you handed in |
+| <kbd>Space</kbd> | Scroll down |
+
+### Everything else
+
+| Key | |
+| --- | --- |
+| <kbd>Ctrl</kbd> <kbd>R</kbd> | Refresh |
+| <kbd>Q</kbd> or <kbd>Ctrl</kbd> <kbd>C</kbd> | Quit |
+
+If you quit while an upload or a status change is on its way, `ontrack` waits for the answer and tells you what did not go through.
+
+## Light or dark
+
+It follows your terminal. To choose for yourself, press <kbd>Ctrl</kbd> <kbd>K</kbd> and type `theme`.
+
+## Make it look its best
+
+kitty, Ghostty and iTerm2 draw it with real fonts and icons. Other terminals show the same screens as text.
+
+In tmux, add this to `tmux.conf`:
+
+```bash
+set -g allow-passthrough on
+```
+
+To use text everywhere, start it with `PIXEL_RENDERER=cells ontrack`.
+
+## Windows and Alpine Linux
+
+`ontrack` opens a numbered menu there. `ontrack welcome` opens the same menu on any system. In WSL you get the full-screen app.

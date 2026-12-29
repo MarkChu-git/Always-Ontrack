@@ -1,0 +1,8 @@
+---
+import { pageOf } from '../nav';
+const pages = (Astro.props.slugs as string[]).map(pageOf);
+---
+
+<ul class="cards">
+  {pages.map(({ href, title, summary }) => <li><a href={href}><b>{title}</b><span>{summary}</span></a></li>)}
+</ul>

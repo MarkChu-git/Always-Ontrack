@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="./README.md">English</a> · <a href="docs/authentication.md">认证</a> · <a href="docs/agent-usage.md">Agent 使用</a> · <a href="docs/commands.md">命令</a> · <a href="docs/workflows.md">工作流</a> · <a href="docs/troubleshooting.md">故障排查</a> · <a href="docs/development.md">开发</a>
+  <a href="./README.md">English</a> · <a href="https://ontrack.hanyang.app">网站</a> · <a href="https://ontrack.hanyang.app/docs/start/">文档</a> · <a href="https://ontrack.hanyang.app/changelog">更新日志</a>
 </p>
 
 <p align="center">
@@ -55,7 +55,7 @@ DDL 和导师的反馈都在 OnTrack 里。现在打开终端就能看到，也�
    不要向我要密码或 MFA 验证码。
 4. 运行 `ontrack agent list` 看看你能调用什么，然后列出我的课程。
 除非我要求，不要提交文件，也不要修改任务状态。
-用法：https://github.com/MarkChu-git/Always-Ontrack/blob/master/docs/agent-usage.md
+用法：https://ontrack.hanyang.app/docs/agent-calls.md
 ```
 
 装好后直接问就行：“这周有什么要交？”“导师对 D4 说了什么？”“把 P3 的任务说明下载下来。”
@@ -70,8 +70,8 @@ ontrack agent call tasks.list --input-json '{"project_id":87}' \
   --fields abbreviation,status,due_date --limit 20 --compact
 ```
 
-最后一行的参数让输出更短，更省 token。全部命令和示例见
-[docs/agent-usage.md](docs/agent-usage.md)（英文）。
+最后一行的参数让输出更短，更省 token。更多用法见
+[Set up your agent](https://ontrack.hanyang.app/docs/agents/)（英文）。
 
 ## 安装
 
@@ -124,84 +124,18 @@ bun add --global ontrack-cli
    ontrack submission upload --project-id 87 --abbr D4 --file ./report.pdf --confirm
    ```
 
-在交互式终端中不带参数运行 `ontrack` 会打开[全屏 TUI](docs/commands.md#tui)（英文）。
-在 Windows 与 musl Linux 上打开的是编号启动器；在任何系统上都可以用
-`ontrack welcome` 打开它。端到端流程见 [docs/workflows.md](docs/workflows.md)（英文）。
+不带参数运行 `ontrack` 会打开[全屏界面](https://ontrack.hanyang.app/docs/app/)。在 Windows 与 musl Linux
+上打开的是编号菜单。
 
-## 认证
+## 文档
 
-`ontrack login` 在交互式终端里会推荐本机打开浏览器，也可以选择在终端输入
-用户名和密码。`--auto` / `--sso` 跳过询问。`--auto` 能拿到可静默续期的 refresh
-cookie；`--sso` 在终端输入用户名密码，由隐藏浏览器填写 Okta。这两种方式都在 CLI
-自己保留的私有浏览器 profile 里登录，Okta 能在多次登录之间认出这台机器。手动
-redirect URL 导入与直接 `--auth-token` 登录作为后备路径保留。
-全部登录流程、会话缓存位置、登录输出与退出登录详见
-[docs/authentication.md](docs/authentication.md)（英文）。
+其余内容都在 **[ontrack.hanyang.app/docs](https://ontrack.hanyang.app/docs/start/)**（英文）：
+[登录](https://ontrack.hanyang.app/docs/sign-in/)、[提交作业](https://ontrack.hanyang.app/docs/submit/)、[全部命令](https://ontrack.hanyang.app/docs/commands/)、
+[设置](https://ontrack.hanyang.app/docs/settings/)、[故障排查](https://ontrack.hanyang.app/docs/troubleshooting/)。
 
-## 命令参考
+## 开发
 
-| 命令 | 作用 |
-| --- | --- |
-| `ontrack` | 在交互式终端中打开全屏任务 TUI；在 Windows 与 musl Linux 上打开编号启动器 |
-| `ontrack welcome` | 编号启动器，支持引导选择任务 |
-| `ontrack login` / `logout` / `whoami` | 交互登录（本机 / 终端）、清理会话、查看缓存账号 |
-| `ontrack auth-method` / `auth status` / `auth ensure` | 认证方式与 credential 生命周期 |
-| `ontrack projects` / `units` / `tasks` / `inbox` | 列出项目、课程和任务数据 |
-| `ontrack task show` / `task resources` / `task set-status` | 任务详情、资源压缩包、学生侧状态流转 |
-| `ontrack feedback list` / `feedback watch` / `watch` | 反馈读取与实时跟踪 |
-| `ontrack pdf task` / `pdf submission` | 下载 task 与 submission PDF |
-| `ontrack submission upload` / `upload-new-files` | 默认 dry-run；`--confirm` 才单次 dispatch |
-| `ontrack doctor` / `discover` / `discover --probe` | 诊断与接口发现 |
-| `ontrack capabilities` / `schema` | Agent 协议发现（compatibility Adapter） |
-
-包含全部 flag 与安全说明的完整参考见 [docs/commands.md](docs/commands.md)（英文）。
-
-## 环境变量
-
-<details>
-<summary>全部环境变量</summary>
-
-| 环境变量 | 作用 | 备注 |
-| --- | --- | --- |
-| `ONTRACK_BASE_URL` | 覆盖默认 API base URL | 默认值为 `https://ontrack.infotech.monash.edu/api` |
-| `ONTRACK_BROWSER_PATH` | 指定 SSO 自动化使用的 Chromium 系浏览器可执行文件 | 未启用 Lightpanda 实验时使用 |
-| `ONTRACK_BROWSER` | 设为 `lightpanda` 以启用 [Lightpanda 实验](docs/development.md#lightpanda-experiment) | 不能用于登录 |
-| `ONTRACK_EXPERIMENTAL_LIGHTPANDA` | 设为 `1` 以允许 Lightpanda 实验 | 必须与 `ONTRACK_BROWSER=lightpanda` 同时设置 |
-| `ONTRACK_LIGHTPANDA_PATH` | 本地 Lightpanda 二进制的绝对路径 | 实验必需；不会从 `PATH` 查找 |
-| `ONTRACK_SSO_PROFILE` | 设为 `ephemeral` 则每次都用一次性浏览器登录 | 默认保留私有 SSO 浏览器 profile，让 Okta 认出这台机器；`ontrack logout` 会删除它 |
-| `ONTRACK_ENABLE_SYSTEM_BROWSER_PROFILE` | 显式允许读取系统浏览器 profile 以发现凭据 | 默认关闭；请勿用于共享/不受信任 profile |
-| `ONTRACK_BROWSER_USER_DATA_DIR` | 覆盖 Chromium/Chrome 用户数据根目录 | 仅在 `ONTRACK_ENABLE_SYSTEM_BROWSER_PROFILE=1` 时生效 |
-| `ONTRACK_BROWSER_PROFILE_DIR` | 覆盖用户数据根目录下的 profile 目录名 | 仅在显式启用 profile 复用时生效；默认 `Default` |
-| `FORCE_COLOR` | 强制终端彩色输出 | 例如 `FORCE_COLOR=1` |
-| `NO_COLOR` | 关闭彩色输出 | 适合日志或 CI 等纯文本环境 |
-| `XDG_CONFIG_HOME` | 控制 Linux/macOS 配置根目录 | 影响 session 存储路径 |
-| `APPDATA` | Windows 配置根目录 | 影响 session 存储路径 |
-
-</details>
-
-## 当前边界
-
-当前版本已经支持真实账号驱动的高频读能力、反馈实时跟踪、PDF 下载和上传操作，但
-仍然保持了比较克制的写能力范围。
-
-目前已支持：登录；读取课程、项目、任务、inbox；读取评论与实时反馈流；下载
-task / submission PDF；上传 submission；上传 new evidence / new files；上传后附带
-评论；学生侧任务状态流转（`task set-status`）。
-
-当前没有扩展到的方向：更复杂的 staff workflow mutation、长期
-持久化 watch 去重状态。
-
-如果你准备继续扩展，这个仓库最核心的入口文件是 [cli.ts](src/cli.ts)，最关键的
-协议层在 [api.ts](src/lib/api.ts)。
-
-## 故障排查与开发
-
-全部已知问题与修复方法——列课程 403、inbox 回退、找不到浏览器可执行文件、
-`419 Authentication Timeout`、任务缩写歧义、上传 key 不匹配、无颜色高亮——见
-[docs/troubleshooting.md](docs/troubleshooting.md)（英文）。
-
-本地环境、测试、coverage 门槛、真实账号烟测与 Lightpanda spike 见
-[docs/development.md](docs/development.md)（英文）。
+环境搭建、测试与项目结构见 [docs/development.md](docs/development.md)（英文）。
 
 ## 许可证
 

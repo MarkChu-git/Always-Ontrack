@@ -1,0 +1,82 @@
+Start here. It tries the parts of OnTrack one by one and says which answer.
+
+```bash
+ontrack doctor
+```
+
+## Signing in
+
+### 419 Authentication Timeout
+
+Your session has ended and could not be renewed.
+
+```bash
+ontrack login
+```
+
+### No browser executable found
+
+Point it to a Chromium-based browser:
+
+```bash
+ONTRACK_BROWSER_PATH="/path/to/browser" ontrack login
+```
+
+Or install one just for this:
+
+```bash
+bunx playwright@1.58.2 install chromium
+```
+
+### Input closed before … was answered
+
+A question came up where nobody could answer it, such as in a script. Run `ontrack login` in a terminal.
+
+### Okta asks for MFA every time
+
+Tick **Keep me signed in** when you sign in with the browser. `ontrack logout` and `ONTRACK_SSO_PROFILE=ephemeral` both make Okta forget your machine. Monash can also ask every time by its own rules.
+
+## Finding tasks
+
+### 403 Forbidden: Unable to list units
+
+Your account may not read that list. This one shows the same units:
+
+```bash
+ontrack projects
+```
+
+### Inbox endpoint unavailable
+
+OnTrack has no inbox for your account, so you see your task list instead. Nothing is missing.
+
+### Task abbreviation is ambiguous
+
+Two tasks in the unit share that short name. Take `taskDefinitionId` from `ontrack tasks` and use it instead:
+
+```bash
+ontrack task show --project-id 87 --task-definition-id 501
+```
+
+## Handing in
+
+### Wrong number of files
+
+See which files the task asks for, then say which is which:
+
+```bash
+ontrack task show --project-id 87 --abbr D4 --json
+```
+
+```bash
+ontrack submission upload --project-id 87 --abbr D4 \
+  --file file0=./report.pdf --file file1=./demo.mp4
+```
+
+### This task needs its files uploaded first
+
+It cannot be ready for feedback without files. [Hand it in](/docs/submit/) instead of changing its status.
+
+## Still stuck
+
+[Report it on GitHub](https://github.com/MarkChu-git/Always-Ontrack/issues) with the command and what it printed. Leave out your name, tokens and marks.

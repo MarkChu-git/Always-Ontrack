@@ -23,12 +23,21 @@ bun run check && bun test   # after a build
 | Changelog, "Lately", the version over the terminal | GitHub Releases, read while the site runs. `feat:` and `fix:` entries, and any `## Highlights` or `## Breaking` section. |
 | "Everything you open OnTrack for" | The "What it does" table in `README.md` |
 | The message for agents | "Use it with your coding agent" in `README.md` |
-| Guides | `README.md` and `docs/*.md` |
-| Agent commands | `contracts/agent-commands.json` |
+| How each command is written, under Commands | `help()` in `src/cli.ts`. What it does is in `docs/src/commands.ts`, and the build stops when the two do not match. |
+| Agent commands | `contracts/agent-commands.json`, with a sentence and an example for each in `docs/src/agent-commands.ts` |
 | The terminal on the page | Its views, groups, words and colours are those of `src/tui/`. Its layout, icons and sample tasks are in `web/src/home/`. |
-| Command output in the figures | `bun run record`, which runs the real CLI against the test server with the sample tasks of the terminal |
+| Command output in the figures and the docs | `bun run record`, which runs the real CLI against the test server with the sample tasks of the terminal |
 
-A new guide needs one line in `ui/src/lib/site.ts`.
+## The docs
+
+Each page is `docs/src/content/<slug>.mdx`, written for people who use the tool,
+and has one line in `ui/src/lib/site.ts`. What is only for contributors stays in
+the repository's `docs/`.
+
+A page can use `<Shown name="…" />` (a command with what it really printed),
+`<Play />` (the app, to try), `<Cards slugs={[…]} />`, `<AgentMessage />` and
+`<Session />`. Every page is also served as Markdown, at `/docs/<slug>.md`;
+`docs/src/markdown.ts` says what each of these becomes there.
 
 ## The three bars
 
@@ -43,7 +52,7 @@ CHROMIUM_PATH=/path/to/chromium bun site/scripts/still.ts   # from the repositor
 
 ## Astryx
 
-Buttons, key caps, the palette and the tables are Astryx's; their looks are in
+Buttons, key caps, the palette and the navigation of the docs are Astryx's; their looks are in
 `ui/src/theme/theme.ts`. `ui/src/lib/astryx.ts` compiles them from source, so
 that a page carries only the styles it uses.
 

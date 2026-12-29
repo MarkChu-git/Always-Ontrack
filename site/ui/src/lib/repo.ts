@@ -53,6 +53,7 @@ export interface AgentCommand {
   description: string;
   policy: { risk: string; streaming: boolean };
   input_schema: JsonSchema;
+  output_schema: JsonSchema;
 }
 export const agentCommands = (): AgentCommand[] =>
   JSON.parse(read('contracts/agent-commands.json')) as AgentCommand[];
@@ -89,4 +90,14 @@ export function fields(schema: JsonSchema): Field[] {
             : 'One of these',
     };
   });
+}
+
+/** The names a command returns: of its rows where it returns a list, and else its own. */
+export function returned(schema: JsonSchema): string[] {
+  const names = (one: JsonSchema): string[] => {
+    const own = one.properties ?? {};
+    const rows = Object.values(own).find((property) => property.type === 'array' && property.items?.properties);
+    return Object.keys(rows?.items?.properties ?? own);
+  };
+  return [...new Set((schema.oneOf ?? schema.anyOf ?? [schema]).flatMap(names))];
 }
