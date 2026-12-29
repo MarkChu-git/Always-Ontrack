@@ -7,6 +7,7 @@ import type { SetStatusOutcome } from '../src/tui/status';
 import { useStore, type Services, type Store } from '../src/tui/store';
 import type { ExtrasResult, SubmissionStatusInfo } from '../src/tui/task-extras';
 import type { TuiTask } from '../src/tui/tasks';
+import { finishWrites } from '../src/tui/writes';
 import { drive, type Driver } from './support/tui-driver';
 import {
   SAMPLE_TASKS,
@@ -214,6 +215,70 @@ describe('writing', () => {
     expect(now().notice).toBeNull();
     void now().changeStatus(first, 'need_help');
     expect(write.calls).toHaveLength(2);
+  });
+
+  const writes = async () => {
+    const write = held<SetStatusOutcome>();
+    const sent: string[] = [];
+    const now = await store({
+      setStatus: (input) => {
+        sent.push(`${input.task.statusRaw} -> ${input.trigger}`);
+        return write.call();
+      },
+    });
+    const from = tasksOf(now())[0]!;
+    return { now, write, sent, from, was: from.statusRaw as 'not_started' };
+  };
+
+  test('going back to the old status before the answer is sent as well', async () => {
+    const { now, write, sent, from, was } = await writes();
+    void now().changeStatus(from, 'working_on_it');
+    void now().changeStatus(from, was);
+    write.calls[0]!.answer({ kind: 'applied', before: was, after: 'working_on_it' });
+    await turns();
+    expect(sent).toEqual([`${was} -> working_on_it`, `working_on_it -> ${was}`]);
+  });
+
+  test('a menu opened before the answer still changes what the task has now', async () => {
+    const { now, write, sent, from, was } = await writes();
+    void now().changeStatus(from, 'working_on_it');
+    write.calls[0]!.answer({ kind: 'applied', before: was, after: 'working_on_it' });
+    await turns();
+    void now().changeStatus(from, was);
+    expect(sent).toEqual([`${was} -> working_on_it`, `working_on_it -> ${was}`]);
+  });
+
+  test('the last choice is sent after the first was refused', async () => {
+    const { now, write, sent, from, was } = await writes();
+    void now().changeStatus(from, 'ready_for_feedback');
+    void now().changeStatus(from, 'need_help');
+    write.calls[0]!.answer({ kind: 'refused', before: was });
+    await turns();
+    expect(sent).toEqual([`${was} -> ready_for_feedback`, `${was} -> need_help`]);
+  });
+
+  test('without an answer the last choice waits, and the student is told', async () => {
+    const { now, write, sent, from, was } = await writes();
+    void now().changeStatus(from, 'working_on_it');
+    void now().changeStatus(from, 'need_help');
+    write.calls[0]!.fail(new Error('gone'));
+    await turns();
+    expect(sent).toEqual([`${was} -> working_on_it`]);
+    expect(now().notice?.text).toContain('Need help was not sent');
+  });
+
+  test('quitting waits for a sign-out', async () => {
+    const out = held<{ remoteSignOutFailed: boolean }>();
+    const now = await store({ auth: { ...sampleAuth, logout: out.call } });
+    void now().signOut();
+    let isOver = false;
+    const end = finishWrites(() => {}).then(() => {
+      isOver = true;
+    });
+    await turns();
+    expect(isOver).toBe(false);
+    out.calls[0]!.answer({ remoteSignOutFailed: false });
+    await end;
   });
 });
 

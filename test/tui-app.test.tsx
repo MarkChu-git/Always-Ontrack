@@ -126,6 +126,7 @@ describe('starting', () => {
       auth: { ...sampleAuth, login: async () => 'alice.zhang' },
     });
     await tui.see(/sign in/iu);
+    await look();
     await tui.press('enter');
     await tui.see('Dynamic programming report');
   });

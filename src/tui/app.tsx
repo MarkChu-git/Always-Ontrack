@@ -149,6 +149,7 @@ function Waiting({
   const theme = useTheme();
   const quit = useQuit();
   const { x, y } = useScreen();
+  const deliberate = useDeliberate(problem === null || retrying);
   useInput('page', {
     onKey(key) {
       if (key.name === 'q') quit();
@@ -179,8 +180,13 @@ function Waiting({
             {problem}
           </Label>
           <Box style={{ flexWrap: 'wrap', justifyContent: 'center', gap: x(8), flexShrink: 0 }}>
-            <Button label="Sign in" hotkey="S" onPress={signIn} />
-            <Button label="Try again" hotkey="R" kind="primary" onPress={retry} />
+            <Button label="Sign in" hotkey="S" onPress={() => deliberate.confirm(signIn)} />
+            <Button
+              label="Try again"
+              hotkey="R"
+              kind="primary"
+              onPress={() => deliberate.confirm(retry)}
+            />
           </Box>
         </>
       )}
@@ -370,9 +376,7 @@ function Workspace({
       label: humanizeStatus(trigger),
       icon: <StatusIcon status={bucket} color={theme.status[bucket]} behind={theme.raised} />,
       current: trigger === task.statusRaw,
-      run: () => {
-        if (trigger !== task.statusRaw) void store.changeStatus(task, trigger);
-      },
+      run: () => void store.changeStatus(task, trigger),
     };
   };
   const icon = (node: typeof Upload, glyph: string): ReactNode => (

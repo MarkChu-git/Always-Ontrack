@@ -92,6 +92,10 @@ describe('choosing how', () => {
   test('enter takes the browser on this machine', async () => {
     const { tui, attempts } = await start();
     expect(tui.text()).toStartWith('Sign in to Ontrack\nContinue in a browser');
+    // Still pressed from the screen before.
+    await tui.press('enter');
+    expect(attempts).toHaveLength(0);
+    await read();
     await tui.press('enter');
     expect(attempts.map(({ request }) => request)).toEqual([{ method: 'browser' }]);
     expect(tui.text()).toContain('Waiting for the browser');
@@ -256,6 +260,7 @@ describe('username and password', () => {
     await tui.type('abcd0001');
     await tui.press('tab', 'p', 'w', 'escape');
     expect(tui.text()).toContain('Continue in a browser');
+    await read();
     await tui.press('enter');
     expect(tui.text()).toContain('abcd0001');
     expect(tui.text()).not.toContain('•');
@@ -494,6 +499,7 @@ test('signing in opens the tasks', async () => {
   );
   open = tui;
   await tui.see('Sign in to Ontrack');
+  await read();
   await tui.press('enter');
   await tui.see('Dynamic programming report');
 });

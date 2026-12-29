@@ -225,6 +225,11 @@ export function LoginWizard({
   };
   /** A second click on what started this lands where Back or Cancel now is. */
   const leave = () => deliberate.confirm(back);
+  /** A field keeps what is typed in it, so it says itself that the student has seen this. */
+  const typed = (set: (text: string) => void) => (text: string) => {
+    deliberate.seen();
+    set(text);
+  };
   const sendCode = () => {
     if (stage.kind === 'mfa_code' && code.trim() !== '') stage.answer(code.trim());
   };
@@ -245,7 +250,7 @@ export function LoginWizard({
           const numbered = METHODS.find((id) => LOGIN_METHOD_NUMBER[id] === key.text);
           if (letter === 'q') quit();
           else if (key.ctrl && key.name === 'r') onRefresh();
-          else if (enter) choose(stage.selected);
+          else if (enter) deliberate.confirm(() => choose(stage.selected));
           else if (numbered) choose(numbered);
           else if (moves) {
             const next = METHODS.indexOf(stage.selected) + by + METHODS.length;
@@ -258,7 +263,7 @@ export function LoginWizard({
             const field = stage.field === 'username' ? 'password' : 'username';
             setStage({ kind: 'credentials', field });
           } else if (enter) {
-            if (stage.field === 'password') submit();
+            if (stage.field === 'password') deliberate.confirm(submit);
             else if (username.trim() !== '') setStage({ kind: 'credentials', field: 'password' });
           } else if (stage.field === 'password') {
             if (key.name === 'backspace') setPassword((now) => [...now].slice(0, -1).join(''));
@@ -277,7 +282,7 @@ export function LoginWizard({
           return;
         }
         case 'mfa_code':
-          if (enter) sendCode();
+          if (enter) deliberate.confirm(sendCode);
           return;
         case 'failed':
           if (enter || letter === 'r') deliberate.confirm(() => retry(stage.method));
@@ -288,6 +293,7 @@ export function LoginWizard({
       }
     },
     onPaste(text) {
+      deliberate.seen();
       if (stage.kind === 'mfa_code') setCode((now) => now + text);
       else if (stage.kind === 'credentials') {
         (stage.field === 'username' ? setUsername : setPassword)((now) => now + text);
@@ -324,7 +330,7 @@ export function LoginWizard({
               focused={stage.field === 'username'}
               value={username}
               placeholder="Monash username"
-              onChange={setUsername}
+              onChange={typed(setUsername)}
             />
           </Field>
           <Field
@@ -333,7 +339,7 @@ export function LoginWizard({
           >
             <Secret value={password} placeholder="Password" focused={stage.field === 'password'} />
           </Field>
-          <Choice selected label="Sign in" hotkey="↵" onPress={submit} />
+          <Choice selected label="Sign in" hotkey="↵" onPress={() => deliberate.confirm(submit)} />
         </Page>
       );
     case 'running':
@@ -365,9 +371,14 @@ export function LoginWizard({
       return (
         <Page title={stage.label} leave="Cancel" onLeave={leave}>
           <Field focused>
-            <TextField focused value={code} placeholder="Code" onChange={setCode} />
+            <TextField focused value={code} placeholder="Code" onChange={typed(setCode)} />
           </Field>
-          <Choice selected label="Continue" hotkey="↵" onPress={sendCode} />
+          <Choice
+            selected
+            label="Continue"
+            hotkey="↵"
+            onPress={() => deliberate.confirm(sendCode)}
+          />
         </Page>
       );
     case 'failed':

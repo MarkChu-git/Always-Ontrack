@@ -89,6 +89,8 @@ export function SubmitWizard({
   const [checking, setChecking] = useState(false);
   /** The student chose the other status than the one OnTrack would set. */
   const [otherStatus, setOtherStatus] = useState(false);
+  /** What `earlier` came to, once it is there. */
+  const [known, setKnown] = useState<Earlier>('unknown');
 
   const alive = useRef(true);
   const earlier = useRef<Promise<Earlier>>(undefined);
@@ -113,6 +115,9 @@ export function SubmitWizard({
       },
       () => 'unknown',
     );
+    void earlier.current.then((before) => {
+      if (alive.current) setKnown(before);
+    });
     return () => {
       alive.current = false;
     };
@@ -163,9 +168,7 @@ export function SubmitWizard({
   const review = async () => {
     if (checking) return;
     const wanted = paths.map(cleanPath);
-    // OnTrack refuses the files for such a task unless the student says what to look at.
-    const needed = task.portfolioOnly ? [...wanted, comment.trim()] : wanted;
-    const missing = needed.indexOf('');
+    const missing = (asksFirst(known) ? [...wanted, ''] : wanted).indexOf('');
     if (missing !== -1) {
       if (missing === field) setAskForMissing(true);
       else moveTo(missing);
@@ -180,6 +183,7 @@ export function SubmitWizard({
     ]);
     if (!alive.current || mine !== attempt.current) return;
     setChecking(false);
+    if (asksFirst(before)) return askForComment();
     const files: Review['files'][number][] = [];
     for (const [at, check] of results.entries()) {
       if (check.kind === 'problem') {
@@ -191,7 +195,8 @@ export function SubmitWizard({
     setStage({ kind: 'review', review: { key: `tui:${randomUUID()}`, earlier: before, files } });
   };
 
-  const statusOf = ({ earlier: before }: Review): SubmissionTrigger => {
+  /** What the upload will ask OnTrack to set: what is shown is what is sent. */
+  const statusOf = (before: Earlier): SubmissionTrigger => {
     const usual =
       (before === 'some'
         ? undefined
@@ -200,6 +205,16 @@ export function SubmitWizard({
     if (!otherStatus) return usual;
     return usual === 'need_help' ? 'ready_for_feedback' : 'need_help';
   };
+  /** OnTrack refuses files for feedback on such a task without a word on what to look at. */
+  const lacksComment = (trigger: SubmissionTrigger) =>
+    task.portfolioOnly === true && trigger !== 'need_help' && comment.trim() === '';
+  /** A status chosen on the confirmation is asked about there, where it can be changed back. */
+  const asksFirst = (before: Earlier) => !otherStatus && lacksComment(statusOf(before));
+  const askForComment = () => {
+    toFiles();
+    setField(slots.length);
+    setAskForMissing(true);
+  };
   const changeStatus = () => {
     deliberate.seen();
     setOtherStatus(!otherStatus);
@@ -207,6 +222,7 @@ export function SubmitWizard({
 
   const send = async (review: Review) => {
     if (sent.current === review.key) return;
+    if (lacksComment(statusOf(review.earlier))) return askForComment();
     sent.current = review.key;
     setStage({ kind: 'sending', review });
     try {
@@ -215,7 +231,7 @@ export function SubmitWizard({
         mode: review.earlier === 'some' ? 'upload-new-files' : 'upload',
         files: review.files.map(({ slot, path }) => ({ key: slot.key, path })),
         allowExternalFile: anywhere,
-        trigger: otherStatus ? statusOf(review) : undefined,
+        trigger: statusOf(review.earlier),
         comment: comment.trim() || undefined,
         idempotencyKey: review.key,
       });
@@ -390,11 +406,15 @@ export function SubmitWizard({
             <Field
               ref={field === slots.length ? row : undefined}
               name="Comment"
-              placeholder={task.portfolioOnly ? 'What do you want feedback on?' : 'Optional'}
+              placeholder={
+                task.portfolioOnly && statusOf(known) !== 'need_help'
+                  ? 'What do you want feedback on?'
+                  : 'Optional'
+              }
               value={comment}
               focused={field === slots.length}
               problem={
-                task.portfolioOnly && askForMissing && comment.trim() === ''
+                askForMissing && lacksComment(statusOf(known))
                   ? 'This task needs a comment'
                   : undefined
               }
@@ -437,7 +457,7 @@ export function SubmitWizard({
             ))}
             {stage.kind === 'uploaded' ? null : (
               <StatusChoice
-                status={statusOf(stage.review)}
+                status={statusOf(stage.review.earlier)}
                 onPress={stage.kind === 'review' ? changeStatus : undefined}
               />
             )}

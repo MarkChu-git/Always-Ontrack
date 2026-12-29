@@ -140,7 +140,7 @@ describe('choosing files', () => {
       mode: 'upload',
       files: [{ key: 'file0', path: 'report.pdf' }],
       allowExternalFile: false,
-      trigger: undefined,
+      trigger: 'ready_for_feedback',
       comment: undefined,
     });
   });
@@ -422,18 +422,22 @@ describe('the status it will set', () => {
     expect(tui.text()).toContain('Need help');
     await upload(tui);
     await tui.see('Uploaded');
-    expect(sent[0]?.trigger).toBeUndefined();
+    // Sent as it was shown: the task may have changed at OnTrack since.
+    expect(sent[0]?.trigger).toBe('need_help');
   });
 
   test('is ready for feedback when files are replaced', async () => {
-    const { tui } = await confirmation({
+    const { tui, sent } = await confirmation({
       task: { statusRaw: 'working_on_it' },
       loadStatus: async () => status(true),
     });
     expect(tui.text()).toContain('Ready for feedback');
+    await upload(tui);
+    await tui.see('Uploaded');
+    expect(sent[0]?.trigger).toBe('ready_for_feedback');
   });
 
-  test('goes between two statuses, and is only sent when it was changed', async () => {
+  test('goes between two statuses, and the one shown is sent', async () => {
     const { tui, sent } = await confirmation();
     expect(tui.text()).toContain('Ready for feedback');
     const first = tui.text();
@@ -466,6 +470,35 @@ describe('a task that is only assessed in the portfolio', () => {
     await upload(tui);
     await tui.see('Uploaded');
     expect(sent[0]?.comment).toBe('Part 2');
+  });
+
+  test('needs none to ask for help, until the status is changed', async () => {
+    const { tui, sent } = await confirmation({
+      task: { portfolioOnly: true, statusRaw: 'working_on_it' },
+    });
+    expect(tui.text()).toContain('Need help');
+    await tui.press('t');
+    await upload(tui);
+    await tui.see('This task needs a comment');
+    // The way back to the status that needs none stays open.
+    await tui.press('enter');
+    await tui.see('Back');
+    await tui.press('t');
+    expect(tui.text()).toContain('Need help');
+    expect(sent).toHaveLength(0);
+    await upload(tui);
+    await tui.see('Uploaded');
+    expect(sent[0]).toMatchObject({ trigger: 'need_help', comment: undefined });
+  });
+
+  test('needs one when files are replaced, whatever the task says', async () => {
+    const { tui } = await start({
+      task: { portfolioOnly: true, statusRaw: 'working_on_it' },
+      loadStatus: async () => status(true),
+    });
+    await tui.paste('report.pdf');
+    await tui.press('enter', 'enter');
+    await tui.see('This task needs a comment');
   });
 });
 

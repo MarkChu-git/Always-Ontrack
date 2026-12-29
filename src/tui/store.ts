@@ -69,6 +69,8 @@ export function useStore(services: Services) {
   const session = useRef(0);
   const ready = useRef(false);
   ready.current = state.kind === 'ready';
+  const shown = useRef(state);
+  shown.current = state;
   const detailed = useRef(new Set<string>());
   /** Tasks with a status on its way, and what the student has chosen for them since. */
   const writing = useRef(new Map<string, StudentStatusTrigger | null>());
@@ -256,30 +258,43 @@ export function useStore(services: Services) {
     [readSubmission],
   );
 
-  const changeStatus = useCallback(
-    async (task: TuiTask, trigger: StudentStatusTrigger) => {
+  const write = useCallback(
+    async (task: TuiTask, trigger: StudentStatusTrigger): Promise<void> => {
       // Two writes on their way at once could land in either order.
       if (writing.current.has(task.id)) {
         writing.current.set(task.id, trigger);
         return;
       }
+      if (trigger === task.statusRaw) return;
       writing.current.set(task.id, null);
       const mine = session.current;
       say(`Setting ${humanizeStatus(trigger)}`, 'busy');
+      const chosenSince = () => {
+        const next = writing.current.get(task.id);
+        return next === trigger ? null : next;
+      };
+      const problemOf = (end: StatusEnd) => {
+        const next = chosenSince();
+        const problem = statusProblem(end, task, trigger);
+        // Without an answer a second change could be overtaken by the first.
+        return problem && next && !isAnswered(end)
+          ? `${problem}. ${humanizeStatus(next)} was not sent`
+          : problem;
+      };
       const change = setStatus({ task, trigger }).catch(() => ({ kind: 'failed' }) as const);
       const outcome = await track(change, (end) => {
-        const problem = 'value' in end ? statusProblem(end.value, task, trigger) : null;
+        const problem = 'value' in end ? problemOf(end.value) : null;
         return problem && `${titled(task)}: ${problem}`;
       });
       // Goes on after the student has quit: their last choice still has to be sent.
       if (mine !== session.current) return;
       const next = writing.current.get(task.id);
+      const problem = problemOf(outcome);
       writing.current.delete(task.id);
       if (isExpired(outcome)) {
         expired();
         return;
       }
-      const problem = statusProblem(outcome, task, trigger);
       if (outcome.kind === 'applied' || outcome.kind === 'remapped') {
         // Always the status the server returned, never the one asked for.
         const { after } = outcome;
@@ -288,10 +303,23 @@ export function useStore(services: Services) {
         else done();
         // A load that began before the change may not know about it.
         if (loading.current) void refresh();
-        if (next && next !== after) void changeStatus({ ...task, statusRaw: after }, next);
-      } else if (problem) say(problem, 'problem');
+        if (next) void write({ ...task, statusRaw: after }, next);
+      } else if (problem) {
+        say(problem, 'problem');
+        if (next && next !== trigger && isAnswered(outcome)) void write(task, next);
+      }
     },
     [done, expired, inSession, refresh, say, setStatus],
+  );
+  /** Set the status the student chose last. A menu can be older than the task behind it. */
+  const changeStatus = useCallback(
+    (task: TuiTask, trigger: StudentStatusTrigger) => {
+      const { current } = shown;
+      const fresh =
+        current.kind === 'ready' ? current.tasks.find(({ id }) => id === task.id) : undefined;
+      return write(fresh ?? task, trigger);
+    },
+    [write],
   );
 
   const download = useCallback(
@@ -316,7 +344,14 @@ export function useStore(services: Services) {
     const current = inSession();
     say('Signing out', 'busy');
     try {
-      const { remoteSignOutFailed } = await services.auth.logout(report);
+      // The files of the session go last. Quitting before that must not leave them.
+      const { remoteSignOutFailed } = await track(services.auth.logout(report), (end) =>
+        'error' in end
+          ? 'Signing out did not finish. Run ontrack logout'
+          : end.value.remoteSignOutFailed
+            ? 'Signed out here, but OnTrack did not confirm it'
+            : null,
+      );
       if (!current()) return;
       signedOut();
       if (remoteSignOutFailed) say('Signed out here, but OnTrack did not confirm it', 'problem');
@@ -381,6 +416,10 @@ type StatusEnd = Awaited<ReturnType<SetStatusRunner>> | { readonly kind: 'failed
 
 const isExpired = (end: StatusEnd) =>
   end.kind === 'auth_required' || (end.kind === 'rejected' && end.error.authFailure !== 'other');
+
+/** OnTrack has said what became of the change, so the next one cannot meet it on the way. */
+const isAnswered = (end: StatusEnd): boolean =>
+  !isExpired(end) && end.kind !== 'unknown' && end.kind !== 'failed';
 
 /** What the list does not show by itself about a change of status. */
 function statusProblem(
