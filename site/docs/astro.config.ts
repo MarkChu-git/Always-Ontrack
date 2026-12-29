@@ -3,6 +3,8 @@ import sitemap from '@astrojs/sitemap';
 import stylex from '@stylexjs/unplugin';
 import { defineConfig } from 'astro/config';
 
+import { astryx } from '../ui/src/lib/astryx.ts';
+
 const site = process.env['VITE_SITE_URL'] || 'http://localhost:4320';
 
 export default defineConfig({
@@ -13,9 +15,22 @@ export default defineConfig({
   outDir: './dist',
   integrations: [react(), sitemap({ customPages: [`${site}/`, `${site}/changelog`] })],
   devToolbar: { enabled: false },
-  markdown: { shikiConfig: { theme: 'css-variables' } },
+  markdown: {
+    shikiConfig: {
+      theme: 'css-variables',
+      transformers: [
+        {
+          // Holds the copy button. Made here, because moving the code later draws it twice.
+          root: (root) => ({
+            type: 'root',
+            children: [{ type: 'element', tagName: 'div', properties: { class: 'code' }, children: root.children as never[] }],
+          }),
+        },
+      ],
+    },
+  },
   vite: {
-    plugins: [stylex.vite({ useCSSLayers: true })],
+    plugins: [astryx(), stylex.vite({ useCSSLayers: true })],
     server: { fs: { allow: ['../..'] } },
   },
 });

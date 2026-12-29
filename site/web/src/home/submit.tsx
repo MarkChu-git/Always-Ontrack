@@ -1,37 +1,35 @@
-import { control, pane, type } from '@site/ui/styles';
-import { color, ease, font, when } from '@site/ui/tokens.stylex';
+import { Button } from '@astryxdesign/core/Button';
+import { pane, type } from '@site/ui/styles';
+import { color, ease, when } from '@site/ui/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { Fragment, useState } from 'react';
 
 import { upload } from '../recorded';
 import { Section } from './section';
 
-type Step = 'ready' | 'dry' | 'sent' | 'again';
+type Step = 'dry' | 'sent' | 'again';
 
 const lines = (text: string) => text.split('\n').filter((line) => line.trim() && !/[│┌└├]/u.test(line));
 const SAID: Record<Step, string[]> = {
-  ready: [],
   dry: lines(upload.preview),
-  sent: lines(upload.confirmed),
-  // The two lines of the recorded answer that differ from the first one.
+  // Of the recorded answers, the lines that say what happened.
+  sent: lines(upload.confirmed).filter((line) => /accepted|state/u.test(line)),
   again: upload.replayed
     .split('\n')
     .filter((line) => /"(?:replayed|state)"/u.test(line))
     .map((line) => line.trim().replace(/,$/u, '')),
 };
 const REQUESTS: Record<Step, number> = {
-  ready: 0,
   dry: upload.writes[0]!,
   sent: upload.writes[1]!,
   again: upload.writes[2]!,
 };
 const NEXT: Record<Step, string> = {
-  ready: 'Run it',
   dry: 'Run it with --confirm',
   sent: 'Run the same again',
   again: 'Start over',
 };
-const AFTER: Record<Step, Step> = { ready: 'dry', dry: 'sent', sent: 'again', again: 'ready' };
+const AFTER: Record<Step, Step> = { dry: 'sent', sent: 'again', again: 'dry' };
 
 const STEPS = Object.keys(AFTER) as Step[];
 
@@ -48,62 +46,61 @@ const Words = ({ of: words }: { of: string[] }) =>
 
 /** The way of a file to OnTrack, with the gap that only --confirm closes. */
 export function Submit() {
-  const [step, setStep] = useState<Step>('ready');
+  const [step, setStep] = useState<Step>('dry');
   const isOpen = step === 'sent' || step === 'again';
   return (
     <Section title="Nothing is sent until you say so.">
       <div {...stylex.props(pane.glass, styles.figure)}>
         <div {...stylex.props(styles.road)}>
           <div {...stylex.props(styles.place)}>
-            <svg viewBox="0 0 40 48" width="40" height="48" aria-hidden="true" {...stylex.props(styles.file)}>
+            <svg viewBox="0 0 40 48" aria-hidden="true" {...stylex.props(styles.file)}>
               <path d="M5 1.5h20.5L38.5 14v29a3.5 3.5 0 0 1-3.5 3.5H5A3.5 3.5 0 0 1 1.5 43V5A3.5 3.5 0 0 1 5 1.5Z" />
               <path d="M25.5 1.5V11a3 3 0 0 0 3 3h10M10 25h20M10 32h13" />
             </svg>
             <span {...stylex.props(type.small, styles.label)}>report.pdf</span>
           </div>
           <div aria-hidden="true" {...stylex.props(styles.track)}>
-            <span {...stylex.props(styles.half, step !== 'ready' && styles.lit)} />
+            <span {...stylex.props(styles.half, styles.lit)} />
             <span {...stylex.props(styles.gate, isOpen && styles.gateOpen)} />
-            <span {...stylex.props(styles.half, isOpen && styles.arrived)} />
+            <span {...stylex.props(styles.half, styles.ahead, isOpen && styles.arrived)} />
             {(step === 'dry' || step === 'sent') && (
               <span key={step} {...stylex.props(styles.spark, step === 'dry' ? styles.bounce : styles.pass)} />
             )}
           </div>
           <div {...stylex.props(styles.place)}>
             <span {...stylex.props(type.numbers, styles.count, isOpen && styles.counted)}>{REQUESTS[step]}</span>
-            <span {...stylex.props(type.small, styles.label)}>
-              {REQUESTS[step] === 1 ? 'request' : 'requests'} to OnTrack
-            </span>
+            <span {...stylex.props(type.small, styles.label)}>sent to OnTrack</span>
           </div>
         </div>
 
         <div {...stylex.props(styles.below)}>
-          <div {...stylex.props(type.code, styles.terminal)}>
-            <p {...stylex.props(styles.command)}>
-              <span {...stylex.props(styles.dollar)}>$ </span>
-              <Words of={COMMAND} />
-              <span {...stylex.props(styles.confirm, isOpen && styles.confirmed)}>
-                <Words of={CONFIRM} />
-              </span>
-            </p>
-            <div aria-live="polite" {...stylex.props(styles.output)}>
-              {/* All of them are there, one over the other, so the tallest keeps the height. */}
-              {STEPS.map((one) => (
-                <div key={one} {...stylex.props(styles.said, one !== step && styles.unsaid)}>
+          <div aria-live="polite" {...stylex.props(type.code, styles.terminal)}>
+            {/* All of them are there, one over the other, so the tallest keeps the height. */}
+            {STEPS.map((one) => (
+              <div key={one} {...stylex.props(styles.said, one !== step && styles.unsaid)}>
+                <p>
+                  <span {...stylex.props(styles.dollar)}>$ </span>
+                  <Words of={COMMAND} />
+                  {one !== 'dry' && (
+                    <span {...stylex.props(styles.confirm)}>
+                      <Words of={CONFIRM} />
+                    </span>
+                  )}
+                </p>
+                <div {...stylex.props(styles.output)}>
                   {SAID[one].map((line) => (
                     <p key={line}>{line}</p>
                   ))}
                 </div>
-              ))}
-            </div>
+              </div>
+            ))}
           </div>
-          <button
-            type="button"
+          <Button
+            label={NEXT[step]}
+            variant={step === 'again' ? 'secondary' : 'primary'}
             onClick={() => setStep(AFTER[step])}
-            {...stylex.props(control.base, step === 'again' ? control.glass : control.solid, styles.act)}
-          >
-            {NEXT[step]}
-          </button>
+            xstyle={styles.act}
+          />
         </div>
       </div>
     </Section>
@@ -121,16 +118,24 @@ const styles = stylex.create({
   figure: { overflow: 'hidden' },
   road: {
     display: 'grid',
-    gridTemplateColumns: { default: '8rem 1fr 11rem', [when.phone]: '4.75rem 1fr 6rem' },
+    gridTemplateColumns: { default: '8rem 1fr 9rem', [when.phone]: 'auto 1fr auto' },
     alignItems: 'center',
     gap: { default: '1.5rem', [when.phone]: '0.625rem' },
-    padding: { default: '5rem 4rem', [when.phone]: '3rem 1.125rem' },
+    padding: { default: '4rem 3.5rem', [when.phone]: '2.5rem 1.25rem' },
   },
   place: { display: 'grid', justifyItems: 'center', gap: '0.875rem', textAlign: 'center' },
-  file: { fill: 'rgb(255 255 255 / 0.05)', stroke: '#e6ebf2', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' },
-  label: { color: color.quiet },
+  file: {
+    width: { default: 50, [when.phone]: 40 },
+    height: { default: 60, [when.phone]: 48 },
+    fill: 'rgb(255 255 255 / 0.06)',
+    stroke: '#e6ebf2',
+    strokeWidth: 1.5,
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+  },
+  label: { color: color.quiet, whiteSpace: 'nowrap' },
   count: {
-    fontSize: '3rem',
+    fontSize: { default: '3.75rem', [when.phone]: '3rem' },
     lineHeight: 1,
     fontWeight: 600,
     letterSpacing: '-0.04em',
@@ -144,12 +149,13 @@ const styles = stylex.create({
     flex: 1,
     height: 2,
     borderRadius: 2,
-    backgroundColor: 'rgb(255 255 255 / 0.12)',
     transitionProperty: 'background-color, box-shadow',
     transitionDuration: '500ms',
   },
+  // Dots, for as long as nothing has gone this way.
+  ahead: { backgroundImage: 'radial-gradient(circle, rgb(255 255 255 / 0.3) 1px, transparent 1.2px)', backgroundSize: '10px 2px' },
   lit: { backgroundColor: color.blue, boxShadow: '0 0 18px rgb(77 155 255 / 0.7)' },
-  arrived: { backgroundColor: color.mint, boxShadow: '0 0 18px rgb(80 227 194 / 0.7)', transitionDelay: '300ms' },
+  arrived: { backgroundImage: 'none', backgroundColor: color.mint, boxShadow: '0 0 18px rgb(80 227 194 / 0.7)', transitionDelay: '300ms' },
   gate: {
     width: { default: 72, [when.phone]: 28 },
     height: 2,
@@ -187,20 +193,16 @@ const styles = stylex.create({
     borderBlockStartColor: color.line,
     backgroundColor: 'rgb(0 0 0 / 0.25)',
   },
-  // On a phone its two parts join the grid, with the button between them.
-  terminal: { display: { default: 'block', [when.narrow]: 'contents' }, minWidth: 0, fontSize: { default: '0.875rem', [when.phone]: '0.75rem' }, lineHeight: 1.65 },
-  command: { minWidth: 0 },
+  terminal: {
+    display: 'grid',
+    minWidth: 0,
+    fontSize: { default: '0.875rem', [when.phone]: '0.75rem' },
+    lineHeight: 1.65,
+  },
   whole: { whiteSpace: 'nowrap' },
   dollar: { color: color.faint },
-  confirm: {
-    fontFamily: font.code,
-    color: color.mint,
-    opacity: 0,
-    transitionProperty: 'opacity',
-    transitionDuration: '240ms',
-  },
-  confirmed: { opacity: 1 },
-  output: { display: 'grid', order: 1, marginTop: { default: '0.375rem', [when.narrow]: 0 }, color: color.quiet },
+  confirm: { color: color.mint },
+  output: { marginTop: '0.375rem', color: color.quiet },
   said: { gridArea: '1 / 1', minWidth: 0, overflowWrap: 'anywhere' },
   unsaid: { visibility: 'hidden' },
   // As wide as its longest label, so that the command beside it never wraps anew.

@@ -500,7 +500,7 @@ export function Tui({ root, isPlaying, onTakeOver }: TuiProps) {
             )}
             <button
               type="button"
-              aria-label="Commands"
+              aria-label="Commands, Ctrl K"
               aria-keyshortcuts="Control+K"
               onClick={() => openMenu('commands')}
               {...stylex.props(styles.tool)}

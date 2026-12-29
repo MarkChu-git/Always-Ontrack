@@ -1,4 +1,4 @@
-import '@astryxdesign/core/astryx.css';
+import css from '@astryxdesign/core/astryx.css?inline';
 import { CommandPalette } from '@astryxdesign/core/CommandPalette';
 import { Theme } from '@astryxdesign/core/theme';
 import * as stylex from '@stylexjs/stylex';
@@ -40,6 +40,9 @@ export default function Palette({ isOpen, onOpenChange }: PaletteProps) {
   );
   return (
     <Theme theme={ontrackTheme} mode="dark">
+      {/* As text, which comes with this file: Astro would have every page wait for a stylesheet.
+          In the body, because the first styles in a page decide the order of all layers. */}
+      <style>{css}</style>
       <div onKeyDownCapture={openFirst} {...stylex.props(styles.keys)}>
       <CommandPalette
         isOpen={isOpen}

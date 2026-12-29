@@ -35,7 +35,7 @@ export const Reference = ({ commands }: { commands: AgentCommand[] }) => (
                 columns={[
                   { key: 'name', header: 'Input', renderCell: (row) => <code>{row.name}</code> },
                   { key: 'type', header: 'Type', renderCell: (row) => <code>{row.type}</code> },
-                  { key: 'need', header: '' },
+                  { key: 'need', header: 'Need' },
                 ]}
               />
             </div>

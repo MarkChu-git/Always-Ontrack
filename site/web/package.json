@@ -10,6 +10,7 @@
     "deploy": "cf deploy --prebuilt"
   },
   "dependencies": {
+    "@astryxdesign/core": "^0.7.32",
     "@site/ui": "workspace:*",
     "@stylexjs/stylex": "^0.19.2",
     "@tanstack/react-router": "^1.171.0",

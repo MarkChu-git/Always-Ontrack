@@ -1,12 +1,13 @@
+import { Button } from '@astryxdesign/core/Button';
 import { CopyCommand } from '@site/ui/copy';
 import type { Release } from '@site/ui/lib/releases';
 import { INSTALL } from '@site/ui/lib/site';
 import { control, page, type } from '@site/ui/styles';
 import { color, when } from '@site/ui/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
-import { Mark } from './mark';
+import { Mark, Still } from './mark';
 import { Tui } from './tui';
 
 export function Hero({ latest }: { latest: Release | undefined }) {
@@ -14,10 +15,12 @@ export function Hero({ latest }: { latest: Release | undefined }) {
   const panel = useRef<HTMLDivElement>(null);
   const screen = useRef<HTMLDivElement>(null);
   const [isPlaying, setPlaying] = useState(true);
+  const [isLive, setLive] = useState(false);
+  const onLive = useCallback(() => setLive(true), []);
 
   return (
     <section {...stylex.props(styles.hero)}>
-      <Mark box={stand} ledge={panel} xstyle={styles.canvas} />
+      <Mark box={stand} ledge={panel} isLive={isLive} onLive={onLive} xstyle={styles.canvas} />
       <div {...stylex.props(page.column, styles.front)}>
         <div {...stylex.props(styles.words)}>
           <h1 {...stylex.props(type.display)}>Never miss a task again.</h1>
@@ -26,12 +29,12 @@ export function Hero({ latest }: { latest: Release | undefined }) {
           </p>
           <div {...stylex.props(styles.actions)}>
             <CopyCommand command={INSTALL} />
-            <a href="/docs/start/" {...stylex.props(control.base, control.link, styles.more)}>
-              Read the docs
-            </a>
+            <Button label="Read the docs" href="/docs/start/" variant="ghost" xstyle={[control.link, styles.more]} />
           </div>
         </div>
-        <div ref={stand} {...stylex.props(styles.stand)} />
+        <div ref={stand} {...stylex.props(styles.stand)}>
+          <Still name="window" narrow="window-narrow" isCovered={isLive} isFirst />
+        </div>
       </div>
       <div {...stylex.props(page.column)}>
         <div ref={panel} {...stylex.props(styles.window)}>
@@ -41,13 +44,13 @@ export function Hero({ latest }: { latest: Release | undefined }) {
                 v{latest.version}
               </a>
             )}
-            <button
-              type="button"
+            <Button
+              label={isPlaying ? 'Try it' : 'Replay'}
+              variant="ghost"
+              size="sm"
               onClick={() => (isPlaying ? screen.current!.focus() : setPlaying(true))}
-              {...stylex.props(control.link, styles.play)}
-            >
-              {isPlaying ? 'Try it' : 'Replay'}
-            </button>
+              xstyle={[control.link, styles.play]}
+            />
           </div>
           <Tui root={screen} isPlaying={isPlaying} onTakeOver={() => setPlaying(false)} />
         </div>
@@ -78,9 +81,11 @@ const styles = stylex.create({
   },
   words: { paddingBottom: { default: '4.5rem', [when.narrow]: '3rem' } },
   lead: { maxWidth: '29rem', marginTop: '1.5rem' },
-  actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem', marginTop: '2rem' },
-  more: { paddingInline: '0.875rem', marginInlineStart: { default: 0, [when.phone]: '-0.875rem' } },
+  actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', marginTop: '2rem' },
+  // On a line of its own its text starts where the others do.
+  more: { marginInlineStart: { default: 0, [when.phone]: '-1.125rem' } },
   stand: {
+    position: 'relative',
     justifySelf: { default: 'end', [when.narrow]: 'center' },
     width: { default: 'min(100%, 28rem)', [when.narrow]: 'min(78%, 19rem)' },
     aspectRatio: '294 / 171',
@@ -100,10 +105,10 @@ const styles = stylex.create({
     alignItems: 'center',
     gap: '1rem',
     height: { default: '3.25rem', [when.phone]: '2.75rem' },
-    paddingInline: '1rem',
+    paddingInline: '1rem 0.375rem',
     color: color.quiet,
   },
   version: { fontVariantNumeric: 'tabular-nums' },
   // Nothing plays for somebody who asked for less motion.
-  play: { marginInlineStart: 'auto', display: { default: 'inline', [when.calm]: 'none' } },
+  play: { marginInlineStart: 'auto', display: { default: 'inline-flex', [when.calm]: 'none' } },
 });

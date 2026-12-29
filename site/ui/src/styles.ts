@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 
-import { color, ease, font, when } from './tokens.stylex';
+import { color, font, when } from './tokens.stylex';
 
 /** The few ways text is set on this site. */
 export const type = stylex.create({
@@ -51,40 +51,8 @@ export const page = stylex.create({
   },
 });
 
+/** Text that lights up under the pointer. */
 export const control = stylex.create({
-  base: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '0.5rem',
-    height: '2.75rem',
-    paddingInline: '1.125rem',
-    borderRadius: 999,
-    fontSize: '0.9375rem',
-    fontWeight: 560,
-    letterSpacing: '-0.008em',
-    whiteSpace: 'nowrap',
-    userSelect: 'none',
-    transform: { default: 'none', ':active': 'scale(0.97)' },
-    transitionProperty: 'transform, background-color, color, box-shadow',
-    transitionDuration: '180ms',
-    transitionTimingFunction: ease.out,
-  },
-  solid: {
-    color: color.page,
-    backgroundColor: {
-      default: color.text,
-      ':hover': { default: color.text, [when.hover]: '#ffffff' },
-    },
-  },
-  glass: {
-    color: color.text,
-    backgroundColor: {
-      default: 'rgb(255 255 255 / 0.06)',
-      ':hover': { default: 'rgb(255 255 255 / 0.06)', [when.hover]: 'rgb(255 255 255 / 0.1)' },
-    },
-    boxShadow: 'inset 0 0 0 1px rgb(255 255 255 / 0.09), inset 0 1px 0 rgb(255 255 255 / 0.08)',
-  },
   link: {
     color: {
       default: color.quiet,

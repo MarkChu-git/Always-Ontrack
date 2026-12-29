@@ -4,7 +4,7 @@ The page, the docs and the changelog of Always Ontrack, on one Cloudflare Worker
 
 | Folder | What it is |
 | --- | --- |
-| `web/` | The page and `/changelog`. TanStack Start, StyleX. |
+| `web/` | The page and `/changelog`. TanStack Start, StyleX, Astryx. |
 | `docs/` | `/docs`. Astro, with Astryx components drawn at build time. |
 | `ui/` | What both share: tokens, theme, navigation, search. |
 
@@ -29,6 +29,23 @@ bun run check && bun test   # after a build
 | Command output in the figures | `bun run record`, which runs the real CLI against the test server with the sample tasks of the terminal |
 
 A new guide needs one line in `ui/src/lib/site.ts`.
+
+## The three bars
+
+`ui/src/mark.ts` draws them on the graphics card. Before that starts, for people
+who asked for less motion, and on machines without a graphics card, the pictures
+in `web/public/mark/` stand there instead. After a change to the shader, take
+them again:
+
+```bash
+CHROMIUM_PATH=/path/to/chromium bun site/scripts/still.ts   # from the repository root
+```
+
+## Astryx
+
+Buttons, key caps, the palette and the tables are Astryx's; their looks are in
+`ui/src/theme/theme.ts`. `ui/src/lib/astryx.ts` compiles them from source, so
+that a page carries only the styles it uses.
 
 ## Deployment
 

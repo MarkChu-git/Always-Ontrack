@@ -1,22 +1,23 @@
 /** The quiet end of the page: what it can do, what is new, and how to get it. */
+import { Button } from '@astryxdesign/core/Button';
 import { Inline } from '@site/ui/code';
 import { CopyCommand, useCopy } from '@site/ui/copy';
 import { longDate, type Release } from '@site/ui/lib/releases';
 import { INSTALL } from '@site/ui/lib/site';
-import { control, page, type } from '@site/ui/styles';
+import { page, type } from '@site/ui/styles';
 import { color, when } from '@site/ui/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import { useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { agentMessage, features } from 'virtual:product';
 
-import { Mark } from './mark';
+import { Mark, Still } from './mark';
 
 export const Features = () => (
   <section {...stylex.props(page.column, styles.section)}>
     <h2 {...stylex.props(type.title)}>Everything you open OnTrack for.</h2>
     <dl {...stylex.props(styles.features)}>
       {features.map(({ title, text }) => (
-        <div key={title}>
+        <div key={title} {...stylex.props(styles.feature)}>
           <dt {...stylex.props(type.head)}>{title}</dt>
           <dd {...stylex.props(type.body, type.quiet, styles.does)}>
             <Inline text={text} />
@@ -31,9 +32,7 @@ export const News = ({ releases }: { releases: Release[] }) => (
   <section {...stylex.props(page.column, styles.section)}>
     <div {...stylex.props(styles.head)}>
       <h2 {...stylex.props(type.title)}>Lately</h2>
-      <a href="/changelog" {...stylex.props(control.base, control.glass)}>
-        All changes
-      </a>
+      <Button label="All changes" href="/changelog" />
     </div>
     <ul {...stylex.props(styles.releases)}>
       {releases.map(({ version, date, changes }) => (
@@ -57,14 +56,20 @@ export const News = ({ releases }: { releases: Release[] }) => (
   </section>
 );
 
+const PROMPT = 'Copy setup prompt for your agent';
+
 /** The three bars once more, now standing on the last thing there is to do. */
 export function Install() {
   const [isCopied, copy] = useCopy(agentMessage);
   const stand = useRef<HTMLDivElement>(null);
+  const [isLive, setLive] = useState(false);
+  const onLive = useCallback(() => setLive(true), []);
   return (
     <section {...stylex.props(styles.end)}>
-      <Mark box={stand} xstyle={styles.canvas} />
-      <div ref={stand} {...stylex.props(styles.stand)} />
+      <Mark box={stand} isLive={isLive} onLive={onLive} xstyle={styles.canvas} />
+      <div ref={stand} {...stylex.props(styles.stand)}>
+        <Still name="ground" isCovered={isLive} />
+      </div>
       <hr {...stylex.props(styles.ledge)} />
       <div {...stylex.props(page.column, styles.install)}>
         <h2 {...stylex.props(type.display)}>Install</h2>
@@ -72,9 +77,7 @@ export function Install() {
         <p {...stylex.props(type.small, type.quiet)}>
           Needs Bun 1.5 on macOS, Linux or Windows. No fullscreen app on Windows or musl Linux.
         </p>
-        <button type="button" onClick={copy} {...stylex.props(control.base, control.glass)}>
-          <span role="status">{isCopied ? 'Copied' : 'Copy setup prompt for your agent'}</span>
-        </button>
+        <Button label={isCopied ? 'Copied' : PROMPT} onClick={copy} xstyle={styles.prompt} />
       </div>
     </section>
   );
@@ -85,11 +88,17 @@ const styles = stylex.create({
   features: {
     display: 'grid',
     gridTemplateColumns: { default: 'repeat(3, minmax(0, 1fr))', [when.narrow]: '1fr 1fr', [when.phone]: '1fr' },
-    gap: { default: '3.5rem 3rem', [when.phone]: '2rem' },
+    gap: { default: '3rem 2.5rem', [when.phone]: '1.75rem' },
     marginTop: { default: '3.5rem', [when.phone]: '2rem' },
   },
+  feature: {
+    paddingTop: '1.375rem',
+    borderBlockStartWidth: 1,
+    borderBlockStartStyle: 'solid',
+    borderBlockStartColor: color.line,
+  },
   does: { marginTop: '0.5rem', textWrap: 'pretty' },
-  head: { display: 'flex', justifyContent: 'space-between', alignItems: 'end', gap: '1rem' },
+  head: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' },
   releases: { marginTop: { default: '3rem', [when.phone]: '1.5rem' } },
   release: {
     display: 'grid',
@@ -113,7 +122,7 @@ const styles = stylex.create({
     translate: '-50% 0',
     maskImage: 'radial-gradient(closest-side, #000 60%, transparent)',
   },
-  stand: { width: { default: '25rem', [when.phone]: '15rem' }, aspectRatio: '294 / 171', marginInline: 'auto' },
+  stand: { position: 'relative', width: { default: '25rem', [when.phone]: '15rem' }, aspectRatio: '294 / 171', marginInline: 'auto' },
   ledge: {
     width: 'min(56rem, 88%)',
     height: 1,
@@ -128,4 +137,6 @@ const styles = stylex.create({
     paddingBlock: { default: '6rem 8rem', [when.phone]: '4rem 5rem' },
     textAlign: 'center',
   },
+  // As wide with either label.
+  prompt: { minWidth: '17rem' },
 });

@@ -15,20 +15,28 @@ const tint = (status: string) => darkTheme.status[status as TaskStatus];
 /** The same tasks, in the words of the terminal app. */
 const tasks = rows.map(([abbr]) => TASKS.find(({ id }) => id === abbr)!);
 
+/** How far the text runs into the light of the line. */
+const FADE = '2.5rem';
+
 /** One list, read by a person on one side of the line and by an agent on the other. */
 export function Split() {
-  const [at, setAt] = useState(52);
+  const [at, setAt] = useState(46);
   return (
-    <Section title="You read it one way. Your agent reads it another.">
+    <Section title={
+        <>
+          You read it one way.
+          <br />
+          Your agent, another.
+        </>
+      }>
       <div {...stylex.props(pane.glass, styles.figure)}>
-        <div {...stylex.props(styles.side, styles.human)} style={{ clipPath: `inset(0 ${100 - at}% 0 0)` }}>
+        <div {...stylex.props(styles.side, styles.human)} style={{ maskImage: `linear-gradient(90deg, #000 calc(${at}% - ${FADE}), transparent ${at}%)` }}>
           <ul {...stylex.props(styles.rows)}>
             {tasks.map((task) => (
               <li key={task.id} {...stylex.props(styles.row)}>
                 <StatusIcon status={task.status} color={tint(task.status)} behind={darkTheme.panel} />
-                <span {...stylex.props(styles.name)}>
-                  <span {...stylex.props(type.quiet)}>{task.id}</span> {splitTitle(task.title).name}
-                </span>
+                <span {...stylex.props(type.quiet)}>{task.id}</span>
+                <span {...stylex.props(styles.name)}>{splitTitle(task.title).name}</span>
                 <span {...stylex.props(styles.status)}>{statusLabel(task)}</span>
                 <span {...stylex.props(type.numbers, styles.due)} style={{ color: dueColor(task, darkTheme) }}>
                   {dueLabel(task)}
@@ -40,17 +48,22 @@ export function Split() {
         <div
           aria-hidden="true"
           {...stylex.props(styles.side, styles.agent)}
-          style={{ clipPath: `inset(0 0 0 ${at}%)` }}
+          style={{ maskImage: `linear-gradient(90deg, transparent ${at}%, #000 calc(${at}% + ${FADE}))` }}
         >
           <ul {...stylex.props(type.code, styles.rows)}>
             {rows.map(([abbr, status, due]) => (
               <li key={abbr} {...stylex.props(styles.row, styles.json)}>
                 <span>
                   [<b {...stylex.props(styles.value)}>"{abbr}"</b>,
+                </span>
+                <span>
                   <b {...stylex.props(styles.value)} style={{ color: tint(status) }}>
                     "{status}"
                   </b>
-                  ,<b {...stylex.props(styles.value)}>"{due}"</b>],
+                  ,
+                </span>
+                <span {...stylex.props(styles.last)}>
+                  <b {...stylex.props(styles.value)}>"{due}"</b>],
                 </span>
               </li>
             ))}
@@ -95,8 +108,8 @@ const styles = stylex.create({
   row: {
     display: 'grid',
     gridTemplateColumns: {
-      default: '1.25rem minmax(0, 1fr) 12rem 6rem',
-      [when.phone]: '1.25rem minmax(0, 1fr) auto',
+      default: '1.25rem 1.75rem minmax(0, 1fr) 12rem 6rem',
+      [when.phone]: '1.25rem 1.375rem minmax(0, 1fr) auto',
     },
     alignItems: 'center',
     gap: '0.75rem',
@@ -106,12 +119,17 @@ const styles = stylex.create({
     fontWeight: 480,
   },
   json: {
-    gridTemplateColumns: '1fr',
-    justifyItems: 'end',
+    // In columns, so that seven rows read as one table.
+    gridTemplateColumns: { default: '7ch 22ch 14ch', [when.phone]: '6ch 21ch' },
+    gap: 0,
+    alignContent: 'center',
+    justifyContent: 'end',
     fontSize: { default: '1rem', [when.phone]: '0.6875rem' },
+    lineHeight: { default: 'inherit', [when.phone]: 1.5 },
     whiteSpace: 'nowrap',
     color: color.faint,
   },
+  last: { gridColumnStart: { default: 'auto', [when.phone]: 2 } },
   value: { fontWeight: 480, color: '#c9d4e3' },
   name: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   status: { color: color.quiet, display: { default: 'block', [when.phone]: 'none' } },

@@ -4,7 +4,7 @@ import * as stylex from '@stylexjs/stylex';
 import type { ReactNode } from 'react';
 
 interface SectionProps {
-  title: string;
+  title: ReactNode;
   children: ReactNode;
 }
 
@@ -17,5 +17,5 @@ export const Section = ({ title, children }: SectionProps) => (
 
 const styles = stylex.create({
   section: { paddingBlock: { default: '6.5rem', [when.phone]: '4rem' } },
-  title: { maxWidth: '44rem', marginBottom: { default: '3rem', [when.phone]: '1.75rem' } },
+  title: { maxWidth: '50rem', marginBottom: { default: '3rem', [when.phone]: '1.75rem' } },
 });

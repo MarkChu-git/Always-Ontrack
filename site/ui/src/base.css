@@ -1,5 +1,8 @@
-/* Astryx's layers come before StyleX's own, so what we write wins. */
-@layer reset, base, astryx-base, astryx-theme, priority1, priority2, priority3, priority4, priority5;
+/* StyleX compiles Astryx's components with ours. The theme comes after both. */
+@layer reset, base, astryx-base;
+@layer priority1, priority2, priority3, priority4, priority5, priority6, priority7, priority8, priority9, priority10,
+  priority11, priority12, priority13, priority14, priority15;
+@layer astryx-theme;
 
 @import '@fontsource-variable/geist/wght.css';
 @import '@fontsource-variable/geist-mono/wght.css';
@@ -38,6 +41,23 @@
   svg {
     display: block;
   }
+}
+
+/* What shows until Geist is here, in Geist's measures, so that nothing moves when it comes. */
+@font-face {
+  font-family: 'Geist Stand-in';
+  src: local('Arial'), local('Liberation Sans'), local('Roboto');
+  size-adjust: 104.4%;
+  ascent-override: 96.3%;
+  descent-override: 28.3%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Geist Mono Stand-in';
+  src: local('Menlo'), local('Courier New'), local('Liberation Mono'), local('DejaVu Sans Mono');
+  ascent-override: 100.5%;
+  descent-override: 29.5%;
+  line-gap-override: 0%;
 }
 
 @layer base {

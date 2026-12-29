@@ -1,12 +1,15 @@
+import { Button } from '@astryxdesign/core/Button';
+import { IconButton } from '@astryxdesign/core/IconButton';
+import { Kbd } from '@astryxdesign/core/Kbd';
 import * as stylex from '@stylexjs/stylex';
 import { lazy, Suspense, useEffect, useState } from 'react';
 
 import { NAME, REPO_URL } from './lib/site';
 import { Logo } from './logo';
-import { control, type } from './styles';
-import { color, ease, when } from './tokens.stylex';
+import { control } from './styles';
+import { color, when } from './tokens.stylex';
 
-/** Astryx's palette is as heavy as this whole page, so it comes when somebody asks for it. */
+/** The palette is as heavy as this whole page, so it comes when somebody asks for it. */
 const loadPalette = () => import('./palette');
 const Palette = lazy(loadPalette);
 
@@ -43,54 +46,55 @@ export function Bar({ here }: BarProps) {
   return (
     <header {...stylex.props(styles.header)}>
       <div {...stylex.props(styles.bar)}>
+        <span aria-hidden="true" {...stylex.props(styles.blur)} />
         <a href="/" aria-label={`${NAME}, home`} {...stylex.props(styles.home)}>
           <Logo width={27} height={15.7} />
           <span {...stylex.props(styles.name)}>{NAME}</span>
         </a>
         <nav aria-label="Main" {...stylex.props(styles.links)}>
           {LINKS.map(([id, label, href]) => (
-            <a
+            <Button
               key={id}
+              label={label}
               href={href}
+              variant="ghost"
+              size="sm"
               aria-current={here === id ? 'page' : undefined}
-              {...stylex.props(
-                type.small,
-                styles.item,
-                here === id && styles.here,
-                id === 'agents' && styles.wide,
-              )}
-            >
-              {label}
-            </a>
+              xstyle={[control.link, styles.item, here === id && styles.here, id === 'agents' && styles.wide]}
+            />
           ))}
         </nav>
-        <button
-          type="button"
-          aria-label="Search the docs"
+        <Button
+          label="Search the docs"
+          variant="ghost"
+          size="sm"
+          icon={
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" {...stylex.props(styles.glyph)}>
+              <circle cx="7" cy="7" r="4.25" />
+              <path d="m10.2 10.2 3.3 3.3" />
+            </svg>
+          }
           aria-keyshortcuts="Meta+K Control+K"
           onClick={open}
           onPointerEnter={loadPalette}
           onFocus={loadPalette}
-          {...stylex.props(type.small, styles.item, styles.search)}
+          xstyle={[control.link, styles.item]}
         >
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" {...stylex.props(styles.glyph)}>
-            <circle cx="7" cy="7" r="4.25" />
-            <path d="m10.2 10.2 3.3 3.3" />
-          </svg>
-          <kbd {...stylex.props(styles.keys)}>⌘K</kbd>
-        </button>
-        <a
+          <Kbd keys="mod+k" aria-hidden="true" xstyle={styles.keys} />
+        </Button>
+        <IconButton
+          label="Source on GitHub"
           href={REPO_URL}
-          aria-label="Source on GitHub"
-          {...stylex.props(type.small, styles.item, styles.square)}
-        >
-          <svg viewBox="0 0 16 16" width="17" height="17" fill="currentColor" aria-hidden="true">
-            <path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.72-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.01.08-2.11 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.91.08 2.11.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z" />
-          </svg>
-        </a>
-        <a href="/docs/start/" {...stylex.props(control.base, control.solid, styles.install)}>
-          Install
-        </a>
+          variant="ghost"
+          size="sm"
+          icon={
+            <svg viewBox="0 0 16 16" width="17" height="17" fill="currentColor" aria-hidden="true">
+              <path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.72-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.01.08-2.11 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.91.08 2.11.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z" />
+            </svg>
+          }
+          xstyle={[control.link, styles.wide]}
+        />
+        <Button label="Install" href="/docs/start/" variant="primary" size="sm" xstyle={styles.install} />
       </div>
       {isAsked && (
         <Suspense>
@@ -111,9 +115,9 @@ const styles = stylex.create({
     justifyContent: 'center',
     padding: { default: '0.875rem 1rem', [when.phone]: '0.625rem' },
     pointerEvents: 'none',
-    viewTransitionName: 'bar',
   },
   bar: {
+    position: 'relative',
     display: 'flex',
     alignItems: 'center',
     width: '100%',
@@ -121,11 +125,20 @@ const styles = stylex.create({
     height: '3.25rem',
     paddingInline: '1rem 0.4375rem',
     borderRadius: 999,
-    backgroundColor: 'rgb(20 21 23 / 0.66)',
-    backdropFilter: 'blur(22px) saturate(1.6)',
+    backgroundColor: 'rgb(20 21 23 / 0.7)',
     boxShadow:
       'inset 0 0 0 1px rgb(255 255 255 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.12), 0 14px 44px rgb(0 0 0 / 0.42)',
     pointerEvents: 'auto',
+  },
+  // Larger than the glass and cut to it: a blur thins out towards its own edge, and what is
+  // behind would show through there. This way it also takes in light from beside the glass.
+  blur: {
+    position: 'absolute',
+    zIndex: -1,
+    inset: -48,
+    clipPath: 'inset(48px round 999px)',
+    backdropFilter: 'blur(20px) saturate(1.7)',
+    pointerEvents: 'none',
   },
   home: { display: 'flex', alignItems: 'center', gap: '0.625rem', height: '2.5rem', borderRadius: 8 },
   name: {
@@ -136,33 +149,10 @@ const styles = stylex.create({
     display: { default: 'inline', '@media (max-width: 27rem)': 'none' },
   },
   links: { display: 'flex', marginInlineStart: { default: '1.25rem', [when.phone]: '0.25rem' }, marginInlineEnd: 'auto' },
-  item: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    height: '2.375rem',
-    paddingInline: { default: '0.75rem', [when.phone]: '0.625rem' },
-    borderRadius: 999,
-    fontWeight: 520,
-    color: {
-      default: color.quiet,
-      ':hover': { default: color.quiet, [when.hover]: color.text },
-      ':focus-visible': color.text,
-    },
-    transitionProperty: 'color, transform',
-    transitionDuration: '160ms',
-    transitionTimingFunction: ease.out,
-    transform: { default: 'none', ':active': 'scale(0.97)' },
-  },
+  item: { flexShrink: 0 },
   here: { color: color.text },
   wide: { display: { default: 'inline-flex', [when.phone]: 'none' } },
-  search: { gap: '0.4375rem' },
   glyph: { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' },
-  keys: {
-    fontFamily: 'inherit',
-    fontSize: '0.8125rem',
-    color: color.faint,
-    display: { default: 'inline', [when.phone]: 'none', '@media (hover: none)': 'none' },
-  },
-  square: { paddingInline: '0.625rem', display: { default: 'inline-flex', [when.phone]: 'none' } },
-  install: { height: '2.375rem', paddingInline: '1rem', fontSize: '0.875rem', marginInlineStart: '0.375rem' },
+  keys: { display: { default: 'inline-flex', [when.phone]: 'none', '@media (hover: none)': 'none' } },
+  install: { flexShrink: 0, marginInlineStart: '0.375rem' },
 });
