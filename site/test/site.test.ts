@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
-import { parseRelease } from '../ui/src/lib/releases.ts';
+import { inShort, parseRelease } from '../ui/src/lib/releases.ts';
 import { agentCommands, fields, parseAgentMessage, parseFeatures } from '../ui/src/lib/repo.ts';
 import { rank } from '../ui/src/search.ts';
 import { rows } from '../web/src/recorded.ts';
@@ -40,6 +40,14 @@ test('a release keeps what people notice and drops the rest', () => {
       { kind: 'fixed', text: 'Stop the list from jumping', pull: expect.stringContaining('/pull/2') },
     ],
   });
+});
+
+test('a release is never told of as empty when somebody wrote about it', () => {
+  const release = (body: string) =>
+    parseRelease({ tag_name: 'v3.0.0', published_at: null, html_url: '', body, draft: false, prerelease: false });
+  expect(inShort(release('## Highlights\n\nEverything is quicker.'))).toEqual(['Everything is quicker.']);
+  expect(inShort(release('## Highlights\n\nQuicker.\n\n* fix: a crash'))).toEqual(['A crash']);
+  expect(inShort(release('* chore: tidy'))).toEqual([]);
 });
 
 test('a command with several shapes says which input picks the shape', () => {

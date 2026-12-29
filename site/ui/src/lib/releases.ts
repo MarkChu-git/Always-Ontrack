@@ -87,6 +87,10 @@ export function parseRelease(release: GitHubRelease): Release {
   };
 }
 
+/** What a release brought, in a few lines. Without a `feat:` or `fix:`, what somebody wrote about it. */
+export const inShort = ({ changes, lead }: Release): string[] =>
+  (changes.length > 0 ? changes : lead.filter(({ heading }) => !heading)).slice(0, 3).map(({ text }) => text);
+
 /** Newest first. Throws when GitHub does not answer: an empty changelog must never be shown as one. */
 export async function fetchReleases(token?: string, init?: RequestInit): Promise<Release[]> {
   const response = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`, {

@@ -2,7 +2,7 @@ import { Bar } from '@site/ui/bar';
 import { Inline } from '@site/ui/code';
 import { Footer } from '@site/ui/footer';
 import { longDate } from '@site/ui/lib/releases';
-import { NAME } from '@site/ui/lib/site';
+import { NAME, SITE_URL } from '@site/ui/lib/site';
 import { control, page, type } from '@site/ui/styles';
 import { color, when } from '@site/ui/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
@@ -18,6 +18,7 @@ export const Route = createFileRoute('/changelog')({
       { name: 'description', content: 'What changed in every release of ontrack-cli.' },
       { property: 'og:title', content: 'What changed in Always Ontrack' },
     ],
+    links: [{ rel: 'canonical', href: `${SITE_URL}/changelog` }],
   }),
   component: Changelog,
 });
@@ -79,12 +80,9 @@ function Changelog() {
                 );
               })}
               {lead.length + changes.length === 0 && (
-                <p {...stylex.props(type.body, type.quiet)}>
-                  Upkeep only.{' '}
-                  <a href={url} {...stylex.props(control.link)}>
-                    Full notes on GitHub
-                  </a>
-                </p>
+                <a href={url} {...stylex.props(type.body, type.quiet, control.link)}>
+                  Full notes on GitHub
+                </a>
               )}
             </div>
           </article>

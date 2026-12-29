@@ -1,7 +1,7 @@
 import { type } from '@site/ui/styles';
 import { color, ease, when } from '@site/ui/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import { useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 
 import { kilobytes, session, sessionBytes } from '../recorded';
 import { Section } from './section';
@@ -44,7 +44,7 @@ export function Bytes() {
             <span
               key={index}
               {...stylex.props(styles.cell, isLean && (index < kept ? styles.lit : styles.out))}
-              style={{ transitionDelay: isLean ? `${(total - index) * 9}ms` : undefined }}
+              style={{ '--late': `${(total - index) * 4}ms` } as CSSProperties}
             />
           ))}
         </div>
@@ -76,7 +76,8 @@ const styles = stylex.create({
     borderRadius: { default: 7, [when.phone]: 4 },
     backgroundColor: 'rgb(255 255 255 / 0.2)',
     transitionProperty: 'background-color, box-shadow',
-    transitionDuration: { default: '500ms', [when.calm]: '0ms' },
+    transitionDuration: { default: '280ms', [when.calm]: '0ms' },
+    transitionDelay: { default: 'var(--late)', [when.calm]: '0ms' },
     transitionTimingFunction: ease.out,
   },
   out: { backgroundColor: 'rgb(255 255 255 / 0.035)', boxShadow: 'inset 0 0 0 1px rgb(255 255 255 / 0.035)' },

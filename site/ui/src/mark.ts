@@ -196,8 +196,8 @@ export interface MarkOptions {
   /** Ends it. */
   signal: AbortSignal;
   onFirstFrame?(): void;
-  /** It has stopped, because this machine cannot keep up. What it drew last stays for a second. */
-  onTooSlow?(): void;
+  /** It has stopped: this machine cannot keep up, or dropped it. What it drew last stays for a second. */
+  onGiveUp?(): void;
 }
 
 /** Names that drivers without a graphics card go by. */
@@ -265,10 +265,12 @@ export async function startMark(canvas: HTMLCanvasElement, options: MarkOptions)
   const look = [0, 0];
   const aim = [0, 0];
 
+  let ratio = 0;
   const resize = () => {
+    ratio = devicePixelRatio;
     const box = canvas.getBoundingClientRect();
-    // Never fewer than the screen has, up to where nobody sees a difference: a soft picture is no picture of glass.
-    const density = Math.min(devicePixelRatio, 2);
+    // As many as the screen has, and two on a phone with three: a soft picture is no picture of glass.
+    const density = Math.min(ratio, 2);
     canvas.width = Math.max(1, Math.round(box.width * density));
     canvas.height = Math.max(1, Math.round(box.height * density));
   };
@@ -291,12 +293,13 @@ export async function startMark(canvas: HTMLCanvasElement, options: MarkOptions)
       if (!rest) resting = 6;
       else if (pace === 1) pace = 2;
       else {
-        options.onTooSlow?.();
-        return stop();
+        return giveUp();
       }
     }
     turn = (turn + 1) % pace;
     if (turn) return wake();
+    // Moved to another screen, or zoomed: that changes the pixels and not the size.
+    if (ratio !== devicePixelRatio) resize();
     for (const i of [0, 1] as const) look[i]! += (aim[i]! - look[i]!) * 0.05;
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform2f(uniforms.size, canvas.width, canvas.height);
@@ -334,6 +337,13 @@ export async function startMark(canvas: HTMLCanvasElement, options: MarkOptions)
   sight.observe(canvas);
   addEventListener('pointermove', point, { passive: true, signal });
   document.addEventListener('visibilitychange', show, { signal });
+  // The graphics card has dropped it, as it may after sleep. The still picture takes over.
+  canvas.addEventListener('webglcontextlost', giveUp, { signal });
+  function giveUp() {
+    if (isOver) return;
+    options.onGiveUp?.();
+    stop();
+  }
   const stop = () => {
     if (isOver) return;
     isOver = true;

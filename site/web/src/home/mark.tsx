@@ -38,7 +38,7 @@ export function Mark({ box, ledge, isLive, onLive, xstyle }: MarkProps) {
       await startMark(room, {
         signal: end.signal,
         onFirstFrame: () => onLive(true),
-        onTooSlow: () => onLive(false),
+        onGiveUp: () => onLive(false),
         place(width, height) {
           const all = room.getBoundingClientRect();
           const here = box.current!.getBoundingClientRect();

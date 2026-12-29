@@ -2,7 +2,7 @@
 import { Button } from '@astryxdesign/core/Button';
 import { Inline } from '@site/ui/code';
 import { CopyCommand, useCopy } from '@site/ui/copy';
-import { longDate, type Release } from '@site/ui/lib/releases';
+import { inShort, longDate, type Release } from '@site/ui/lib/releases';
 import { INSTALL } from '@site/ui/lib/site';
 import { page, type } from '@site/ui/styles';
 import { color, when } from '@site/ui/tokens.stylex';
@@ -35,7 +35,9 @@ export const News = ({ releases }: { releases: Release[] }) => (
       <Button label="All changes" href="/changelog" />
     </div>
     <ul {...stylex.props(styles.releases)}>
-      {releases.map(({ version, date, changes }) => (
+      {releases.map((release) => {
+        const { version, date } = release;
+        return (
         <li key={version} {...stylex.props(styles.release)}>
           <a href={`/changelog#v${version}`} {...stylex.props(styles.version)}>
             <span {...stylex.props(type.head, type.numbers)}>{version}</span>
@@ -44,14 +46,15 @@ export const News = ({ releases }: { releases: Release[] }) => (
             </time>
           </a>
           <ul {...stylex.props(styles.changes)}>
-            {changes.slice(0, 3).map(({ text }) => (
+            {inShort(release).map((text) => (
               <li key={text} {...stylex.props(type.body, type.quiet)}>
                 <Inline text={text} />
               </li>
             ))}
           </ul>
         </li>
-      ))}
+        );
+      })}
     </ul>
   </section>
 );
