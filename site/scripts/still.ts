@@ -7,6 +7,7 @@
  */
 import { fileURLToPath } from 'node:url';
 
+import { PAPER } from '../ui/src/lib/site.ts';
 import { chromium } from '../../node_modules/playwright-core/index.mjs';
 
 const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
@@ -27,14 +28,14 @@ const browser = await chromium.launch({
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
 const page = await browser.newPage({ viewport: { width: 2400, height: 1560 } });
-const all = Object.entries(LEDGES).flatMap(([name, ledge]) => Object.entries(SIZES).map(([size, WIDTH]) => ({ name, ledge, size, WIDTH })));
-for (const { name, ledge, size, WIDTH } of all) {
+const all = Object.entries(LEDGES).flatMap(([name, ledge]) => Object.entries(SIZES).flatMap(([size, WIDTH]) => Object.entries(PAPER).map(([scheme, paper]) => ({ name, ledge, size, WIDTH, scheme, paper }))));
+for (const { name, ledge, size, WIDTH, scheme, paper } of all) {
   const HEIGHT = WIDTH * 0.65;
   const ONE = WIDTH / 2.6;
   // Any less and the last of the light falls off in rings. A phone is too small to show them.
   const quality = size || name === 'window-narrow' ? 0.9 : 0.96;
   const picture = await page.evaluate(
-    async ({ module, ledge, quality, WIDTH, HEIGHT, ONE }) => {
+    async ({ module, ledge, quality, scheme, paper, WIDTH, HEIGHT, ONE }) => {
       // The page itself never draws without a graphics card; here it is worth the wait.
       const ask = WebGL2RenderingContext.prototype.getParameter;
       WebGL2RenderingContext.prototype.getParameter = function (key) {
@@ -52,12 +53,13 @@ for (const { name, ledge, size, WIDTH } of all) {
           signal: end.signal,
           place: () => [0, -0.5 + (0.55 * ONE) / HEIGHT + 86.5 / scale, scale],
           ledge: () => [(ledge[0] * ONE) / HEIGHT, (ledge[1] * ONE) / HEIGHT, (ledge[2] * ONE) / HEIGHT, 9],
+          isLight: () => scheme === 'light',
           onFirstFrame() {
             // On the colour of the page: the noise in a transparent one would take a megabyte.
             const flat = document.createElement('canvas').getContext('2d')!;
             flat.canvas.width = WIDTH;
             flat.canvas.height = HEIGHT;
-            flat.fillStyle = '#08090a';
+            flat.fillStyle = paper;
             flat.fillRect(0, 0, WIDTH, HEIGHT);
             flat.drawImage(canvas, 0, 0);
             done(flat.canvas.toDataURL('image/webp', quality));
@@ -66,10 +68,10 @@ for (const { name, ledge, size, WIDTH } of all) {
         });
       });
     },
-    { module, ledge, quality, WIDTH, HEIGHT, ONE },
+    { module, ledge, quality, scheme, paper, WIDTH, HEIGHT, ONE },
   );
   const bytes = Buffer.from(picture.split(',')[1]!, 'base64');
-  await Bun.write(at(`../web/public/mark/${name}${size}.webp`), bytes);
-  console.log(name + size, `${Math.round(bytes.length / 1000)} kB`);
+  await Bun.write(at(`../web/public/mark/${name}-${scheme}${size}.webp`), bytes);
+  console.log(`${name}-${scheme}${size}`, `${Math.round(bytes.length / 1000)} kB`);
 }
 await browser.close();

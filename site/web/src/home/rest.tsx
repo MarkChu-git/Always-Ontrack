@@ -130,7 +130,7 @@ const styles = stylex.create({
     height: 1,
     marginInline: 'auto',
     borderWidth: 0,
-    backgroundImage: 'linear-gradient(90deg, transparent, rgb(255 255 255 / 0.28), transparent)',
+    backgroundImage: 'linear-gradient(90deg, transparent, light-dark(rgb(9 10 12 / 0.2), rgb(255 255 255 / 0.28)), transparent)',
   },
   install: {
     display: 'grid',

@@ -11,9 +11,14 @@ export const color = stylex.defineConsts({
   edge: 'var(--color-border-emphasized)',
   wash: 'var(--color-background-muted)',
   /** The light of the three bars. */
-  blue: '#4d9bff',
-  indigo: '#6a66ff',
-  mint: '#50e3c2',
+  blue: 'light-dark(#2f7df6, #4d9bff)',
+  mint: 'light-dark(#12b892, #50e3c2)',
+});
+
+/** The light of the bars on a light page, for `rgb()`. */
+export const glow = stylex.defineConsts({
+  blue: '47 125 246',
+  mint: '18 184 146',
 });
 
 export const font = stylex.defineConsts({
@@ -29,4 +34,5 @@ export const when = stylex.defineConsts({
   narrow: '@media (max-width: 63.99rem)',
   hover: '@media (hover: hover)',
   calm: '@media (prefers-reduced-motion: reduce)',
+  forced: '@media (forced-colors: active)',
 });

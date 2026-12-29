@@ -51,7 +51,7 @@ export function Hero({ latest }: { latest: Release | undefined }) {
               xstyle={[control.link, styles.play]}
             />
           </div>
-          <Tui root={screen} isPlaying={isPlaying} scheme="dark" onTakeOver={() => setPlaying(false)} />
+          <Tui root={screen} isPlaying={isPlaying} onTakeOver={() => setPlaying(false)} />
         </div>
       </div>
     </section>
@@ -74,7 +74,7 @@ const styles = stylex.create({
   },
   front: {
     display: 'grid',
-    gridTemplateColumns: { default: 'minmax(0, 7fr) minmax(0, 5fr)', [when.narrow]: '1fr' },
+    gridTemplateColumns: { default: 'minmax(0, 7fr) minmax(0, 5fr)', [when.narrow]: 'minmax(0, 1fr)' },
     alignItems: 'end',
     paddingTop: { default: 'clamp(8rem, 17svh, 11rem)', [when.phone]: '7.5rem' },
   },
@@ -95,9 +95,10 @@ const styles = stylex.create({
     borderRadius: '1.125rem',
     padding: '0 0.5rem 0.5rem',
     // Thin at the top, where the bars stand and are mirrored in it.
-    backgroundImage: 'linear-gradient(rgb(255 255 255 / 0.035), rgb(255 255 255 / 0.05))',
+    backgroundImage: 'linear-gradient(light-dark(rgb(9 10 12 / 0.012), rgb(255 255 255 / 0.035)), light-dark(rgb(9 10 12 / 0.035), rgb(255 255 255 / 0.05)))',
+    // The page ends the hero right below it, which a wide shadow shows on a light page.
     boxShadow:
-      'inset 0 0 0 1px rgb(255 255 255 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.22), 0 40px 120px rgb(0 0 0 / 0.5)',
+      'inset 0 0 0 1px light-dark(rgb(9 10 12 / 0.1), rgb(255 255 255 / 0.08)), inset 0 1px 0 light-dark(transparent, rgb(255 255 255 / 0.22)), 0 10px 30px -10px light-dark(rgb(9 10 12 / 0.12), transparent), 0 40px 120px light-dark(transparent, rgb(0 0 0 / 0.5))',
   },
   top: {
     display: 'flex',

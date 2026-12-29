@@ -3,12 +3,11 @@ import '@site/ui/base.css';
 import './docs.css';
 import geist from '@site/ui/geist';
 import geistMono from '@site/ui/geist-mono';
+import { Bar } from '@site/ui/bar';
 import { Footer } from '@site/ui/footer';
-import { DOCS, docsPath, markdownPath, NAME, pageOf } from '@site/ui/lib/site';
-import { ontrackTheme } from '@site/ui/theme/theme';
-import { DocsBar } from './bar';
+import { DOCS, docsPath, markdownPath, NAME, pageOf, PAPER } from '@site/ui/lib/site';
+import { DRAW_STORED, forScheme, SCHEMES } from '@site/ui/mode';
 import { Contents } from './contents';
-import { DRAW_STORED } from './mode';
 import { PAGES } from './nav';
 import { Side } from './side';
 
@@ -25,7 +24,6 @@ const at = PAGES.findIndex((page) => page.href === here);
 const before = PAGES[at - 1];
 const after = PAGES[at + 1];
 const url = new URL(here, Astro.site);
-const [light, dark] = ontrackTheme.tokens['--color-background-body']!.match(/#\w+/gu)!;
 ---
 
 <!doctype html>
@@ -33,8 +31,7 @@ const [light, dark] = ontrackTheme.tokens['--color-background-body']!.match(/#\w
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" data-scheme="light" media="(prefers-color-scheme: light)" content={light} />
-    <meta name="theme-color" data-scheme="dark" media="(prefers-color-scheme: dark)" content={dark} />
+    {SCHEMES.map((scheme) => <meta name="theme-color" {...forScheme(scheme)} content={PAPER[scheme]} />)}
     <script is:inline set:html={DRAW_STORED} />
     <title>{title} · {NAME}</title>
     <meta name="description" content={summary} />
@@ -55,7 +52,7 @@ const [light, dark] = ontrackTheme.tokens['--color-background-body']!.match(/#\w
   </head>
   <body>
     <a class="skip" href="#page">Skip to the text</a>
-    <DocsBar client:load here={slug.startsWith('agent') ? 'agents' : 'docs'} />
+    <Bar client:load here={slug.startsWith('agent') ? 'agents' : 'docs'} />
     <div class="frame">
       <div class="side"><Side here={here} /></div>
       <details class="menu">

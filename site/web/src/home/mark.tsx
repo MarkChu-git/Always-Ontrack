@@ -1,6 +1,8 @@
+import { useTheme } from '@astryxdesign/core/theme';
+import { DRAW_STORED, forScheme, SCHEMES } from '@site/ui/mode';
 import { ease, when } from '@site/ui/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import { useEffect, useRef, type RefObject } from 'react';
+import { Fragment, useEffect, useRef, type RefObject } from 'react';
 
 /** The mark in the units it is drawn in: how wide, and from its middle to its feet. */
 const MARK = { width: 294.58, half: 86.5 };
@@ -26,6 +28,13 @@ interface MarkProps {
 /** The three bars of light, drawn anew for every frame over the still picture of them. */
 export function Mark({ box, ledge, isLive, onLive, xstyle }: MarkProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const { mode } = useTheme();
+  const isLight = useRef(false);
+  const redraw = useRef<() => void>(undefined);
+  useEffect(() => {
+    isLight.current = mode === 'light';
+    redraw.current?.();
+  }, [mode]);
   useEffect(() => {
     // The still picture is what somebody who asked for less motion wants.
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -35,8 +44,9 @@ export function Mark({ box, ledge, isLive, onLive, xstyle }: MarkProps) {
       await atLeisure();
       const { startMark } = await import('@site/ui/mark');
       if (end.signal.aborted) return;
-      await startMark(room, {
+      redraw.current = await startMark(room, {
         signal: end.signal,
+        isLight: () => isLight.current,
         onFirstFrame: () => onLive(true),
         onGiveUp: () => onLive(false),
         place(width, height) {
@@ -81,6 +91,7 @@ export function Mark({ box, ledge, isLive, onLive, xstyle }: MarkProps) {
 }
 
 const both = (name: string) => `/mark/${name}.webp 1400w, /mark/${name}-large.webp 2400w`;
+const NARROW = when.narrow.replace('@media ', '');
 
 interface StillProps {
   /** Its files in public/mark/, and how wide it is on a wide and on a narrow screen. */
@@ -97,11 +108,14 @@ interface StillProps {
 /** One frame of the mark, for the box it stands in. Made by scripts/still.ts, which knows the same shape. */
 export const Still = ({ name, wide, small, narrow, isCovered, isFirst = false }: StillProps) => (
   <picture>
-    <source media={when.narrow.replace('@media ', '')} srcSet={both(narrow ?? name)} sizes={small} />
+    {SCHEMES.map((scheme) => (
+      <Fragment key={scheme}>
+        <source {...forScheme(scheme, NARROW)} suppressHydrationWarning srcSet={both(`${narrow ?? name}-${scheme}`)} sizes={small} />
+        <source {...forScheme(scheme)} suppressHydrationWarning srcSet={both(`${name}-${scheme}`)} sizes={wide} />
+      </Fragment>
+    ))}
     <img
-      srcSet={both(name)}
-      sizes={wide}
-      src={`/mark/${name}.webp`}
+      src={`/mark/${name}-dark.webp`}
       alt=""
       width={1400}
       height={910}
@@ -110,6 +124,8 @@ export const Still = ({ name, wide, small, narrow, isCovered, isFirst = false }:
       decoding="async"
       {...stylex.props(styles.still, isCovered && styles.covered)}
     />
+    {/* The one in the head ran before these were there. */}
+    <script dangerouslySetInnerHTML={{ __html: DRAW_STORED }} />
   </picture>
 );
 
@@ -120,9 +136,12 @@ const styles = stylex.create({
     transitionDuration: '700ms',
     transitionTimingFunction: ease.out,
     pointerEvents: 'none',
+    display: { default: 'block', [when.forced]: 'none' },
   },
   live: { opacity: 1 },
   still: {
+    // The page then has colours that are not ours.
+    display: { default: 'block', [when.forced]: 'none' },
     position: 'absolute',
     zIndex: -1,
     // 2.6 of the box wide, and the ground 0.55 of it from the bottom.

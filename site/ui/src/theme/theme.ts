@@ -7,7 +7,9 @@
  */
 import { defineTheme } from '@astryxdesign/core/theme';
 
-/** Every colour is a pair: on a light page, on a dark one. Only the docs can be light. */
+import { PAPER } from '../lib/site';
+
+/** Every colour is a pair: on a light page, on a dark one. */
 export const ontrackTheme = defineTheme({
   name: 'ontrack',
   typography: {
@@ -18,14 +20,14 @@ export const ontrackTheme = defineTheme({
   },
   radius: { base: 4, multiplier: 1.25 },
   tokens: {
-    '--color-background-body': ['#fcfcfd', '#08090a'],
+    '--color-background-body': [PAPER.light, PAPER.dark],
     '--color-background-surface': ['#ffffff', '#0f1012'],
     '--color-background-card': ['#ffffff', '#0f1012'],
     '--color-background-popover': ['#ffffff', '#16171a'],
     '--color-background-muted': ['rgb(9 10 12 / 0.045)', 'rgb(255 255 255 / 0.05)'],
     '--color-text-primary': ['#17181a', '#f5f6f7'],
     '--color-text-secondary': ['#5b5f67', '#9a9fa8'],
-    '--color-text-disabled': ['#6c7078', '#7c818a'],
+    '--color-text-disabled': ['#656971', '#7c818a'],
     '--color-border': ['rgb(9 10 12 / 0.09)', 'rgb(255 255 255 / 0.08)'],
     '--color-border-emphasized': ['rgb(9 10 12 / 0.18)', 'rgb(255 255 255 / 0.16)'],
     '--color-accent': ['#17181a', '#f5f6f7'],
