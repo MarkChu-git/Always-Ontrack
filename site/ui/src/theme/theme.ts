@@ -27,7 +27,7 @@ export const ontrackTheme = defineTheme({
     '--color-background-muted': ['rgb(9 10 12 / 0.045)', 'rgb(255 255 255 / 0.05)'],
     '--color-text-primary': ['#17181a', '#f5f6f7'],
     '--color-text-secondary': ['#5b5f67', '#9a9fa8'],
-    '--color-text-disabled': ['#6c7078', '#7c818a'],
+    '--color-text-disabled': ['#656971', '#7c818a'],
     '--color-border': ['rgb(9 10 12 / 0.09)', 'rgb(255 255 255 / 0.08)'],
     '--color-border-emphasized': ['rgb(9 10 12 / 0.18)', 'rgb(255 255 255 / 0.16)'],
     '--color-accent': ['#17181a', '#f5f6f7'],

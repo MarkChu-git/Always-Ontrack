@@ -6,7 +6,7 @@ import geistMono from '@site/ui/geist-mono';
 import { Bar } from '@site/ui/bar';
 import { Footer } from '@site/ui/footer';
 import { DOCS, docsPath, markdownPath, NAME, pageOf, PAPER } from '@site/ui/lib/site';
-import { DRAW_STORED } from '@site/ui/mode';
+import { DRAW_STORED, forScheme, SCHEMES } from '@site/ui/mode';
 import { Contents } from './contents';
 import { PAGES } from './nav';
 import { Side } from './side';
@@ -31,8 +31,7 @@ const url = new URL(here, Astro.site);
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" data-scheme="light" media="(prefers-color-scheme: light)" content={PAPER.light} />
-    <meta name="theme-color" data-scheme="dark" media="(prefers-color-scheme: dark)" content={PAPER.dark} />
+    {SCHEMES.map((scheme) => <meta name="theme-color" {...forScheme(scheme)} content={PAPER[scheme]} />)}
     <script is:inline set:html={DRAW_STORED} />
     <title>{title} · {NAME}</title>
     <meta name="description" content={summary} />

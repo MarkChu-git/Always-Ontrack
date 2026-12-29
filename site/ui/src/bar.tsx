@@ -62,7 +62,7 @@ export function Bar({ here }: BarProps) {
               variant="ghost"
               size="sm"
               aria-current={here === id ? 'page' : undefined}
-              xstyle={[control.link, styles.item, here === id && styles.here, id === 'agents' && styles.wide, id === 'changelog' && styles.roomy]}
+              xstyle={[control.link, styles.item, styles.link, here === id && styles.here, id === 'agents' && styles.wide, id === 'changelog' && styles.roomy]}
             />
           ))}
         </nav>
@@ -110,7 +110,7 @@ export function Bar({ here }: BarProps) {
               <path d="M13.6 9.4A5.9 5.9 0 0 1 6.6 2.4a5.9 5.9 0 1 0 7 7Z" {...stylex.props(styles.moon)} />
             </svg>
           }
-          xstyle={[control.link, styles.item]}
+          xstyle={[control.link, styles.theme]}
         />
         <Button label="Install" href="/docs/start/" variant="primary" size="sm" xstyle={styles.install} />
       </div>
@@ -141,7 +141,7 @@ const styles = stylex.create({
     width: '100%',
     maxWidth: '47rem',
     height: '3.25rem',
-    paddingInline: '1rem 0.4375rem',
+    paddingInline: { default: '1rem 0.4375rem', [when.phone]: '0.75rem 0.4375rem' },
     borderRadius: 999,
     backgroundColor: 'light-dark(rgb(255 255 255 / 0.72), rgb(20 21 23 / 0.7))',
     boxShadow:
@@ -166,13 +166,17 @@ const styles = stylex.create({
     whiteSpace: 'nowrap',
     display: { default: 'inline', '@media (max-width: 32.99rem)': 'none' },
   },
-  links: { display: 'flex', marginInlineStart: { default: '1.25rem', [when.phone]: '0.25rem' }, marginInlineEnd: 'auto' },
+  links: { display: 'flex', marginInlineStart: { default: '1.25rem', [when.phone]: 0 }, marginInlineEnd: 'auto' },
   item: { flexShrink: 0 },
+  // Closer on phones, so that the changelog has room there too.
+  link: { maxWidth: 'none', marginInline: { default: 0, [when.phone]: '-0.25rem' } },
   here: { color: color.text },
   wide: { display: { default: 'inline-flex', [when.phone]: 'none' } },
-  // Next to Install there is no room for it on the smallest phones. The footer has it too.
-  roomy: { display: { default: 'inline-flex', '@media (max-width: 25.49rem)': 'none' } },
+  // Next to Install there is no room for it on small phones. The footer has it too.
+  roomy: { display: { default: 'inline-flex', '@media (max-width: 23.24rem)': 'none' } },
   glyph: { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' },
+  // With forced colours there is nothing to switch.
+  theme: { display: { default: 'inline-flex', [when.forced]: 'none' } },
   // The page's scheme shows one of them, so it is right before any script has run.
   sun: { stroke: 'light-dark(currentColor, transparent)' },
   moon: { stroke: 'light-dark(transparent, currentColor)' },

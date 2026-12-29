@@ -74,7 +74,7 @@ const styles = stylex.create({
   },
   front: {
     display: 'grid',
-    gridTemplateColumns: { default: 'minmax(0, 7fr) minmax(0, 5fr)', [when.narrow]: '1fr' },
+    gridTemplateColumns: { default: 'minmax(0, 7fr) minmax(0, 5fr)', [when.narrow]: 'minmax(0, 1fr)' },
     alignItems: 'end',
     paddingTop: { default: 'clamp(8rem, 17svh, 11rem)', [when.phone]: '7.5rem' },
   },

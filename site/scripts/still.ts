@@ -53,7 +53,7 @@ for (const { name, ledge, size, WIDTH, scheme, paper } of all) {
           signal: end.signal,
           place: () => [0, -0.5 + (0.55 * ONE) / HEIGHT + 86.5 / scale, scale],
           ledge: () => [(ledge[0] * ONE) / HEIGHT, (ledge[1] * ONE) / HEIGHT, (ledge[2] * ONE) / HEIGHT, 9],
-          isDay: () => scheme === 'light',
+          isLight: () => scheme === 'light',
           onFirstFrame() {
             // On the colour of the page: the noise in a transparent one would take a megabyte.
             const flat = document.createElement('canvas').getContext('2d')!;

@@ -1,6 +1,6 @@
 import { Button } from '@astryxdesign/core/Button';
 import { pane, type } from '@site/ui/styles';
-import { color, ease, when } from '@site/ui/tokens.stylex';
+import { color, ease, glow, when } from '@site/ui/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { Fragment, useState } from 'react';
 
@@ -143,7 +143,7 @@ const styles = stylex.create({
     transitionProperty: 'color, text-shadow',
     transitionDuration: { default: '240ms', [when.calm]: '0ms' },
   },
-  counted: { color: color.text, textShadow: '0 0 36px light-dark(rgb(18 184 146 / 0.45), rgb(80 227 194 / 0.8))' },
+  counted: { color: color.text, textShadow: `0 0 36px light-dark(rgb(${glow.mint} / 0.45), rgb(80 227 194 / 0.8))` },
   track: { position: 'relative', display: 'flex', alignItems: 'center', height: 48 },
   half: {
     flex: 1,
@@ -154,8 +154,8 @@ const styles = stylex.create({
   },
   // Dots, for as long as nothing has gone this way.
   ahead: { backgroundImage: 'radial-gradient(circle, light-dark(rgb(9 10 12 / 0.35), rgb(255 255 255 / 0.3)) 1px, transparent 1.2px)', backgroundSize: '10px 2px' },
-  lit: { backgroundColor: color.blue, boxShadow: '0 0 18px light-dark(rgb(47 125 246 / 0.35), rgb(77 155 255 / 0.7))' },
-  arrived: { backgroundImage: 'none', backgroundColor: color.mint, boxShadow: '0 0 18px light-dark(rgb(18 184 146 / 0.35), rgb(80 227 194 / 0.7))', transitionDelay: { default: '160ms', [when.calm]: '0ms' } },
+  lit: { backgroundColor: color.blue, boxShadow: `0 0 18px light-dark(rgb(${glow.blue} / 0.35), rgb(77 155 255 / 0.7))` },
+  arrived: { backgroundImage: 'none', backgroundColor: color.mint, boxShadow: `0 0 18px light-dark(rgb(${glow.mint} / 0.35), rgb(80 227 194 / 0.7))`, transitionDelay: { default: '160ms', [when.calm]: '0ms' } },
   gate: {
     width: { default: 72, [when.phone]: 28 },
     height: 2,
@@ -174,8 +174,8 @@ const styles = stylex.create({
     height: 10,
     margin: '-5px 0 0 -5px',
     borderRadius: 99,
-    backgroundColor: 'light-dark(#2f7df6, #fff)',
-    boxShadow: '0 0 22px 6px light-dark(rgb(47 125 246 / 0.4), rgb(120 180 255 / 0.9))',
+    backgroundColor: `light-dark(rgb(${glow.blue}), #fff)`,
+    boxShadow: `0 0 22px 6px light-dark(rgb(${glow.blue} / 0.4), rgb(120 180 255 / 0.9))`,
     opacity: 0,
     animationTimingFunction: 'cubic-bezier(0.45, 0, 0.2, 1)',
     display: { default: 'block', [when.calm]: 'none' },

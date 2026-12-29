@@ -57,8 +57,8 @@ Buttons, key caps, the palette and the navigation of the docs are Astryx's; thei
 `ui/src/theme/theme.ts`. `ui/src/lib/astryx.ts` compiles them from source, so
 that a page carries only the styles it uses.
 
-Every colour is a pair, for a light page and a dark one. Pages follow the reader's system
-until they switch in the bar (`ui/src/mode.ts`).
+Every colour is a pair, for a light page and a dark one. Pages follow the reader's system,
+unless the reader has switched to the other one in the bar (`ui/src/mode.ts`).
 
 ## Deployment
 

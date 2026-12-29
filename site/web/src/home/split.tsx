@@ -1,5 +1,5 @@
 import { pane, type } from '@site/ui/styles';
-import { color, when } from '@site/ui/tokens.stylex';
+import { color, glow, when } from '@site/ui/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useState } from 'react';
 
@@ -15,8 +15,10 @@ const tint = (status: string) => colours.status[status as TaskStatus];
 /** The same tasks, in the words of the terminal app. */
 const tasks = rows.map(([abbr]) => TASKS.find(({ id }) => id === abbr)!);
 
-/** How far the text runs into the light of the line. */
-const FADE = '2.5rem';
+/** On the tinted side of a light page, text needs a little more ink. */
+const inked = (status: string) => `color-mix(in srgb, ${tint(status)} 90%, light-dark(#000, ${tint(status)}))`;
+/** How far the text runs into the light of the line, which at either end is not there to run into. */
+const fade = (room: number) => `min(2.5rem, ${room}%)`;
 
 /** One list, read by a person on one side of the line and by an agent on the other. */
 export function Split() {
@@ -30,7 +32,7 @@ export function Split() {
         </>
       }>
       <div {...stylex.props(pane.glass, pane.figure, styles.figure)}>
-        <div {...stylex.props(styles.side, styles.human)} style={{ maskImage: `linear-gradient(90deg, #000 calc(${at}% - ${FADE}), transparent ${at}%)` }}>
+        <div {...stylex.props(styles.side, styles.human)} style={{ maskImage: `linear-gradient(90deg, #000 calc(${at}% - ${fade(100 - at)}), transparent ${at}%)` }}>
           <ul {...stylex.props(styles.rows)}>
             {tasks.map((task) => (
               <li key={task.id} {...stylex.props(styles.row)}>
@@ -48,7 +50,7 @@ export function Split() {
         <div
           aria-hidden="true"
           {...stylex.props(styles.side, styles.agent)}
-          style={{ maskImage: `linear-gradient(90deg, transparent ${at}%, #000 calc(${at}% + ${FADE}))` }}
+          style={{ maskImage: `linear-gradient(90deg, transparent ${at}%, #000 calc(${at}% + ${fade(at)}))` }}
         >
           <ul {...stylex.props(type.code, styles.rows)}>
             {rows.map(([abbr, status, due]) => (
@@ -57,7 +59,7 @@ export function Split() {
                   [<b {...stylex.props(styles.value)}>"{abbr}"</b>,
                 </span>
                 <span>
-                  <b {...stylex.props(styles.value)} style={{ color: tint(status) }}>
+                  <b {...stylex.props(styles.value)} style={{ color: inked(status) }}>
                     "{status}"
                   </b>
                   ,
@@ -139,7 +141,7 @@ const styles = stylex.create({
     insetBlock: 0,
     width: 1,
     backgroundColor: color.blue,
-    boxShadow: '0 0 24px 1px light-dark(rgb(47 125 246 / 0.3), rgb(77 155 255 / 0.55)), 0 0 90px 12px light-dark(rgb(47 125 246 / 0.14), rgb(77 155 255 / 0.22))',
+    boxShadow: `0 0 24px 1px light-dark(rgb(${glow.blue} / 0.3), rgb(77 155 255 / 0.55)), 0 0 90px 12px light-dark(rgb(${glow.blue} / 0.14), rgb(77 155 255 / 0.22))`,
     pointerEvents: 'none',
   },
   grip: {
@@ -150,8 +152,8 @@ const styles = stylex.create({
     height: 44,
     marginTop: -22,
     borderRadius: 99,
-    backgroundColor: 'light-dark(#2f7df6, #dbe9ff)',
-    boxShadow: '0 0 18px light-dark(rgb(47 125 246 / 0.45), rgb(77 155 255 / 0.9))',
+    backgroundColor: `light-dark(rgb(${glow.blue}), #dbe9ff)`,
+    boxShadow: `0 0 18px light-dark(rgb(${glow.blue} / 0.45), rgb(77 155 255 / 0.9))`,
   },
   range: {
     position: 'absolute',

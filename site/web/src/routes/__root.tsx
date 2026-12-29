@@ -1,6 +1,6 @@
 import geist from '@site/ui/geist';
 import { DESCRIPTION, NAME, PAPER, SITE_URL } from '@site/ui/lib/site';
-import { DRAW_STORED } from '@site/ui/mode';
+import { DRAW_STORED, forScheme, SCHEMES } from '@site/ui/mode';
 import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router';
 
 import css from '../style.css?url';
@@ -45,8 +45,9 @@ function Root() {
     <html lang="en" data-astryx-theme="ontrack" suppressHydrationWarning>
       <head>
         <HeadContent />
-        <meta name="theme-color" data-scheme="light" media="(prefers-color-scheme: light)" content={PAPER.light} suppressHydrationWarning />
-        <meta name="theme-color" data-scheme="dark" media="(prefers-color-scheme: dark)" content={PAPER.dark} suppressHydrationWarning />
+        {SCHEMES.map((scheme) => (
+          <meta key={scheme} name="theme-color" {...forScheme(scheme)} content={PAPER[scheme]} suppressHydrationWarning />
+        ))}
         <script dangerouslySetInnerHTML={{ __html: DRAW_STORED }} />
         <script type="speculationrules" dangerouslySetInnerHTML={{ __html: NEAR }} />
       </head>

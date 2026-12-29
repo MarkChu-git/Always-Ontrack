@@ -3,6 +3,14 @@ import type { ThemeMode } from '@astryxdesign/core/theme';
 import { useSyncExternalStore } from 'react';
 
 const KEY = 'theme';
+export const SCHEMES = ['light', 'dark'] as const;
+
+/** Marks a picture or a colour that is there once for each scheme. `draw` picks between them. */
+export const forScheme = (scheme: (typeof SCHEMES)[number], when = 'all') => ({
+  'data-scheme': scheme,
+  'data-when': when,
+  media: `${when} and (prefers-color-scheme: ${scheme})`,
+});
 
 /** What the reader chose before. */
 function stored(key: string): ThemeMode {
@@ -19,14 +27,17 @@ function draw(mode: ThemeMode) {
   const root = document.documentElement;
   if (mode === 'system') delete root.dataset.theme;
   else root.dataset.theme = mode;
-  // What there is one of for a light page and one for a dark one: pictures, and the colour of a phone's browser.
+  // As `forScheme` marks them.
   for (const one of document.querySelectorAll<HTMLMetaElement | HTMLSourceElement>('[data-scheme]')) {
-    const { scheme, when = 'all' } = one.dataset;
+    const { scheme, when = '' } = one.dataset;
     one.media = mode === 'system' ? `${when} and (prefers-color-scheme: ${scheme})` : mode === scheme ? when : 'not all';
   }
 }
 
-/** For the head of every page, so that the choice is there before anything is drawn, and after a picture that cannot wait. Both must do without the rest of this file. */
+/**
+ * For the head of every page, so that the choice is there before anything is drawn, and again after
+ * each picture made with `forScheme`. `draw` and `stored` must do without the rest of this file.
+ */
 export const DRAW_STORED = `(${draw})((${stored})('${KEY}'))`;
 
 let current: ThemeMode | undefined;

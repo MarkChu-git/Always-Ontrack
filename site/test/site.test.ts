@@ -122,7 +122,7 @@ test('every command line in the docs is one the CLI takes', () => {
 test('the script in the head draws the chosen mode, and needs nothing from outside itself', () => {
   const run = (getItem: () => string | null) => {
     const root = { dataset: { theme: 'light' } as { theme?: string } };
-    const ones = ['light', 'dark'].flatMap((scheme) => [{}, { when: '(max-width: 9rem)' }].map((more) => ({ dataset: { scheme, ...more }, media: '' })));
+    const ones = ['light', 'dark'].flatMap((scheme) => ['all', '(max-width: 9rem)'].map((when) => ({ dataset: { scheme, when }, media: '' })));
     const page = { documentElement: root, querySelectorAll: () => ones };
     new Function('localStorage', 'document', DRAW_STORED)({ getItem }, page);
     return [root.dataset.theme, ...ones.map(({ media }) => media)];

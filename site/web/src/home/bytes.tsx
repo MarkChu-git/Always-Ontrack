@@ -1,5 +1,5 @@
 import { type } from '@site/ui/styles';
-import { color, ease, when } from '@site/ui/tokens.stylex';
+import { color, ease, glow, when } from '@site/ui/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 
@@ -86,7 +86,7 @@ const styles = stylex.create({
   },
   lit: {
     backgroundColor: color.blue,
-    boxShadow: '0 0 0 1px light-dark(rgb(47 125 246 / 0.4), rgb(160 205 255 / 0.5)), 0 0 28px light-dark(rgb(47 125 246 / 0.35), rgb(77 155 255 / 0.65)), 0 0 90px light-dark(rgb(47 125 246 / 0.16), rgb(77 155 255 / 0.3))',
+    boxShadow: `0 0 0 1px light-dark(rgb(${glow.blue} / 0.4), rgb(160 205 255 / 0.5)), 0 0 28px light-dark(rgb(${glow.blue} / 0.35), rgb(77 155 255 / 0.65)), 0 0 90px light-dark(rgb(${glow.blue} / 0.16), rgb(77 155 255 / 0.3))`,
   },
   steps: { display: 'grid', gridAutoRows: '1fr' },
   step: {

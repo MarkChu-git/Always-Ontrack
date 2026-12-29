@@ -64,7 +64,7 @@ export const control = stylex.create({
   },
 });
 
-/** A pane of glass: an edge that catches light from above. A figure on it is on white paper by day. */
+/** A pane of glass: an edge that catches light from above. On a light page a figure lies on white. */
 export const pane = stylex.create({
   glass: {
     borderRadius: '1.125rem',
