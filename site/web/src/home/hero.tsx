@@ -5,7 +5,7 @@ import { INSTALL } from '@site/ui/lib/site';
 import { control, page, type } from '@site/ui/styles';
 import { color, when } from '@site/ui/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import { useCallback, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { Mark, Still } from './mark';
 import { Tui } from './tui';
@@ -16,11 +16,10 @@ export function Hero({ latest }: { latest: Release | undefined }) {
   const screen = useRef<HTMLDivElement>(null);
   const [isPlaying, setPlaying] = useState(true);
   const [isLive, setLive] = useState(false);
-  const onLive = useCallback(() => setLive(true), []);
 
   return (
     <section {...stylex.props(styles.hero)}>
-      <Mark box={stand} ledge={panel} isLive={isLive} onLive={onLive} xstyle={styles.canvas} />
+      <Mark box={stand} ledge={panel} isLive={isLive} onLive={setLive} xstyle={styles.canvas} />
       <div {...stylex.props(page.column, styles.front)}>
         <div {...stylex.props(styles.words)}>
           <h1 {...stylex.props(type.display)}>Never miss a task again.</h1>
@@ -33,7 +32,7 @@ export function Hero({ latest }: { latest: Release | undefined }) {
           </div>
         </div>
         <div ref={stand} {...stylex.props(styles.stand)}>
-          <Still name="window" narrow="window-narrow" isCovered={isLive} isFirst />
+          <Still name="window" wide="72.8rem" narrow="window-narrow" small="min(203vw, 49.4rem)" isCovered={isLive} isFirst />
         </div>
       </div>
       <div {...stylex.props(page.column)}>

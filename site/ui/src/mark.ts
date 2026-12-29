@@ -17,8 +17,8 @@ uniform float time;
 uniform vec2 look;
 /** Middle of the mark in screen heights from the centre, and its scale. */
 uniform vec3 place;
-/** Left and right end of what it stands on, and how round its corners are. */
-uniform vec3 ledge;
+/** Left and right end of what it stands on, how round its corners are, and how far down something covers it. */
+uniform vec4 ledge;
 
 const vec3 BLUE=vec3(.075,.31,1.);
 const vec3 INDIGO=vec3(.09,.06,1.);
@@ -80,8 +80,9 @@ vec3 filament(vec3 o,vec3 r,vec3 a,vec3 b,vec3 tint,float shift){
   float u=clamp(dot(ao+r*t,ab)/bb,0.,1.);
   float d=length(ao+r*t-ab*u);
   float power=run(u,shift);
-  vec3 c=tint*(.75/(1.+d*d*.012)+.9*exp(-d*d*.030));
-  return (c+vec3(.75,.86,1.)*exp(-d*d*.16)*.9)*power;
+  vec3 c=tint*(.65/(1.+d*d*.014)+.8*exp(-d*d*.036));
+  /* The tube itself, with an edge to it. */
+  return (c+mix(tint,vec3(.80,.90,1.),.6)*smoothstep(2.9,2.1,d)*.7+vec3(.80,.90,1.)*exp(-d*d*.55)*.9)*power;
 }
 vec3 inside(int id,vec3 o,vec3 r){
   if(id==0)return filament(o,r,vec3(-119.96,-55.9,-16.),vec3(2.,66.,-16.),BLUE,0.);
@@ -112,7 +113,7 @@ vec3 shade(vec2 uv){
     near=min(near,m);
     float s=max(m,.3);
     vec3 l=vec3(exp(-d.x*.030),exp(-d.y*.034),exp(-d.z*.040));
-    glow+=(BLUE*l.x*.55+INDIGO*l.y*.7+MINT*l.z*.34)*min(s,14.)*.0021;
+    glow+=(BLUE*l.x*.55+INDIGO*l.y*.7+MINT*l.z*.34)*min(s,14.)*.0015;
     if(m<.12){hit=true;break;}
     t+=s*.92;if(t>900.)break;
   }
@@ -145,7 +146,10 @@ vec3 shade(vec2 uv){
   c+=(id!=0?BLUE*exp(-max(e.x,0.)*.05):vec3(0))*.10
     +(id!=1?INDIGO*exp(-max(e.y,0.)*.05):vec3(0))*.14
     +(id!=2?MINT*exp(-max(e.z,0.)*.05):vec3(0))*.08;
-  c+=studio(reflect(ray,n))*(fresnel*1.5+.05)*vec3(.90,.95,1.);
+  c+=studio(reflect(ray,n))*(fresnel*1.5+.07)*vec3(.90,.95,1.);
+  /* Glass is brightest where it turns away: a line that parts it from its own light. */
+  float turned=1.-clamp(-dot(n,ray),0.,1.);
+  c+=mix(tint,vec3(.75,.88,1.),.3)*pow(turned,9.)*1.8;
   return c+glow*.35;
 }
 void main(){
@@ -158,6 +162,7 @@ void main(){
   /* It ends where the glass does, round corners and all. */
   vec2 corner=ledge.z-vec2(min(mid.x-ledge.x,ledge.y-mid.x),under);
   bool mirrored=under>0.&&mid.x>ledge.x&&mid.x<ledge.y&&(min(corner.x,corner.y)<0.||length(corner)<ledge.z);
+  if(mirrored&&under>ledge.w&&min(mid.x-ledge.x,ledge.y-mid.x)>.014){pixel=vec4(0);return;}
   if(mirrored){
     float fade=.42*exp(-under*9.);
     for(int i=0;i<8;i++){
@@ -186,11 +191,13 @@ void main(){
 export interface MarkOptions {
   /** Where the mark stands, for a canvas of this shape. */
   place(width: number, height: number): [x: number, y: number, scale: number];
-  /** Left and right end of what it stands on and the radius of its corners, in the same measure as x. */
-  ledge(width: number, height: number): [left: number, right: number, radius: number];
+  /** Of what it stands on, in the same measure as x: both ends, the radius of its corners, and how much of it shows. */
+  ledge(width: number, height: number): [left: number, right: number, radius: number, depth: number];
   /** Ends it. */
   signal: AbortSignal;
   onFirstFrame?(): void;
+  /** It has stopped, because this machine cannot keep up. What it drew last stays for a second. */
+  onTooSlow?(): void;
 }
 
 /** Names that drivers without a graphics card go by. */
@@ -245,9 +252,14 @@ export async function startMark(canvas: HTMLCanvasElement, options: MarkOptions)
 
   let frame = 0;
   let onScreen = true;
-  let quality = 1;
   let slow = 0;
   let last = 0;
+  /** Every how many frames of the screen it draws. */
+  let pace = 1;
+  let turn = 0;
+  /** What the screen takes for a frame with nothing to draw. A phone that saves power takes 33. */
+  let rest = 0;
+  let resting = 0;
   // Where the still picture was taken.
   let clock = 5.2;
   const look = [0, 0];
@@ -255,7 +267,8 @@ export async function startMark(canvas: HTMLCanvasElement, options: MarkOptions)
 
   const resize = () => {
     const box = canvas.getBoundingClientRect();
-    const density = Math.min(devicePixelRatio, 1.5) * quality;
+    // Never fewer than the screen has, up to where nobody sees a difference: a soft picture is no picture of glass.
+    const density = Math.min(devicePixelRatio, 2);
     canvas.width = Math.max(1, Math.round(box.width * density));
     canvas.height = Math.max(1, Math.round(box.height * density));
   };
@@ -263,29 +276,42 @@ export async function startMark(canvas: HTMLCanvasElement, options: MarkOptions)
     frame = 0;
     const passed = last ? now - last : 16;
     last = now;
-    // A phone that cannot keep up gets fewer pixels, not fewer frames.
-    if (passed > 26 && passed < 200) slow += 1;
-    else slow = Math.max(0, slow - 1);
-    if (slow > 24 && quality > 0.45) {
-      quality *= 0.75;
-      slow = 0;
-      resize();
-    }
     clock += Math.min(passed, 50) / 1000;
+    if (resting) {
+      // The first frame after a drawn one still waits for it.
+      if (resting < 6) rest = resting === 5 ? passed : Math.min(rest, passed);
+      resting -= 1;
+      return wake();
+    }
+    // Who cannot keep up gets fewer frames, and then the still picture, but never fewer pixels.
+    if (passed > Math.max(26, rest * 1.5) && passed < 1000) slow += passed > 60 ? 4 : 1;
+    else slow = Math.max(0, slow - 1);
+    if (slow > 24) {
+      slow = 0;
+      if (!rest) resting = 6;
+      else if (pace === 1) pace = 2;
+      else {
+        options.onTooSlow?.();
+        return stop();
+      }
+    }
+    turn = (turn + 1) % pace;
+    if (turn) return wake();
     for (const i of [0, 1] as const) look[i]! += (aim[i]! - look[i]!) * 0.05;
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform2f(uniforms.size, canvas.width, canvas.height);
     gl.uniform1f(uniforms.time, clock);
     gl.uniform2f(uniforms.look, look[0]!, look[1]!);
     gl.uniform3f(uniforms.place, ...place(canvas.clientWidth, canvas.clientHeight));
-    gl.uniform3f(uniforms.ledge, ...ledge(canvas.clientWidth, canvas.clientHeight));
+    gl.uniform4f(uniforms.ledge, ...ledge(canvas.clientWidth, canvas.clientHeight));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     onFirstFrame?.();
     onFirstFrame = undefined;
     wake();
   };
+  let isOver = false;
   const wake = () => {
-    if (!frame && onScreen && !document.hidden) frame = requestAnimationFrame(draw);
+    if (!frame && !isOver && onScreen && !document.hidden) frame = requestAnimationFrame(draw);
   };
   const point = (event: PointerEvent) => {
     if (event.pointerType !== 'mouse') return;
@@ -308,10 +334,13 @@ export async function startMark(canvas: HTMLCanvasElement, options: MarkOptions)
   sight.observe(canvas);
   addEventListener('pointermove', point, { passive: true, signal });
   document.addEventListener('visibilitychange', show, { signal });
-  signal.addEventListener('abort', () => {
+  const stop = () => {
+    if (isOver) return;
+    isOver = true;
     cancelAnimationFrame(frame);
     sizes.disconnect();
     sight.disconnect();
-    free();
-  });
+    setTimeout(free, 1000);
+  };
+  signal.addEventListener('abort', stop);
 }

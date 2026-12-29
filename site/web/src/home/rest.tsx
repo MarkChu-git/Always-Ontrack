@@ -7,7 +7,7 @@ import { INSTALL } from '@site/ui/lib/site';
 import { page, type } from '@site/ui/styles';
 import { color, when } from '@site/ui/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import { useCallback, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { agentMessage, features } from 'virtual:product';
 
 import { Mark, Still } from './mark';
@@ -63,12 +63,11 @@ export function Install() {
   const [isCopied, copy] = useCopy(agentMessage);
   const stand = useRef<HTMLDivElement>(null);
   const [isLive, setLive] = useState(false);
-  const onLive = useCallback(() => setLive(true), []);
   return (
     <section {...stylex.props(styles.end)}>
-      <Mark box={stand} isLive={isLive} onLive={onLive} xstyle={styles.canvas} />
+      <Mark box={stand} isLive={isLive} onLive={setLive} xstyle={styles.canvas} />
       <div ref={stand} {...stylex.props(styles.stand)}>
-        <Still name="ground" isCovered={isLive} />
+        <Still name="ground" wide="65rem" small="65rem" isCovered={isLive} />
       </div>
       <hr {...stylex.props(styles.ledge)} />
       <div {...stylex.props(page.column, styles.install)}>

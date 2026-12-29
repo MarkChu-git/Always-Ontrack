@@ -19,7 +19,7 @@ interface MarkProps {
   /** What they are mirrored in, when that ends before the picture does. */
   ledge?: RefObject<HTMLElement | null>;
   isLive: boolean;
-  onLive(): void;
+  onLive(isLive: boolean): void;
   xstyle: stylex.StyleXStyles;
 }
 
@@ -37,7 +37,8 @@ export function Mark({ box, ledge, isLive, onLive, xstyle }: MarkProps) {
       if (end.signal.aborted) return;
       await startMark(room, {
         signal: end.signal,
-        onFirstFrame: onLive,
+        onFirstFrame: () => onLive(true),
+        onTooSlow: () => onLive(false),
         place(width, height) {
           const all = room.getBoundingClientRect();
           const here = box.current!.getBoundingClientRect();
@@ -47,7 +48,7 @@ export function Mark({ box, ledge, isLive, onLive, xstyle }: MarkProps) {
           return [middle, 0.5 - floor + MARK.half / scale, scale];
         },
         ledge(width, height) {
-          if (!ledge) return [-width / height, width / height, 0];
+          if (!ledge) return [-width / height, width / height, 0, 9];
           const all = room.getBoundingClientRect();
           const here = ledge.current!.getBoundingClientRect();
           const radius = parseFloat(getComputedStyle(ledge.current!).borderTopLeftRadius);
@@ -55,6 +56,8 @@ export function Mark({ box, ledge, isLive, onLive, xstyle }: MarkProps) {
             (here.left - all.left - width / 2) / height,
             (here.right - all.left - width / 2) / height,
             radius / height,
+            // A little under the rounded corners of what is inside it.
+            (ledge.current!.lastElementChild!.getBoundingClientRect().top - here.top + radius) / height,
           ];
         },
       });
@@ -77,9 +80,14 @@ export function Mark({ box, ledge, isLive, onLive, xstyle }: MarkProps) {
   return <canvas ref={canvas} aria-hidden="true" {...stylex.props(styles.canvas, isLive && styles.live, xstyle)} />;
 }
 
+const both = (name: string) => `/mark/${name}.webp 1400w, /mark/${name}-large.webp 2400w`;
+
 interface StillProps {
-  /** Its file in public/mark/, and another for phones and tablets. */
+  /** Its files in public/mark/, and how wide it is on a wide and on a narrow screen. */
   name: string;
+  wide: string;
+  small: string;
+  /** Others for phones and tablets. */
   narrow?: string;
   /** The live one is there and covers it. */
   isCovered: boolean;
@@ -87,10 +95,12 @@ interface StillProps {
 }
 
 /** One frame of the mark, for the box it stands in. Made by scripts/still.ts, which knows the same shape. */
-export const Still = ({ name, narrow, isCovered, isFirst = false }: StillProps) => (
+export const Still = ({ name, wide, small, narrow, isCovered, isFirst = false }: StillProps) => (
   <picture>
-    {narrow && <source media={when.narrow.replace('@media ', '')} srcSet={`/mark/${narrow}.webp`} />}
+    <source media={when.narrow.replace('@media ', '')} srcSet={both(narrow ?? name)} sizes={small} />
     <img
+      srcSet={both(name)}
+      sizes={wide}
       src={`/mark/${name}.webp`}
       alt=""
       width={1400}
