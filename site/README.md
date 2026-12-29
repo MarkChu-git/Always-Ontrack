@@ -31,7 +31,8 @@ bun run check && bun test   # after a build
 ## The docs
 
 Each page is `docs/src/content/<slug>.mdx`, written for people who use the tool,
-and has one line in `ui/src/lib/site.ts`. What is only for contributors stays in
+and has one line in `ui/src/lib/site.ts`. Only the two references are pages of
+their own: `commands.astro` and `agent-commands.astro` in `docs/src/pages/`. What is only for contributors stays in
 the repository's `docs/`.
 
 A page can use `<Shown name="…" />` (a command with what it really printed),

@@ -124,7 +124,7 @@ bun add --global ontrack-cli
    ontrack submission upload --project-id 87 --abbr D4 --file ./report.pdf --confirm
    ```
 
-不带参数运行 `ontrack` 会打开[全屏界面](https://ontrack.hanyang.app/docs/app/)。在 Windows 与 musl Linux
+在终端里不带参数运行 `ontrack` 会打开[全屏界面](https://ontrack.hanyang.app/docs/app/)。在 Windows 与 musl Linux
 上打开的是编号菜单。
 
 ## 文档

@@ -113,7 +113,7 @@ test('every command line in the docs is one the CLI takes', () => {
     }
     // The help names --output only where nothing else is to be said.
     for (const flag of rest.replace('--output agent-json', '').match(/--[a-z][a-z-]*/gu) ?? []) {
-      expect({ file, line, has: command.usage.some((usage) => usage.includes(flag)) }).toEqual({ file, line, has: true });
+      expect({ file, line, has: command.usage.some((usage) => usage.match(/--[a-z][a-z-]*/gu)?.includes(flag)) }).toEqual({ file, line, has: true });
     }
   }
 });

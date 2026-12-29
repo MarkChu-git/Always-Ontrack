@@ -127,7 +127,7 @@ This installs the `ontrack` command. To run it from a source checkout, see
    ontrack submission upload --project-id 87 --abbr D4 --file ./report.pdf --confirm
    ```
 
-Running `ontrack` with no arguments opens the [full-screen app](https://ontrack.hanyang.app/docs/app/). On
+In a terminal, `ontrack` with no arguments opens the [full-screen app](https://ontrack.hanyang.app/docs/app/). On
 Windows and musl Linux it opens a numbered menu.
 
 ## Docs

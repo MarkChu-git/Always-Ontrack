@@ -96,8 +96,8 @@ export function fields(schema: JsonSchema): Field[] {
 export function returned(schema: JsonSchema): string[] {
   const names = (one: JsonSchema): string[] => {
     const own = one.properties ?? {};
-    const rows = Object.values(own).find((property) => property.type === 'array' && property.items?.properties);
-    return Object.keys(rows?.items?.properties ?? own);
+    const rows = Object.values(own).flatMap((property) => (property.type === 'array' && property.items?.properties) || []);
+    return (rows.length > 0 ? rows : [own]).flatMap((row) => Object.keys(row));
   };
   return [...new Set((schema.oneOf ?? schema.anyOf ?? [schema]).flatMap(names))];
 }

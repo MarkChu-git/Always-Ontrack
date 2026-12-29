@@ -219,6 +219,9 @@ function reference(): { title: string; commands: Command[] }[] {
     if (!own) throw new Error(`docs/src/commands.ts does not have "ontrack ${words}"`);
     own.push(line);
   }
+  const all = flagsOf([...lines.values()].flat());
+  const unknown = [...Object.keys(SHARED), ...EVERYWHERE.map(({ flag }) => flag.split(' ')[0]!)].find((flag) => !all.includes(flag));
+  if (unknown) throw new Error(`No command has ${unknown}`);
   return GROUPS.map(({ title, commands }) => ({
     title,
     commands: Object.entries(commands).map(([name, { text, options = {}, more }]) => {

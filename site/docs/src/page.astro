@@ -86,10 +86,16 @@ const url = new URL(here, Astro.site);
       const take = document.querySelector<HTMLButtonElement>('.take')!;
       const label = take.textContent;
       take.addEventListener('click', async () => {
-        const text = fetch(take.dataset.from!).then((response) => response.text());
+        const text = fetch(take.dataset.from!).then((response) => {
+          if (!response.ok) throw new Error(`${response.status}`);
+          return response.text();
+        });
         // Safari lets go of the click before the text is there, unless it is promised one.
-        await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then((all) => new Blob([all], { type: 'text/plain' })) })]);
-        take.textContent = 'Copied';
+        const item = new ClipboardItem({ 'text/plain': text.then((all) => new Blob([all], { type: 'text/plain' })) });
+        take.textContent = await navigator.clipboard.write([item]).then(
+          () => 'Copied',
+          () => 'Could not copy',
+        );
         setTimeout(() => (take.textContent = label), 1800);
       });
 
