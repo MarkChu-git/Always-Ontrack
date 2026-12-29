@@ -4,16 +4,15 @@ import stylex from '@stylexjs/unplugin';
 import { defineConfig } from 'astro/config';
 
 import { astryx } from '../ui/src/lib/astryx.ts';
-
-const site = process.env['VITE_SITE_URL'] || 'http://localhost:4320';
+import { SITE_URL } from '../ui/src/lib/site.ts';
 
 export default defineConfig({
-  site,
+  site: SITE_URL,
   base: '/docs',
   trailingSlash: 'always',
   // The Start app's assets are the site; these pages are the /docs folder in them.
   outDir: './dist',
-  integrations: [react(), sitemap({ customPages: [`${site}/`, `${site}/changelog`] })],
+  integrations: [react(), sitemap({ customPages: [`${SITE_URL}/`, `${SITE_URL}/changelog`] })],
   devToolbar: { enabled: false },
   markdown: {
     shikiConfig: {

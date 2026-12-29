@@ -1,10 +1,8 @@
 import geist from '@site/ui/geist';
-import { DESCRIPTION, NAME } from '@site/ui/lib/site';
+import { DESCRIPTION, NAME, SITE_URL } from '@site/ui/lib/site';
 import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router';
 
 import css from '../style.css?url';
-
-const SITE_URL = import.meta.env.VITE_SITE_URL ?? '';
 
 /** Pages of either app are fetched when a pointer comes near a link to them. */
 const NEAR = JSON.stringify({

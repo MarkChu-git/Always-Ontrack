@@ -1,8 +1,13 @@
 import { bindings, defineConfig } from 'cf/config';
 
+import { HOST } from '../ui/src/lib/site.ts';
+
 export default defineConfig(() => ({
   worker: {
     name: 'always-ontrack',
+    // At one address only, or search engines would find everything twice.
+    domains: [HOST],
+    workersDev: false,
     compatibilityDate: '2026-12-01',
     compatibilityFlags: ['nodejs_compat'],
     entrypoint: '@tanstack/react-start/server-entry',

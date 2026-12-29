@@ -11,7 +11,7 @@ The page, the docs and the changelog of Always Ontrack, on one Cloudflare Worker
 ```bash
 cd site
 bun install
-bun run dev       # the page on :5173, with the docs behind it
+bun run dev       # the page on :4320, with the docs behind it
 bun run build && bun run preview
 bun run check && bun test   # after a build
 ```
@@ -49,11 +49,13 @@ that a page carries only the styles it uses.
 
 ## Deployment
 
+The site is at <https://ontrack.hanyang.app>. That name is in `ui/src/lib/site.ts`,
+and a deployment sets up the domain by itself.
+
 `.github/workflows/site.yml` builds every pull request. It deploys after a push
 to `master`, after a release, and when a release is edited or deleted, once the
-repository has:
+repository has the secret `CLOUDFLARE_API_TOKEN`: one that may edit Workers and
+their routes for the domain. A token that reaches several accounts also needs
+the variable `CLOUDFLARE_ACCOUNT_ID`.
 
-- the variable `SITE_DEPLOY` set to `true`,
-- the variable `SITE_URL`, such as `https://example.com`, without a slash at the end,
-- the variable `CLOUDFLARE_ACCOUNT_ID`,
-- the secret `CLOUDFLARE_API_TOKEN`, allowed to edit Workers.
+By hand, from this folder: `bun run build && bun run deploy`.

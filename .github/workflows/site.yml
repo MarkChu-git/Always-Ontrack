@@ -42,8 +42,7 @@ jobs:
       run:
         working-directory: site
     env:
-      DEPLOY: ${{ github.event_name != 'pull_request' && vars.SITE_DEPLOY == 'true' }}
-      VITE_SITE_URL: ${{ vars.SITE_URL }}
+      DEPLOY: ${{ github.event_name != 'pull_request' && secrets.CLOUDFLARE_API_TOKEN != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
