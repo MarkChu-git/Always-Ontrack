@@ -1,11 +1,4 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/brand/cover-dark.jpg" />
-    <img src="./assets/brand/cover-light.jpg" alt="Always Ontrack — never miss a task again. The agent-first command line for Monash OnTrack / Doubtfire." width="880" />
-  </picture>
-</p>
-
-<p align="center">
   <img src="./assets/brand/logo.svg" alt="" width="96" />
 </p>
 
@@ -30,6 +23,13 @@
   <a href="./README.zh-CN.md">简体中文</a> · <a href="docs/authentication.md">Authentication</a> · <a href="docs/agent-usage.md">Agent usage</a> · <a href="docs/commands.md">Commands</a> · <a href="docs/workflows.md">Workflows</a> · <a href="docs/troubleshooting.md">Troubleshooting</a> · <a href="docs/development.md">Development</a>
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/brand/cover-dark.jpg" />
+    <img src="./assets/brand/cover-light.jpg" alt="The full-screen task list, with every task grouped by status." width="880" />
+  </picture>
+</p>
+
 OnTrack knows what's due and what your tutor said. Now your terminal does too,
 and so does your agent.
 
@@ -37,12 +37,12 @@ and so does your agent.
 
 | | |
 | --- | --- |
-| **Sign in once** | A browser on this machine, pairing with any signed-in browser, or username and password in the terminal. Sessions renew silently where the login method allows it. |
-| **See your work** | `projects`, `units`, `tasks`, `inbox`, `task show`, and a full-screen TUI when you run `ontrack` with no arguments. |
-| **Follow feedback** | `feedback list`, `feedback watch`, `watch`. |
-| **Move files** | `pdf task`, `pdf submission`, `task resources`, `submission upload`, `submission upload-new-files`. Uploads are a dry run until `--confirm`. |
+| **Sign in once** | A browser on this machine, or username and password in the terminal. Sessions renew silently where the login method allows it. |
+| **See your work** | Units, tasks, due dates and what needs you next, on a full screen with `ontrack` or one list at a time with `projects`, `units`, `tasks`, `inbox` and `task show`. |
+| **Follow feedback** | Read what your tutor wrote with `feedback list`, or leave `feedback watch` or `watch` open and see it as it arrives. |
+| **Move files** | Task sheets, resources and your own submissions come down with `pdf` and `task resources`. Files go up with `submission upload`, a dry run until `--confirm`. |
 | **Drive it from an agent** | [Paste one message](#use-it-with-your-coding-agent) and your agent installs it. JSON in, JSON out, and nothing is submitted until it is confirmed. |
-| **Diagnose** | `doctor`, `discover`, `discover --probe`. |
+| **Diagnose** | `doctor` checks your setup and says what to fix. `discover --probe` shows which parts of OnTrack your account can reach. |
 
 ## Use it with your coding agent
 
@@ -77,32 +77,19 @@ command, with an example: [docs/agent-usage.md](docs/agent-usage.md).
 
 ## Installation
 
-Requirements: Bun `1.5.0+`; macOS, Linux, or Windows (the Lightpanda spike is
-currently limited to macOS/Linux — Windows fails closed until executable ACL
-validation is implemented); network access when you choose to install a reviewed
-browser runtime manually.
-
-Global install (recommended):
+You need Bun `1.5.0` or later, on macOS, Linux or Windows.
 
 ```bash
 bun add --global ontrack-cli
 ```
 
-This provides the `ontrack` executable. To run from a
-source checkout instead:
-
-```bash
-bun install
-bun run build
-bun dist/cli.js auth-method   # or: bun run dev -- auth-method
-```
+This installs the `ontrack` command. To run it from a source checkout, see
+[docs/development.md](docs/development.md).
 
 ## Quick start
 
-The shortest stable path from install to useful output.
-
-1. Sign in — `ontrack login` asks how: a browser on this machine (recommended),
-   pairing (any already signed-in browser), or terminal username/password:
+1. Sign in — `ontrack login` asks how: a browser on this machine (recommended)
+   or terminal username/password:
 
    ```bash
    ontrack login
@@ -140,32 +127,29 @@ The shortest stable path from install to useful output.
    ontrack submission upload --project-id 87 --abbr D4 --file ./report.pdf --confirm
    ```
 
-Running `ontrack` with no arguments opens the full-screen TUI in an interactive
-terminal. Use `ontrack welcome` for the legacy numbered launcher. End-to-end
-recipes: [docs/workflows.md](docs/workflows.md).
+Running `ontrack` with no arguments opens the
+[full-screen TUI](docs/commands.md#tui) in an interactive terminal. On Windows
+and musl Linux it opens the numbered launcher, which `ontrack welcome` opens
+anywhere. End-to-end recipes: [docs/workflows.md](docs/workflows.md).
 
 ## Authentication
 
 `ontrack login` in an interactive terminal recommends a browser window on this
-machine (renewable session) and still offers pairing or terminal
-username/password. `--pair` / `--auto` / `--sso` skip the prompt. Pairing sends
-the credential end-to-end encrypted; `--auto` captures a refresh cookie that can
-renew silently; `--sso` types credentials in the terminal and fills Okta in a
-hidden browser. Both sign in through a private browser profile the CLI keeps, so
-Okta can recognize this machine between logins. Manual redirect URL import and direct
-`--auth-token` login remain as fallbacks. A paired session cannot renew: the
-credential that renews a session is an HttpOnly cookie no bookmark can read, so
-it lasts as long as its access token and `login` says so. See
-[docs/authentication.md](docs/authentication.md) for every login flow, the
-session cache locations, login output, and logout.
+machine and still offers terminal username/password. `--auto` / `--sso` skip the
+prompt. `--auto` captures a refresh cookie that can renew silently; `--sso` types
+credentials in the terminal and fills Okta in a hidden browser. Both sign in
+through a private browser profile the CLI keeps, so Okta can recognize this
+machine between logins. Manual redirect URL import and direct `--auth-token`
+login remain as fallbacks. See [docs/authentication.md](docs/authentication.md)
+for every login flow, the session cache locations, login output, and logout.
 
 ## Command reference
 
 | Command | Purpose |
 | --- | --- |
-| `ontrack` | Full-screen task TUI in interactive terminals |
-| `ontrack welcome` | Legacy numbered launcher with guided task selection |
-| `ontrack login` / `logout` / `whoami` | Interactive sign-in (this machine / pairing / terminal), session cleanup, cached account |
+| `ontrack` | Full-screen task TUI in interactive terminals; the numbered launcher on Windows and musl Linux |
+| `ontrack welcome` | Numbered launcher with guided task selection |
+| `ontrack login` / `logout` / `whoami` | Interactive sign-in (this machine / terminal), session cleanup, cached account |
 | `ontrack auth-method` / `auth status` / `auth ensure` | Authentication method and credential lifecycle |
 | `ontrack projects` / `units` / `tasks` / `inbox` | List project, unit, and task data |
 | `ontrack task show` / `task resources` / `task set-status` | Task detail, resource archives, student status transitions |
@@ -179,21 +163,16 @@ The full reference with every flag and safety note: [docs/commands.md](docs/comm
 
 ## Environment variables
 
-Lightpanda is an explicit, local-only, credential-free experiment; see
-[docs/development.md](docs/development.md#lightpanda-experiment) for the gates
-and the public-page probe.
-
 <details>
 <summary>All environment variables</summary>
 
 | Variable | Purpose | Notes |
 | --- | --- | --- |
 | `ONTRACK_BASE_URL` | Override the default API base URL | Defaults to `https://ontrack.infotech.monash.edu/api` |
-| `ONTRACK_RELAY_URL` | Override the pairing-relay base URL | Set empty to disable pairing; https required except loopback |
-| `ONTRACK_BROWSER_PATH` | Set the Chromium-family browser executable path for SSO automation | Used unless the explicit Lightpanda experiment is enabled |
-| `ONTRACK_BROWSER` | Set to `lightpanda` only with the two Lightpanda gates below | Credential-free compatibility spike; real login fails closed |
-| `ONTRACK_EXPERIMENTAL_LIGHTPANDA` | Set to `1` to acknowledge the Lightpanda experiment | Required together with `ONTRACK_BROWSER=lightpanda` |
-| `ONTRACK_LIGHTPANDA_PATH` | Absolute path to the reviewed local Lightpanda binary | Required for the experiment; the CLI never discovers Lightpanda from `PATH` |
+| `ONTRACK_BROWSER_PATH` | Set the Chromium-family browser executable path for SSO automation | Not used by the Lightpanda experiment |
+| `ONTRACK_BROWSER` | Set to `lightpanda` for the [Lightpanda experiment](docs/development.md#lightpanda-experiment) | Cannot sign in |
+| `ONTRACK_EXPERIMENTAL_LIGHTPANDA` | Set to `1` to allow the Lightpanda experiment | Required together with `ONTRACK_BROWSER=lightpanda` |
+| `ONTRACK_LIGHTPANDA_PATH` | Absolute path to your Lightpanda binary | Required for the experiment; `PATH` is not searched |
 | `ONTRACK_SSO_PROFILE` | Set to `ephemeral` to sign in with a throwaway browser every time | By default the CLI keeps a private SSO browser profile so Okta recognizes this machine; `ontrack logout` deletes it |
 | `ONTRACK_ENABLE_SYSTEM_BROWSER_PROFILE` | Explicitly allow live browser-profile credential discovery | Disabled by default; do not enable for shared/untrusted profiles |
 | `ONTRACK_BROWSER_USER_DATA_DIR` | Override Chromium/Chrome user data root | Used only with `ONTRACK_ENABLE_SYSTEM_BROWSER_PROFILE=1` |

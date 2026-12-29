@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { TestTerminal } from './tui-terminal.ts';
 
 const packagePrefix = 'package/';
 const requiredEntries = [
@@ -173,12 +174,16 @@ export async function terminateSubprocess(
 }
 
 export interface TuiSmokeOptions {
+  /** Which screen a student gets. Defaults to what this system can show. */
+  readonly expect?: 'tui' | 'launcher';
+  readonly env?: Record<string, string>;
   readonly outputLimit?: number;
   readonly terminationGraceMs?: number;
   readonly timeoutMs?: number;
 }
 
 interface TuiSmokeSettings {
+  readonly expect: 'tui' | 'launcher';
   readonly outputLimit: number;
   readonly terminationGraceMs: number;
   readonly timeoutMs: number;
@@ -186,8 +191,9 @@ interface TuiSmokeSettings {
 
 interface TuiCapture {
   readonly failure: Promise<never>;
-  readonly finish: () => { readonly interruptSent: boolean; readonly output: string };
-  readonly terminal: Bun.Terminal;
+  /** The first screen, and what the TUI did not change back. */
+  readonly finish: () => { readonly screen?: string; readonly leftovers: readonly string[] };
+  readonly terminal: TestTerminal;
 }
 
 function resolveTuiSmokeSettings(options: TuiSmokeOptions): TuiSmokeSettings {
@@ -201,37 +207,40 @@ function resolveTuiSmokeSettings(options: TuiSmokeOptions): TuiSmokeSettings {
       throw new Error(`invalid TUI smoke ${name}`);
     }
   }
-  return settings;
+  return {
+    ...settings,
+    expect: options.expect ?? (process.platform === 'win32' ? 'launcher' : 'tui'),
+  };
 }
 
-function createTuiCapture(outputLimit: number): TuiCapture {
-  const decoder = new TextDecoder();
-  let output = '';
-  let outputLimitExceeded = false;
-  let interruptSent = false;
+/** What a student sees first, and how they leave it. */
+const FIRST_SCREENS = {
+  tui: { text: 'Sign in', leave: '\u0003' },
+  // The TUI's engine has no build for Windows, so the numbered launcher opens there.
+  launcher: { text: 'Select action number', leave: '0\r' },
+} as const;
+
+function createTuiCapture(settings: TuiSmokeSettings): TuiCapture {
+  const { text, leave } = FIRST_SCREENS[settings.expect];
+  let screen: string | undefined;
   let failSmoke: (error: Error) => void = () => undefined;
   const failure = new Promise<never>((_, reject) => {
     failSmoke = reject;
   });
-  const terminal = new Bun.Terminal({
-    cols: 100,
-    rows: 32,
-    data(activeTerminal, bytes) {
-      if (outputLimitExceeded) return;
-      output = `${output}${decoder.decode(bytes, { stream: true })}`;
-      if (output.length > outputLimit) {
-        output = output.slice(0, outputLimit + 1);
-        outputLimitExceeded = true;
+  const terminal = new TestTerminal({
+    onOutput(current) {
+      if (current.output.length > settings.outputLimit) {
         failSmoke(new Error('packed no-argument CLI exceeded the TUI smoke output limit'));
-      } else if (!interruptSent && output.includes('Not signed in')) {
-        interruptSent = true;
-        activeTerminal.write('\u0003');
+      } else if (screen === undefined && current.find(text)) {
+        screen = current.text();
+        current.write(leave);
       }
     },
   });
   return {
     failure,
-    finish: () => ({ interruptSent, output: `${output}${decoder.decode()}` }),
+    // The launcher only prints. Around it, Windows changes settings of its own.
+    finish: () => ({ screen, leftovers: settings.expect === 'tui' ? terminal.leftovers() : [] }),
     terminal,
   };
 }
@@ -247,7 +256,6 @@ export function tuiSmokeEnvironment(configRoot: string): Record<string, string> 
     // Pin a refused loopback so CI never calls production or launches a browser.
     ONTRACK_BASE_URL: 'http://127.0.0.1:1',
     ONTRACK_HEADLESS: '1',
-    ONTRACK_RELAY_URL: '',
     TEMP: configRoot,
     TERM: 'xterm-256color',
     TMP: configRoot,
@@ -280,15 +288,14 @@ async function waitForTuiExit(
 
 function validateTuiSmokeResult(
   exitCode: number,
-  capture: ReturnType<TuiCapture['finish']>,
-  outputLimit: number,
+  { screen, leftovers }: ReturnType<TuiCapture['finish']>,
 ): string {
-  if (capture.output.length > outputLimit) {
-    throw new Error('packed no-argument CLI exceeded the TUI smoke output limit');
-  }
   if (exitCode !== 0) throw new Error(`packed TUI exited with code ${exitCode}`);
-  if (!capture.interruptSent) throw new Error('packed no-argument CLI did not render the TUI');
-  return capture.output;
+  if (screen === undefined) throw new Error('packed no-argument CLI did not render the TUI');
+  if (leftovers.length > 0) {
+    throw new Error(`packed TUI left the terminal changed: ${leftovers.join(', ')}`);
+  }
+  return screen;
 }
 
 export function verifyInstalledTui(
@@ -308,25 +315,28 @@ export async function verifyTui(
   options: TuiSmokeOptions = {},
 ): Promise<string> {
   const settings = resolveTuiSmokeSettings(options);
-  const capture = createTuiCapture(settings.outputLimit);
+  const capture = createTuiCapture(settings);
   let exited = false;
   const child = Bun.spawn([...command], {
     cwd,
-    env: tuiSmokeEnvironment(configRoot),
-    terminal: capture.terminal,
+    env: { ...tuiSmokeEnvironment(configRoot), ...options.env },
+    terminal: capture.terminal.pty,
   });
 
   try {
     const exitCode = await waitForTuiExit(child, capture.failure, settings.timeoutMs);
     exited = true;
-    return validateTuiSmokeResult(exitCode, capture.finish(), settings.outputLimit);
+    // The last of its output can arrive after the process has gone.
+    await capture.terminal.quiet();
+    if (capture.terminal.output.length > settings.outputLimit) await capture.failure;
+    return validateTuiSmokeResult(exitCode, capture.finish());
   } finally {
     try {
       if (!exited) {
         await terminateSubprocess(child, settings.terminationGraceMs);
       }
     } finally {
-      if (!capture.terminal.closed) capture.terminal.close();
+      capture.terminal.close();
     }
   }
 }
@@ -418,6 +428,11 @@ async function verifyInstalledPackage(
     throw new Error('packed TUI does not export runTui');
   }
   const tuiOutput = await verifyInstalledTui(paths.cliPath, paths.packageRoot, configRoot);
+  // What a student gets where the TUI cannot be shown.
+  await verifyInstalledTui(paths.cliPath, paths.packageRoot, configRoot, {
+    expect: 'launcher',
+    env: { TERM: 'dumb' },
+  });
   return {
     cliOutput: `${cli.stdout}${cli.stderr}`,
     tuiEntrypoint: 'runTui',

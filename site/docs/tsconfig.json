@@ -1,0 +1,23 @@
+{
+  "extends": "astro/tsconfigs/strict",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "@site/ui/*": [
+        "../ui/src/*"
+      ]
+    },
+    "types": [
+      "bun"
+    ]
+  },
+  "include": [
+    ".astro/types.d.ts",
+    "src",
+    "../ui/src"
+  ],
+  "exclude": [
+    "dist"
+  ]
+}

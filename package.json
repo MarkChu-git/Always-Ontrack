@@ -20,11 +20,12 @@
   },
   "scripts": {
     "build": "bun run clean && tsc -p tsconfig.json && bun run build:tui && bun -e \"import { chmod } from 'node:fs/promises'; await chmod('dist/cli.js', 0o755)\"",
-    "build:tui": "bun build src/tui/index.tsx --target=bun --packages=external --outfile=dist/tui/index.js",
+    "build:tui": "bun scripts/build-tui.ts",
     "build:native": "bun run build && bun scripts/build-native.ts",
     "dev": "bun src/cli.ts",
     "tui": "bun src/tui/index.tsx",
     "test:tui": "bun scripts/smoke-tui.tsx",
+    "tui:shots": "bun scripts/tui-shots.tsx",
     "typecheck:tui": "tsc --noEmit -p tsconfig.tui.json",
     "test": "bun test",
     "test:coverage": "bun test --coverage --coverage-reporter=text --coverage-reporter=lcov && bun scripts/check-coverage.ts",
@@ -89,9 +90,12 @@
   "devDependencies": {
     "@types/node": "^26.6.3",
     "@types/react": "^19.3.0",
+    "@zenbu-labs/pixel": "0.5.0",
     "dependency-cruiser": "18.9.0",
     "fast-check": "4.11.0",
     "knip": "6.49.0",
+    "lucide": "^1.94.0",
+    "react": "~19.2.0",
     "typescript": "7.0.2",
     "vite-plus": "1.8.0"
   },
@@ -105,10 +109,13 @@
     "dist"
   ],
   "dependencies": {
-    "@opentui/core": "^0.5.14",
-    "@opentui/react": "^0.5.14",
     "playwright-core": "^1.63.0",
-    "react": "^19.3.0",
     "zod": "^4.6.7"
+  },
+  "optionalDependencies": {
+    "@zenbu-labs/pixel-native-darwin-arm64": "0.5.0",
+    "@zenbu-labs/pixel-native-darwin-x64": "0.5.0",
+    "@zenbu-labs/pixel-native-linux-arm64": "0.5.0",
+    "@zenbu-labs/pixel-native-linux-x64": "0.5.0"
   }
 }

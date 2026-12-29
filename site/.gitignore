@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.astro/
+.wrangler/
+.cf/
+.tanstack/
+.site-record-*
+# Written by `bun run theme`.
+ui/src/theme/ontrack.*
+web/src/routeTree.gen.ts
+.cloudflare/
+# Written by scripts/releases.ts.
+web/src/releases.json

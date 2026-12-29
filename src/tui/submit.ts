@@ -14,12 +14,14 @@
  *
  * Injectable into the App so headless smoke tests drive it with fixtures.
  */
+import { AgentProtocolError } from '../lib/agent-protocol';
 import { inspectUploadFile } from '../lib/artifact-safety';
 import { OnTrackHttpError } from '../lib/auth';
 import type { AuthDiagnosticSink } from '../lib/auth-diagnostic';
 import { createAuthenticatedApi } from '../lib/project-catalogue';
 import { applySubmissionUpload, type SubmissionUploadCompleted } from '../lib/submission-upload';
 import type { SubmissionTrigger } from '../lib/types';
+import { redactSensitiveText } from '../lib/utils';
 import { readySession } from './data';
 import type { TuiTask } from './tasks';
 
@@ -96,3 +98,15 @@ export function createSubmitActions(reportDiagnostic: AuthDiagnosticSink): Submi
     run: (request) => runSubmission(request, reportDiagnostic),
   };
 }
+
+/** Why an upload did not happen, for the student. */
+export function failureOf(error: unknown): string {
+  if (error instanceof OnTrackHttpError) return `OnTrack rejected the upload (${error.status})`;
+  const message = error instanceof Error ? error.message : String(error);
+  // The shared upload path also serves the command line, and names its option.
+  return redactSensitiveText(message.replace(/ Pass --comment\.$/u, ''));
+}
+
+/** OnTrack may or may not have the files. Sending them again could hand them in twice. */
+export const isUnconfirmed = (error: unknown) =>
+  error instanceof AgentProtocolError && error.code === 'IDEMPOTENCY_OUTCOME_UNKNOWN';

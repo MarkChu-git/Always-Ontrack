@@ -12,6 +12,8 @@ export default defineConfig({
       'formal/**',
       'graphify-out/**',
       'tools/**',
+      // The website is a workspace of its own, with its own checks (.github/workflows/site.yml).
+      'site/**',
     ],
     options: {
       typeAware: true,
@@ -34,11 +36,6 @@ export default defineConfig({
         files: ['test/**'],
         rules: { 'typescript/no-floating-promises': 'off' },
       },
-      {
-        // The OpenTUI test renderer types its settle helpers as synchronous; the awaits are needed.
-        files: ['scripts/smoke-tui.tsx'],
-        rules: { 'typescript/await-thenable': 'off' },
-      },
     ],
   },
   fmt: {
@@ -55,6 +52,7 @@ export default defineConfig({
       '.claude/**',
       '.github/**',
       'tools/**',
+      'site/**',
       'skills-lock.json',
       // Written by `bun run contract:accept`.
       'contracts/**',

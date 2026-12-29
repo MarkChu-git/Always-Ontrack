@@ -56,25 +56,11 @@ function AsciiToLower(s: string): string
 function {:axiom} StringToLower(s: string): string
   ensures StringIsAscii(s) ==> StringToLower(s) == AsciiToLower(s)
 
-datatype LoginMethod = pair | browser | terminal
+datatype LoginMethod = browser | terminal
 
-datatype LoginMethodFlags = LoginMethodFlags(auto: bool, pairFlag: bool, noPairFlag: bool, sso: bool, relayAvailable: bool)
+datatype LoginMethodFlags = LoginMethodFlags(auto: bool, sso: bool)
 
-datatype LoginMethodDecision = pair | browser | terminal | choose
-
-function defaultLoginMethod(relayAvailable: bool): LoginMethod
-{
-  if relayAvailable then
-    LoginMethod.pair
-  else
-    LoginMethod.browser
-}
-
-lemma defaultLoginMethod_ensures(relayAvailable: bool)
-  ensures (defaultLoginMethod(relayAvailable).pair? == relayAvailable)
-  ensures (!defaultLoginMethod(relayAvailable).terminal?)
-{
-}
+datatype LoginMethodDecision = browser | terminal | choose
 
 function parseLoginMethodChoice(raw: string): Option<LoginMethod>
 {
@@ -82,21 +68,19 @@ function parseLoginMethodChoice(raw: string): Option<LoginMethod>
   if (((((trimmed == "1") || (trimmed == "b")) || (trimmed == "browser")) || (trimmed == "auto")) || (trimmed == "this")) then
     Some(LoginMethod.browser)
   else
-    if ((((trimmed == "2") || (trimmed == "p")) || (trimmed == "pair")) || (trimmed == "pairing")) then
-      Some(LoginMethod.pair)
+    if (((((trimmed == "2") || (trimmed == "t")) || (trimmed == "terminal")) || (trimmed == "sso")) || (trimmed == "guided")) then
+      Some(LoginMethod.terminal)
     else
-      if (((((trimmed == "3") || (trimmed == "t")) || (trimmed == "terminal")) || (trimmed == "sso")) || (trimmed == "guided")) then
-        Some(LoginMethod.terminal)
-      else
-        None
+      None
 }
 
 lemma parseLoginMethodChoice_ensures(raw: string)
   ensures ((raw == "1") ==> (match parseLoginMethodChoice(raw) { case Some(i_value) => i_value.browser? case None => false }))
-  ensures ((raw == "2") ==> (match parseLoginMethodChoice(raw) { case Some(i_value) => i_value.pair? case None => false }))
-  ensures ((raw == "3") ==> (match parseLoginMethodChoice(raw) { case Some(i_value) => i_value.terminal? case None => false }))
+  ensures ((raw == "2") ==> (match parseLoginMethodChoice(raw) { case Some(i_value) => i_value.terminal? case None => false }))
   ensures ((raw == "") ==> (match parseLoginMethodChoice(raw) { case Some(_) => false case None => true }))
 {
+  // Unfolds the trim for the solver, which does not reach it from the goal alone.
+  assert StringTrim("2") == "2";
 }
 
 function resolveLoginMethod(options: LoginMethodFlags): LoginMethodDecision
@@ -104,19 +88,15 @@ function resolveLoginMethod(options: LoginMethodFlags): LoginMethodDecision
   if options.sso then
     LoginMethodDecision.terminal
   else
-    if (options.auto || options.noPairFlag) then
+    if options.auto then
       LoginMethodDecision.browser
     else
-      if options.pairFlag then
-        LoginMethodDecision.pair
-      else
-        LoginMethodDecision.choose
+      LoginMethodDecision.choose
 }
 
 lemma resolveLoginMethod_ensures(options: LoginMethodFlags)
   ensures (options.sso ==> resolveLoginMethod(options).terminal?)
-  ensures (resolveLoginMethod(options).pair? == (((options.pairFlag && !(options.sso)) && !(options.auto)) && !(options.noPairFlag)))
-  ensures (resolveLoginMethod(options).choose? == (((!(options.sso) && !(options.auto)) && !(options.noPairFlag)) && !(options.pairFlag)))
-  ensures (resolveLoginMethod(options).browser? == (!(options.sso) && (options.auto || options.noPairFlag)))
+  ensures (resolveLoginMethod(options).browser? == (options.auto && !(options.sso)))
+  ensures (resolveLoginMethod(options).choose? == (!(options.sso) && !(options.auto)))
 {
 }

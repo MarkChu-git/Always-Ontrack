@@ -16,10 +16,10 @@ bun install
 bun run build
 ```
 
-Compiled output is written to:
+Compiled output goes to `dist/`. Run it from the checkout:
 
-```text
-dist/
+```bash
+bun dist/cli.js auth-method   # or, without building: bun run dev -- auth-method
 ```
 
 ### Build a native executable
@@ -51,6 +51,25 @@ bun test
 ```bash
 bun run dev -- tasks --project-id 87
 ```
+
+### The TUI
+
+```bash
+bun run tui
+bun scripts/tui-shots.tsx                    # PNGs in tui-shots/ from sample data, no session
+PIXEL_RENDERER=cells bun run tui             # as a terminal without graphics shows it
+```
+
+The script optionally takes the columns, the rows and the
+height of a cell in pixels. `TUI_SHOTS` chooses what to press before each
+picture, as JSON:
+
+```bash
+TUI_SHOTS='[["task","enter"],["commands","ctrl+k"]]' \
+bun scripts/tui-shots.tsx 150 46 36
+```
+
+[AGENTS.md](../AGENTS.md#tui) says how the code is laid out and packaged.
 
 ### Real-account smoke verification
 
@@ -111,6 +130,9 @@ The repository currently includes:
 - [logout.test.ts](../test/logout.test.ts)
   - local cleanup when remote sign-out fails
   - redacted failure output
+- [tui-app.test.tsx](../test/tui-app.test.tsx) and the other `tui-*.test.tsx`
+  - the whole TUI, driven by keys, pasted text and clicks, with sample
+    services in place of the network and the native engine
 - [utils.test.ts](../test/utils.test.ts)
   - base URL and redirect URL utilities
   - prompts that fail, instead of exiting 0, when stdin closes unanswered
@@ -164,6 +186,11 @@ endpoint. It validates both the reviewed executable and the returned endpoint
 before connecting. Compatibility work has a hard end-to-end deadline; an
 unsupported provider, failed validation, or deadline returns a stable error
 rather than silently falling back or retrying forever.
+
+The experiment runs on macOS and Linux only. On Windows it fails closed until
+the CLI can check the access control list of the executable. The CLI never looks
+for Lightpanda in `PATH`, and never downloads a browser: installing a reviewed
+one by hand needs network access.
 
 The normal HTTP CLI does not load Playwright or any browser provider.
 Lightpanda `serve` currently exposes unauthenticated loopback CDP, so the CLI

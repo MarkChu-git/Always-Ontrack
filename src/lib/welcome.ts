@@ -33,7 +33,7 @@ const BASE_WELCOME_MENU: WelcomeMenuItem[] = [
     id: 1,
     title: 'Sign In (Monash SSO)',
     command: 'ontrack login',
-    summary: 'Recommended: a browser here. Pairing or terminal username/password also work.',
+    summary: 'Recommended: a browser here. Terminal username/password also works.',
     recommended: true,
   },
   {

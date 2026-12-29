@@ -90,10 +90,10 @@ const PROVERS: Record<string, Prover> = {
           'let definite_rejection (status: nat) : bool = status = 401 || status = 419 || status = 403',
       },
       {
-        name: 'a rejected minted token falls back to the exchange',
+        name: 'a rejected live token falls back to the exchange',
         file: 'formal/fstar/CredentialExchange.fst',
-        find: '    else if c = AccessToken then Refused\n',
-        replace: '',
+        find: '    else Refused\n',
+        replace: '    else if exchange_ok then Exchanged else Refused\n',
       },
     ],
   },

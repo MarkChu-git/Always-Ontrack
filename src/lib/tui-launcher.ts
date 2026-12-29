@@ -1,15 +1,14 @@
 interface TuiModule {
-  readonly runTui: () => Promise<void>;
+  readonly runTui: () => Promise<boolean>;
 }
 
-function resolveTuiModuleUrl(moduleUrl: string): URL {
-  const extension = moduleUrl.endsWith('.ts') ? 'tsx' : 'js';
-  return new URL(`../tui/index.${extension}`, moduleUrl);
-}
-
-/** Load the separately built OpenTUI renderer only for human TUI invocations. */
-export async function launchTui(): Promise<void> {
-  const moduleUrl = resolveTuiModuleUrl(import.meta.url);
+/**
+ * Load the separately built TUI only when a person opens it, so no other
+ * command pays for it. False where this machine or terminal cannot show it.
+ */
+export async function launchTui(): Promise<boolean> {
+  const built = import.meta.url.endsWith('.ts') ? 'tsx' : 'js';
+  const moduleUrl = new URL(`../tui/index.${built}`, import.meta.url);
   const tuiModule = (await import(moduleUrl.href)) as TuiModule;
-  await tuiModule.runTui();
+  return tuiModule.runTui();
 }

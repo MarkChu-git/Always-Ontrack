@@ -9,7 +9,7 @@ every other job in `ci.yml` succeeded.
 | Job | Script | What it refuses |
 | --- | --- | --- |
 | Test and coverage | `bun run test:coverage` | A failing test, or core coverage under 80% |
-| TUI smoke | `bun run test:tui` | A TUI that no longer renders or takes input |
+| TUI smoke | `bun run test:tui` | A TUI that does not draw, take input, or give the terminal back as it was |
 | Regression mutants | `bun run test:mutants` | A fixed bug whose test no longer catches it |
 | Static analysis | `bun run lint` | Oxlint findings, with type information (Vite+) |
 | | `bun run fmt:check` | Unformatted TypeScript (Oxfmt, Vite+) |
@@ -35,6 +35,11 @@ TypeScript 7 on several systems. CodeQL and dependency review run from the
 repository settings.
 
 ## Security scanners
+
+`site.yml` checks and builds the website in `site/` on every pull request. It
+deploys it after a push to `master` that changes what the site shows, and after
+a release or a change to one, but only when the repository has the secret
+`CLOUDFLARE_API_TOKEN`; see [site/README.md](../site/README.md).
 
 `security.yml` runs on every pull request and every day. `Security scans` is
 its single result: it fails unless every scanner succeeded.

@@ -43,8 +43,7 @@ Stdin ended before an interactive prompt got an answer, as in a script or CI
 job with no input attached, so the command fails with a non-zero exit instead
 of continuing without one. Run it in an interactive terminal. From `login`, the
 prompt is most often the manual redirect URL paste that follows a failed browser
-capture or pairing attempt (`--sso` also prompts for the username, password, and
-MFA); see [authentication.md](authentication.md) for the other ways to sign in.
+capture (`--sso` also prompts for the username, password, and MFA); see [authentication.md](authentication.md) for the other ways to sign in.
 
 ## `419 Authentication Timeout`
 
@@ -59,14 +58,8 @@ If the result is `HUMAN_VERIFICATION_REQUIRED`, run the same command with
 `--interaction if_required` while the user is available. Ordinary read commands
 already attempt one silent refresh and safe replay automatically.
 
-A paired session has no refresh cookie to renew from, so a 419 on one simply
-means it is over: pair again, or use `--auto` for a session that renews itself.
-`login` prints an `[info]` line whenever no usable cookie ended up on disk, and
-[docs/authentication.md](authentication.md) explains why pairing cannot obtain
-one. If `ontrack login`
-itself reports that OnTrack rejected the paired credential, the pairing
-bookmarklet delivered a token the server no longer accepts: pair again, and if
-that keeps happening reinstall the bookmarklet from the pairing page.
+A session without a refresh cookie cannot renew, so sign in again. `login` prints
+a `[warn]` line whenever no usable cookie ended up on disk.
 
 ## Okta asks for MFA or a number challenge on every login
 

@@ -49,6 +49,8 @@ interface FakeBrowserOptions {
   unsupportedMfa?: boolean;
   /** Shows an Okta Verify push prompt and nothing else, as a remembered profile can. */
   oktaVerify?: boolean;
+  /** Offers one MFA method, and signs in once it is taken. */
+  mfaMethod?: { taken: number };
   guidedFields?: boolean;
   visibilityNeverSettles?: boolean;
   newContextError?: Error;
@@ -104,6 +106,17 @@ function createBrowserAdapter(options: FakeBrowserOptions): BrowserLaunchAdapter
       }
     },
   };
+  const mfaButton = {
+    ...invisibleLocator,
+    nth: () => mfaButton,
+    count: async () => 1,
+    isVisible: async () => true,
+    evaluate: async () => 'Get a push notification Okta Verify',
+    click: async () => {
+      if (options.mfaMethod) options.mfaMethod.taken += 1;
+      url = LANDING_URL;
+    },
+  };
   const page = {
     url: () => url,
     on: (event: string, handler: Handler) => {
@@ -122,7 +135,8 @@ function createBrowserAdapter(options: FakeBrowserOptions): BrowserLaunchAdapter
       if (options.unsupportedMfa && selector.includes('webauthn')) return field;
       return invisibleLocator;
     },
-    getByRole: () => invisibleLocator,
+    getByRole: (role: string, { name }: { name: RegExp }) =>
+      options.mfaMethod && role === 'button' && name.test('Select') ? mfaButton : invisibleLocator,
     getByText: (pattern: RegExp) => {
       const textLocator = {
         ...invisibleLocator,
@@ -847,4 +861,128 @@ test('terminal sign-in keeps a profile session that belongs to the typed user', 
     assert.equal(launches.length, 1);
     assert.equal(contextOptions.length, 0);
   });
+});
+
+test('a cancel ends a capture at once and closes its browser', async () => {
+  const lifecycle = { closeCalls: 0 };
+  const cancelled = new AbortController();
+  const capture = captureSsoCredentials({
+    ssoUrl: 'https://sso.example/login',
+    apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
+    timeoutMs: 60_000,
+    signal: cancelled.signal,
+    browserAdapter: createBrowserAdapter({ visibilityNeverSettles: true, lifecycle }),
+  });
+  setTimeout(() => cancelled.abort(), 20);
+  await assert.rejects(settleWithin(capture, 1_000), { name: 'AbortError' });
+  assert.equal(lifecycle.closeCalls, 1);
+});
+
+test('a cancel before the capture opens no browser', async () => {
+  await withSsoProfileDir(async () => {
+    const launches: PersistentLaunch[] = [];
+    const contextOptions: unknown[] = [];
+    const notices: string[] = [];
+    await assert.rejects(
+      captureSsoCredentials({
+        ssoUrl: 'https://sso.example/login',
+        apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
+        signal: AbortSignal.abort(),
+        onNotice: (message) => notices.push(message),
+        browserAdapter: createBrowserAdapter({ persistent: { launches }, contextOptions }),
+      }),
+      { name: 'AbortError' },
+    );
+    assert.deepEqual([launches, contextOptions, notices], [[], [], []]);
+  });
+});
+
+test('a browser that opens only after a cancel is closed again', async () => {
+  for (const persistent of [false, true]) {
+    await withSsoProfileDir(async () => {
+      const lifecycle = { closeCalls: 0 };
+      const cancelled = new AbortController();
+      const opening = Promise.withResolvers<void>();
+      const adapter = createBrowserAdapter({
+        lifecycle,
+        ...(persistent ? { persistent: { launches: [] } } : {}),
+      });
+      const { launch, launchPersistentContext } = adapter;
+      const capture = captureSsoCredentials({
+        ssoUrl: 'https://sso.example/login',
+        apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
+        signal: cancelled.signal,
+        browserAdapter: {
+          launch: (options) => opening.promise.then(() => launch(options)),
+          ...(launchPersistentContext
+            ? {
+                launchPersistentContext: (...args: Parameters<typeof launchPersistentContext>) =>
+                  opening.promise.then(() => launchPersistentContext(...args)),
+              }
+            : {}),
+        },
+      });
+      setTimeout(() => cancelled.abort(), 20);
+      await assert.rejects(settleWithin(capture, 1_000), { name: 'AbortError' });
+      assert.equal(lifecycle.closeCalls, 0);
+      opening.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      assert.equal(lifecycle.closeCalls, 1);
+    });
+  }
+});
+
+test('no answer to the MFA question takes the recommended method, but not after a cancel', async () => {
+  for (const cancels of [false, true]) {
+    const mfaMethod = { taken: 0 };
+    const cancelled = new AbortController();
+    const capture = captureSsoCredentialsWithGuidedLogin({
+      ssoUrl: 'https://monashuni.okta.com/login',
+      apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
+      username: 'url-user',
+      password: 'secret',
+      timeoutMs: 5_000,
+      signal: cancelled.signal,
+      chooseMfaMethod: async () => {
+        if (cancels) cancelled.abort();
+        return null;
+      },
+      browserAdapter: createBrowserAdapter({
+        urlAfterGoto: 'https://monashuni.okta.com/login',
+        mfaMethod,
+      }),
+    });
+    if (cancels) await assert.rejects(capture, { name: 'AbortError' });
+    else assert.equal((await capture).authToken, 'url-token');
+    // The browser of this fake never goes away, so nothing but the cancel stops the click.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(mfaMethod.taken, cancels ? 0 : 1);
+  }
+});
+
+test('a cancel before the password is sent leaves it unsent', async () => {
+  const steps: string[] = [];
+  const cancelled = new AbortController();
+  await assert.rejects(
+    captureSsoCredentialsWithGuidedLogin(
+      {
+        ssoUrl: 'https://monashuni.okta.com/login',
+        apiBaseUrl: 'https://ontrack.infotech.monash.edu/api',
+        username: 'student',
+        password: 'secret',
+        signal: cancelled.signal,
+        browserAdapter: createBrowserAdapter({
+          guidedFields: true,
+          urlAfterGoto: 'https://monashuni.okta.com/login',
+        }),
+      },
+      (step) => {
+        steps.push(step);
+        cancelled.abort();
+      },
+    ),
+    { name: 'AbortError' },
+  );
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(steps, ['username']);
 });

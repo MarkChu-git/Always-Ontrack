@@ -1,53 +1,80 @@
 ## TUI
 
-An OpenTUI/React TUI lives in `src/tui/` (separate from the agent-first CLI
-core in `src/lib/`). It loads the real Student Task View through
-`src/tui/data.ts` (auth broker + API client + `buildStudentTaskViews`),
-and its default view hides completed units (`isCurrentUnit`: web-parity
-with the home page's "all courses" split — `active: false` or a past
-teaching-period `end_date` excludes the unit). It also has an in-TUI login
-wizard (`src/tui/login.tsx`, driver in
-`src/tui/auth.ts` — both thin compositions over `src/lib/auto-login.ts`,
-`src/lib/pair-login.ts`, and `src/lib/login-finalize.ts`): the wizard recommends a browser on this machine
-and still offers pairing or terminal username/password (link + code if pairing
-is chosen; a controlled window if this-machine is chosen; self-drawn
-username/password + MFA if terminal is chosen). In
-interactive terminals, the no-argument `ontrack` entry point opens
-this TUI; `ontrack welcome` retains the legacy numbered launcher.
+`src/tui/` is the full-screen interface, a React app separate from the
+agent-first CLI core in `src/lib/`. It draws with Pixel
+(`@zenbu-labs/pixel`): real pixels where the terminal takes kitty graphics,
+text cells elsewhere. In interactive terminals, the no-argument `ontrack` entry
+point opens it; `ontrack welcome` opens the numbered launcher.
 
-Interactive write/read actions are injectable props with production
-defaults, so the smoke test never touches network or disk state:
-`setStatus` (`src/tui/status.ts` over `src/lib/set-task-status.ts`),
-`extras` (`src/tui/task-extras.ts` over `src/lib/agent-task-reads.ts` —
-prerequisites, submission status, task/resource/submission downloads),
-and `submit` (`src/tui/submit.ts` over `src/lib/submission-upload.ts`).
-The submit wizard (`src/tui/submit-wizard.tsx`) keeps the input-handling
-discipline documented below: self-drawn fields, ref mirrors, one idempotency
-key (`tui:<uuid>`) per attempt, and unknown transport outcomes are surfaced
-without auto-retry.
+| Module | Job |
+| --- | --- |
+| `engine.ts` | Loads the native engine and picks pixels or cells |
+| `root.tsx` | Mounts the app, gives `useScreen()` and `useQuit()`, restores the terminal however the app ends |
+| `keys.tsx` | Sends each key and paste to one layer |
+| `writes.ts` | Status changes and uploads on their way. After quitting, the process waits for them |
+| `deliberate.ts` | Keeps a double click or a held Enter from confirming what the first press opened |
+| `ui.tsx`, `menu.tsx`, `icons.tsx`, `theme.ts` | Shared parts: text, fields, buttons, dialogs, menus, icons, colours |
+| `app.tsx` | Which screen is open and what its keys do |
+| `sidebar.tsx`, `task-list.tsx`, `task-page.tsx`, `login.tsx`, `submit-wizard.tsx` | The screens |
+| `store.ts` | Loaded tasks and every action that changes them |
+| `view-model.ts` | What the screens show, worked out without React or I/O |
+| `data.ts`, `auth.ts`, `status.ts`, `submit.ts`, `task-extras.ts` | Thin compositions over `src/lib/` that reach the network or the disk |
 
-- `bun run tui` starts it; `bun run typecheck:tui` type-checks it against
-  `tsconfig.tui.json`. The main `tsconfig.json` still excludes `src/tui`; the
-  release build creates the separate `dist/tui/index.js` bundle.
-- `bun scripts/smoke-tui.tsx` is the headless smoke test; it injects fixture
-  loaders/auth drivers, so no network or session is needed. Quirks it
-  encapsulates: capture before first paint returns an uninitialized buffer;
-  under `testRender` a state update needs a short settle before input typing
-  works again; a lone ESC byte needs a beat for the key parser; an async
-  loader resolution needs one extra act tick to paint; a `useKeyboard`
-  handler can observe a stale render closure under `testRender` (read state
-  through ref mirrors instead, like `src/tui/login.tsx` does); a mode-change
-  focus effect only flushes at an act boundary (split palette interactions
-  and the login method picker confirm into separate `act` blocks); the detail pane's lazy extras fetch resolves
-  outside the act batch (add one more `act` settle after opening it, or
-  React prints a "not wrapped in act" warning; a few residual warnings from
-  spinner/poll intervals firing outside `act` are cosmetic and tolerated).
-- In `src/tui`, focus inputs imperatively via refs on mode changes; the
-  `focused` prop alone races when overlays mount/unmount. OpenTUI inputs
-  have no secure-echo mode, so password-style fields are self-drawn.
-  Self-drawn fields must also wire `usePaste`: bracketed paste is not a
-  keypress, so `useKeyboard` never sees it (decode with
-  `decodePasteBytes` + `stripAnsiSequences` from `@opentui/core`).
+- **Services are props.** `App` takes `load`, `auth`, `setStatus`, `extras` and
+  `submit`, with production defaults, so no test touches the network, the disk
+  or a session.
+- **Finished units are hidden.** `isCurrentUnit` in `data.ts` follows the web
+  home page; keep it that way.
+- **Input.** Take keys only through `useInput(layer, …)`. The layers are
+  `page`, `dialog` and `menu`, and only the highest one on screen gets keys. A
+  focused `TextField` keeps typed text and passes Escape, Enter and the arrows
+  on. It shows what it holds, so a password field is drawn as dots by its page,
+  which then handles both `onKey` and `onPaste`.
+- **Confirming.** Anything that writes, or replaces what is under the pointer,
+  goes through `useDeliberate`.
+- **Colours.** `faint` is for marks between texts. Use `muted` for text, even on
+  a selected row.
+- **Sizes.** Go through `useScreen()`: `s()` for sizes, `x()` and `y()` for
+  distances, `line()` for the height of one line of text. `cells` is true where
+  only text is drawn; an icon needs a `glyph` for it.
+- **Uploads.** One idempotency key (`tui:<uuid>`) per attempt. When OnTrack
+  gives no answer, say so and never retry by itself.
+
+The website shows this app as a playable demo in `site/web/src/home/tui*.tsx`.
+It imports `view-model.ts`, `tasks.ts` and `theme.ts`, so those three may import
+neither Node nor React. Its layout is a copy: change it along with the screens.
+
+To run and check it:
+
+- `bun run tui` starts it. `bun run typecheck:tui` checks it against
+  `tsconfig.tui.json`; the main `tsconfig.json` leaves `src/tui` out.
+- `test/tui-*.test.tsx` drive the whole app without a terminal or the engine,
+  through `drive()` in `test/support/tui-driver.tsx` and the sample data in
+  `test/support/tui-fixtures.ts`. Layout is not simulated there.
+- `bun scripts/tui-shots.tsx [columns] [rows] [cell height]` draws PNGs in
+  `tui-shots/` with the real engine from the same sample data. Look at them after every
+  visual change, and at `PIXEL_RENDERER=cells bun run tui` for text only.
+- `bun run test:tui` starts the app in a pseudo-terminal with the real engine,
+  in pixels and in text, and requires the terminal back as it was after every
+  way the app can end.
+
+Packaging:
+
+- Import Pixel only as `@zenbu-labs/pixel/core` and
+  `@zenbu-labs/pixel/terminal`. Its main entry needs Electron, which is not
+  installed.
+- `bun run build:tui` bundles React, Pixel's JavaScript and the Lucide icons into
+  `dist/tui/index.js`, with their licences. It refuses any package that is not
+  in `BUNDLED_PACKAGES` (`scripts/ci/check-licenses.ts`).
+- The engine is a native file per platform, in the
+  `@zenbu-labs/pixel-native-*` packages under `optionalDependencies`. Keep all
+  of them on the version of `@zenbu-labs/pixel`.
+- There is no engine for Windows or musl Linux. `runTui()` returns false there,
+  and in a terminal with `TERM=dumb`, and `ontrack` then opens the numbered
+  launcher.
+- Pixel is pinned to the exact version 0.5.0: it was the newest one older than
+  the seven days `bunfig.toml` asks for. React stays on 19.2, the version Pixel
+  0.5.0 supports.
 
 ## Pull request workflow
 

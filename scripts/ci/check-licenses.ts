@@ -1,7 +1,7 @@
 /**
- * Every package that ships to a user (the production dependency closure) must
- * carry a licence from the allowlist. A new dependency under any other licence
- * fails here until someone decides about it.
+ * Every package that ships to a user (the production dependency closure, and
+ * what the TUI bundle contains) must carry a licence from the allowlist. A new
+ * dependency under any other licence fails here until someone decides about it.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -18,6 +18,12 @@ export const ALLOWED_LICENSES: readonly string[] = [
   'Unlicense',
 ];
 
+/**
+ * Development dependencies that ship all the same, inside `dist/tui/index.js`.
+ * `scripts/build-tui.ts` refuses a bundle with any other package in it.
+ */
+export const BUNDLED_PACKAGES: readonly string[] = ['@zenbu-labs/pixel', 'lucide', 'react'];
+
 interface Manifest {
   name?: string;
   version?: string;
@@ -30,9 +36,10 @@ export interface LicenseFinding {
   readonly name: string;
   readonly version: string;
   readonly license: string;
+  readonly directory: string;
 }
 
-function readManifest(directory: string): Manifest {
+export function readManifest(directory: string): Manifest {
   return JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')) as Manifest;
 }
 
@@ -60,18 +67,29 @@ export function isAllowedLicense(
     .some((choice) => choice.split(/\s+AND\s+/u).every((part) => allowed.includes(part.trim())));
 }
 
-/** Each package in the production closure of `root`, with the licence it declares. */
-export function collectProductionLicenses(root: string): LicenseFinding[] {
-  const seen = new Map<string, LicenseFinding>();
-  const queue: Array<{ name: string; from: string; optional: boolean }> = Object.keys(
-    readManifest(root).dependencies ?? {},
-  ).map((name) => ({ name, from: root, optional: false }));
+interface Wanted {
+  readonly name: string;
+  readonly from: string;
+  readonly optional: boolean;
+}
 
+/** What `from` depends on. An optional dependency for another platform is not installed here. */
+function dependenciesOf(from: string): Wanted[] {
+  const { dependencies = {}, optionalDependencies = {} } = readManifest(from);
+  return [
+    ...Object.keys(dependencies).map((name) => ({ name, from, optional: false })),
+    ...Object.keys(optionalDependencies).map((name) => ({ name, from, optional: true })),
+  ];
+}
+
+/** Every package reachable from `wanted`, with the licence it declares. */
+function closure(wanted: readonly Wanted[]): LicenseFinding[] {
+  const seen = new Map<string, LicenseFinding>();
+  const queue = [...wanted];
   while (queue.length > 0) {
     const { name, from, optional } = queue.pop()!;
     const directory = locate(name, from);
     if (!directory) {
-      // An optional dependency for another platform is not installed here.
       if (optional) continue;
       throw new Error(`Production dependency ${name} is not installed (needed from ${from}).`);
     }
@@ -81,15 +99,27 @@ export function collectProductionLicenses(root: string): LicenseFinding[] {
       name: manifest.name ?? name,
       version: manifest.version ?? 'unknown',
       license: typeof manifest.license === 'string' ? manifest.license : 'UNDECLARED',
+      directory,
     });
-    for (const dependency of Object.keys(manifest.dependencies ?? {})) {
-      queue.push({ name: dependency, from: directory, optional: false });
-    }
-    for (const dependency of Object.keys(manifest.optionalDependencies ?? {})) {
-      queue.push({ name: dependency, from: directory, optional: true });
-    }
+    queue.push(...dependenciesOf(directory));
   }
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The packages that can be inside the TUI bundle. */
+export function bundledLicenses(root: string): LicenseFinding[] {
+  return closure(BUNDLED_PACKAGES.map((name) => ({ name, from: root, optional: false })));
+}
+
+/** Everything that ships: what an installation brings, and what the TUI bundle contains. */
+export function collectProductionLicenses(
+  root: string,
+  bundled: readonly string[] = BUNDLED_PACKAGES,
+): LicenseFinding[] {
+  return closure([
+    ...dependenciesOf(root),
+    ...bundled.map((name) => ({ name, from: root, optional: false })),
+  ]);
 }
 
 if (import.meta.main) {

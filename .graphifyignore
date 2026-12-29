@@ -31,6 +31,9 @@ downloads/
 **/*.pem
 **/*.key
 
+# The website is a workspace of its own, not product code.
+site/
+
 # Build and dependency outputs.
 node_modules/
 dist/

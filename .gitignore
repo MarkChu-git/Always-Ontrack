@@ -6,6 +6,7 @@ test-results/
 playwright-report/
 traces/
 downloads/
+tui-shots/
 
 # Local credentials and browser-auth artifacts.
 **/.env*

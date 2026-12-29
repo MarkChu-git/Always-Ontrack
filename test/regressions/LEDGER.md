@@ -29,7 +29,7 @@ made while this stack was written.
 | BUG-020..025 | #77 | `auth status` said "expired" ten minutes after login although the refresh cookie renews it: missing `renewableUntil`, URL-encoded cookie user never matched, non-RFC 3339 expiry passed through, cookie without expiry treated as dead | `auth-broker` | yes (020) |
 | BUG-037 | #41 | A probe that captured nothing retired the stored browser state, destroying the week-long refresh cookie | `stored-browser-state` | yes |
 | BUG-038, 039 | #40, #41 | A silent renewal did not persist the cookie the server rotated to; a cookie that cannot be saved failed a usable renewal | `auth-broker` | yes (038) |
-| BUG-041..043 | #65 | Paired credentials were replayed through `POST /auth` (419); a 403 or transient failure was read as a rejection; a minted token fell back to the exchange | `login-finalize` | yes (042, 043) |
+| BUG-042, 043 | #65 | A 403 or transient failure was read as a rejection of a live token; a live token fell back to the `POST /auth` exchange (419). BUG-041 was specific to pairing sign-in and went with it | `login-finalize` | yes |
 | BUG-054 | #48 | A browser capture did not persist the refresh cookie it observed | `auth-broker` | yes |
 | BUG-055 | #48 | A refresh cookie scoped to a parent domain was not recognised | `refresh-cookie-scope` | yes (2) |
 | BUG-060 | #39 | A download larger than 10 MB was saved as its first range chunk | `api-downloads` | yes (2) |

@@ -50,7 +50,11 @@ module.exports = {
       severity: 'error',
       comment: 'A devDependency is not installed for a user of the package.',
       from: { path: '^\\.depcruise/' },
-      to: { dependencyTypes: ['npm-dev', 'npm-no-pkg', 'npm-unknown'] },
+      to: {
+        dependencyTypes: ['npm-dev', 'npm-no-pkg', 'npm-unknown'],
+        // scripts/build-tui.ts puts these inside dist/tui/index.js.
+        pathNot: '^node_modules/(@zenbu-labs/pixel|lucide|react)/',
+      },
     },
   ],
   options: {

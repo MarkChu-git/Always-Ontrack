@@ -1,15 +1,10 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { createServer, type Server, type ServerResponse } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { createServer, type Server } from 'node:http';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'bun:test';
-import {
-  deriveMailboxId,
-  encryptForCli,
-  type PairCredentialPayload,
-} from '../src/lib/pair-login.js';
+import type { CredentialSource } from '../src/lib/types.js';
 import { runCli as runSharedCli, type CliResult } from './support/cli.ts';
 import { cleanupTestHome, makeTestHome, type TestHome } from './support/temp-home.ts';
 
@@ -34,8 +29,7 @@ interface MockHits {
 const ACCESS_TOKEN = 'e2e-access-token';
 const RENEWED_TOKEN = 'e2e-renewed-token';
 const REFRESH_TOKEN = 'e2e-refresh-token';
-const PAIRED_TOKEN = 'paired-token';
-/** The pending one-time token a bookmarklet can forward from the landing URL. */
+/** The pending one-time token in the sign_in landing URL. */
 const LANDING_TOKEN = 'landing-url-token';
 const USERNAME = 'student1';
 
@@ -127,7 +121,12 @@ async function startMock(
   return { server, baseUrl: `http://127.0.0.1:${address.port}/api`, hits };
 }
 
-async function seedSession(home: TestHome, baseUrl: string, expiresAt: string): Promise<void> {
+async function seedSession(
+  home: TestHome,
+  baseUrl: string,
+  expiresAt: string,
+  source: CredentialSource = 'browser-sso',
+): Promise<void> {
   await writeFile(
     home.sessionPath,
     JSON.stringify({
@@ -137,7 +136,7 @@ async function seedSession(home: TestHome, baseUrl: string, expiresAt: string): 
       savedAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
       expiresAt,
       user: { id: 1, username: USERNAME, role: 'student' },
-      source: 'browser-sso',
+      source,
     }),
     { mode: 0o600 },
   );
@@ -321,6 +320,26 @@ test('e2e: a declined refresh cookie yields a human-verification error and prese
   }
 }, 30_000);
 
+test('e2e: a session saved by the removed pairing sign-in works until it expires', async () => {
+  const home = await makeHome();
+  const { server, baseUrl, hits } = await startMock((request) => {
+    if (request.url !== '/api/projects') return null;
+    assert.equal(request.headers['auth-token'], 'e2e-stale-token');
+    return { status: 200, json: [] };
+  });
+  try {
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    await seedSession(home, baseUrl, expiresAt, 'pair-relay');
+    const projects = await runCli(['projects', '--json'], home);
+    assert.equal(projects.exitCode, 0, projects.stderr);
+    assert.deepEqual(JSON.parse(projects.stdout), []);
+    assert.equal(hits.projects, 1);
+  } finally {
+    server.close();
+    await cleanupHome(home);
+  }
+});
+
 /** A browser executable that does not exist: any launch attempt fails at once. */
 function missingBrowserPath(home: TestHome): string {
   return join(home.home, 'no-browser-installed');
@@ -350,7 +369,6 @@ test('e2e: login renews a stored refresh cookie over plain HTTP, with no browser
     const login = await runCli(['login', '--base-url', baseUrl, '--no-open'], home, {
       env: {
         ONTRACK_HEADLESS: '1',
-        ONTRACK_RELAY_URL: '',
         ONTRACK_BROWSER_PATH: missingBrowserPath(home),
       },
       timeoutMs: 20_000,
@@ -378,404 +396,6 @@ test('e2e: login renews a stored refresh cookie over plain HTTP, with no browser
   }
 }, 30_000);
 
-/**
- * Minimal in-memory pairing relay: PUT stores, GET reads-and-deletes.
- *
- * The real relay answers an empty mailbox with 404 and the CLI polls again
- * two seconds later. `emptyMailbox: 'not-found'` reproduces that; the default
- * holds the first GET open until the envelope arrives, so tests about what
- * happens after delivery do not each sleep through a poll interval.
- */
-async function startMockRelay(
-  options: { emptyMailbox?: 'not-found' | 'hold' } = {},
-): Promise<{ server: Server; relayUrl: string }> {
-  const mailboxes = new Map<string, string>();
-  const waiting = new Map<string, ServerResponse>();
-  const deliver = (response: ServerResponse, body: string): void => {
-    response.writeHead(200, { 'content-type': 'application/json' }).end(body);
-  };
-  const server = createServer((request, response) => {
-    void (async () => {
-      const match = /^\/m\/([0-9a-f]{64})$/.exec(request.url ?? '');
-      if (!match) {
-        response.writeHead(404).end();
-        return;
-      }
-      if (request.method === 'PUT') {
-        const body = await readBody(request);
-        if (mailboxes.has(match[1])) {
-          response.writeHead(409).end();
-          return;
-        }
-        const reader = waiting.get(match[1]);
-        if (reader) {
-          waiting.delete(match[1]);
-          deliver(reader, body);
-        } else {
-          mailboxes.set(match[1], body);
-        }
-        response.writeHead(200, { 'content-type': 'application/json' }).end('{}');
-        return;
-      }
-      if (request.method === 'GET') {
-        const body = mailboxes.get(match[1]);
-        if (body === undefined) {
-          if (options.emptyMailbox === 'not-found' || waiting.has(match[1])) {
-            response.writeHead(404).end();
-          } else {
-            waiting.set(match[1], response);
-          }
-          return;
-        }
-        mailboxes.delete(match[1]);
-        deliver(response, body);
-        return;
-      }
-      response.writeHead(405).end();
-    })();
-  });
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const address = server.address() as AddressInfo;
-  return { server, relayUrl: `http://127.0.0.1:${address.port}` };
-}
-
-/**
- * Drive one pairing login end to end: the test plays the browser side — as
- * soon as the CLI prints the pairing URL, encrypt the credential to the
- * advertised key and PUT it to the mailbox derived from the pairing code,
- * like the bookmarklet would.
- */
-async function runPairingLogin(options: {
-  home: TestHome;
-  baseUrl: string;
-  relayUrl: string;
-  extraArgs?: string[];
-  extraEnv?: Record<string, string>;
-  /** Defaults to the shape a bookmarklet without the contract field delivers. */
-  payload?: PairCredentialPayload;
-  timeoutMs?: number;
-}): Promise<CliResult> {
-  let stdoutSoFar = '';
-  let delivered: Promise<void> | undefined;
-  const result = await runCli(
-    ['login', '--base-url', options.baseUrl, ...(options.extraArgs ?? [])],
-    options.home,
-    {
-      env: { ONTRACK_HEADLESS: '1', ...options.extraEnv },
-      timeoutMs: options.timeoutMs,
-      onStdout: (chunk) => {
-        stdoutSoFar += chunk;
-        if (delivered) {
-          return;
-        }
-        const match = /#c=([a-z2-7]{16})&k=([A-Za-z0-9_-]+)/.exec(stdoutSoFar);
-        if (!match) {
-          return;
-        }
-        delivered = (async () => {
-          const envelope = await encryptForCli(
-            match[2],
-            options.payload ?? { authToken: PAIRED_TOKEN, username: USERNAME },
-          );
-          const mailboxId = deriveMailboxId(match[1]);
-          const response = await fetch(`${options.relayUrl}/m/${mailboxId}`, {
-            method: 'PUT',
-            body: JSON.stringify(envelope),
-          });
-          assert.equal(response.status, 200);
-        })();
-      },
-    },
-  );
-  await delivered;
-  return result;
-}
-
-/**
- * Mock OnTrack for the pairing tests. The two knobs are the two answers that
- * decide which path the CLI must take: whether the paired token already works
- * as an API credential, and whether `POST /auth` accepts it for exchange.
- */
-function startPairableOnTrackMock(
-  options: {
-    read?: 'accepted' | 'expired';
-    exchange?: 'accepted' | 'expired';
-    /** The only token `POST /auth` may be offered; any other fails the test. */
-    exchangeableToken?: string;
-  } = {},
-) {
-  const read = options.read ?? 'accepted';
-  const exchange = options.exchange ?? 'accepted';
-  const exchangeableToken = options.exchangeableToken ?? PAIRED_TOKEN;
-  return startMock((request, body) => {
-    if (request.url === '/api/auth/method') {
-      return {
-        status: 200,
-        json: { method: 'saml', redirect_to: 'https://idp.example.test/sso?SAMLRequest=x' },
-      };
-    }
-    if (request.url === '/api/projects' && request.method === 'GET') {
-      // Whatever the verdict, the read must present the paired credential.
-      assert.equal(request.headers['auth-token'], PAIRED_TOKEN);
-      assert.equal(request.headers.username, USERNAME);
-      return read === 'accepted'
-        ? { status: 200, json: [] }
-        : { status: 419, json: { error: 'Authentication Timeout' } };
-    }
-    if (request.url === '/api/auth' && request.method === 'POST') {
-      const payload = JSON.parse(body) as Record<string, unknown>;
-      assert.equal(payload.username, USERNAME);
-      assert.equal(payload.remember, true);
-      // An already-live token must never be replayed here, whatever the verdict.
-      assert.equal(
-        payload.auth_token,
-        exchangeableToken,
-        'the wrong credential was offered to /auth',
-      );
-      return exchange === 'accepted'
-        ? {
-            status: 201,
-            json: signInPayload(ACCESS_TOKEN),
-            setCookie: refreshCookiePair(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)),
-          }
-        : { status: 419, json: { error: 'Authentication Timeout' } };
-    }
-    return null;
-  });
-}
-
-test('e2e: headless login pairs through the relay and keeps the minted token instead of replaying it through /auth', async () => {
-  const home = await makeHome();
-  // Production shape: the bookmarklet mints the token from
-  // /auth/access-token, so it is already an API credential and `POST /auth`
-  // answers 419 for it. Replaying it there is what used to lose the login.
-  const { server, baseUrl, hits } = await startPairableOnTrackMock({
-    exchange: 'expired',
-  });
-  const relay = await startMockRelay({ emptyMailbox: 'not-found' });
-
-  try {
-    const login = await runPairingLogin({
-      home,
-      baseUrl,
-      relayUrl: relay.relayUrl,
-      extraEnv: { ONTRACK_RELAY_URL: relay.relayUrl },
-    });
-    assert.equal(login.exitCode, 0, login.stderr);
-    assert.match(login.stdout, /Pairing code: [a-z2-7]{4}-/);
-
-    const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
-      authToken: string;
-      source?: string;
-    };
-    assert.equal(session.authToken, PAIRED_TOKEN);
-    assert.equal(session.source, 'pair-relay');
-    assert.equal(hits.authExchange, 0, '/auth must not be called for a live token');
-    assert.equal(hits.projects, 1, 'the credential must be verified exactly once');
-    // The user must be told the session is short, without being told to try
-    // something that cannot work: a minted token can never earn the cookie.
-    assert.match(login.stdout, /A paired session cannot renew itself silently/);
-  } finally {
-    server.close();
-    relay.server.close();
-    await cleanupHome(home);
-  }
-}, 30_000);
-
-test('e2e: pairing falls back to the /auth exchange when OnTrack rejects the paired token', async () => {
-  const home = await makeHome();
-  // Older OnTrack shape: the bookmarklet caught the one-time token from the
-  // sign_in landing URL, so reads reject it and the exchange is the way in.
-  const { server, baseUrl, hits } = await startPairableOnTrackMock({
-    read: 'expired',
-  });
-  const relay = await startMockRelay();
-
-  try {
-    const login = await runPairingLogin({
-      home,
-      baseUrl,
-      relayUrl: relay.relayUrl,
-      extraEnv: { ONTRACK_RELAY_URL: relay.relayUrl },
-    });
-    assert.equal(login.exitCode, 0, login.stderr);
-
-    const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
-      authToken: string;
-      source?: string;
-    };
-    assert.equal(session.authToken, ACCESS_TOKEN);
-    assert.equal(session.source, 'pair-relay');
-    assert.equal(hits.authExchange, 1);
-  } finally {
-    server.close();
-    relay.server.close();
-    await cleanupHome(home);
-  }
-}, 30_000);
-
-test('e2e: a rejected paired credential fails with re-pairing guidance, not a raw 419', async () => {
-  const home = await makeHome();
-  const { server, baseUrl } = await startPairableOnTrackMock({
-    read: 'expired',
-    exchange: 'expired',
-  });
-  const relay = await startMockRelay();
-
-  try {
-    const login = await runPairingLogin({
-      home,
-      baseUrl,
-      relayUrl: relay.relayUrl,
-      extraEnv: { ONTRACK_RELAY_URL: relay.relayUrl },
-    });
-    assert.notEqual(login.exitCode, 0);
-    assert.match(login.stderr, /rejected the paired credential/i);
-    await assert.rejects(() => stat(home.sessionPath));
-  } finally {
-    server.close();
-    relay.server.close();
-    await cleanupHome(home);
-  }
-}, 30_000);
-
-test('e2e: a bookmarklet that reports the access-token contract stores the token expiry', async () => {
-  const home = await makeHome();
-  const { server, baseUrl, hits } = await startPairableOnTrackMock({
-    exchange: 'expired',
-  });
-  const relay = await startMockRelay();
-  const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-
-  try {
-    const login = await runPairingLogin({
-      home,
-      baseUrl,
-      relayUrl: relay.relayUrl,
-      extraEnv: { ONTRACK_RELAY_URL: relay.relayUrl },
-      payload: {
-        authToken: PAIRED_TOKEN,
-        username: USERNAME,
-        expiresAt,
-        contract: 'access-token',
-      },
-    });
-    assert.equal(login.exitCode, 0, login.stderr);
-
-    const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
-      authToken: string;
-      expiresAt?: string;
-    };
-    assert.equal(session.authToken, PAIRED_TOKEN);
-    assert.equal(session.expiresAt, expiresAt);
-    assert.equal(hits.authExchange, 0);
-    assert.equal(hits.projects, 1, 'a declared contract is still verified once');
-  } finally {
-    server.close();
-    relay.server.close();
-    await cleanupHome(home);
-  }
-}, 30_000);
-
-test('e2e: a bookmarklet that reports the legacy contract exchanges without a probe', async () => {
-  const home = await makeHome();
-  const { server, baseUrl, hits } = await startPairableOnTrackMock();
-  const relay = await startMockRelay();
-
-  try {
-    const login = await runPairingLogin({
-      home,
-      baseUrl,
-      relayUrl: relay.relayUrl,
-      extraEnv: { ONTRACK_RELAY_URL: relay.relayUrl },
-      payload: {
-        authToken: PAIRED_TOKEN,
-        username: USERNAME,
-        contract: 'legacy-auth',
-      },
-    });
-    assert.equal(login.exitCode, 0, login.stderr);
-
-    const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
-      authToken: string;
-    };
-    assert.equal(session.authToken, ACCESS_TOKEN);
-    assert.equal(hits.authExchange, 1);
-    assert.equal(hits.projects, 0, 'an explicit contract needs no verification read');
-  } finally {
-    server.close();
-    relay.server.close();
-    await cleanupHome(home);
-  }
-}, 30_000);
-
-test('e2e: a pasted landing URL is exchanged, so that paired session can renew silently', async () => {
-  const home = await makeHome();
-  // The pairing page's paste box reports the legacy contract, which is the one
-  // paired path that goes through `POST /auth` and so can earn the cookie.
-  const { server, baseUrl, hits } = await startPairableOnTrackMock({
-    exchangeableToken: LANDING_TOKEN,
-  });
-  const relay = await startMockRelay();
-
-  try {
-    const login = await runPairingLogin({
-      home,
-      baseUrl,
-      relayUrl: relay.relayUrl,
-      extraEnv: { ONTRACK_RELAY_URL: relay.relayUrl },
-      payload: {
-        authToken: LANDING_TOKEN,
-        username: USERNAME,
-        contract: 'legacy-auth',
-      },
-    });
-    assert.equal(login.exitCode, 0, login.stderr);
-
-    const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
-      authToken: string;
-    };
-    assert.equal(session.authToken, ACCESS_TOKEN);
-    assert.equal(hits.authExchange, 1);
-    assert.equal(hits.projects, 0, 'a declared login token needs no verification read');
-    assert.match(
-      await readFile(home.browserStatePath, 'utf8'),
-      /refresh_token/,
-      'the exchange must leave the refresh cookie behind for silent renewal',
-    );
-    assert.doesNotMatch(login.stdout, /cannot renew itself silently/);
-  } finally {
-    server.close();
-    relay.server.close();
-    await cleanupHome(home);
-  }
-}, 30_000);
-
-test('e2e: pairing works with --relay-url instead of the env var', async () => {
-  const home = await makeHome();
-  const { server, baseUrl } = await startPairableOnTrackMock();
-  const relay = await startMockRelay();
-
-  try {
-    const login = await runPairingLogin({
-      home,
-      baseUrl,
-      relayUrl: relay.relayUrl,
-      extraArgs: ['--relay-url', relay.relayUrl],
-    });
-    assert.equal(login.exitCode, 0, login.stderr);
-    const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
-      source?: string;
-    };
-    assert.equal(session.source, 'pair-relay');
-  } finally {
-    server.close();
-    relay.server.close();
-    await cleanupHome(home);
-  }
-}, 30_000);
-
 test('e2e: a declined stored refresh cookie falls through to sign-in without a browser probe', async () => {
   const home = await makeHome();
   const { server, baseUrl, hits } = await startMock((request) => {
@@ -789,26 +409,19 @@ test('e2e: a declined stored refresh cookie falls through to sign-in without a b
       // Production declines a bad/absent refresh cookie with 201 + null.
       return { status: 201, json: null };
     }
-    if (request.url === '/api/projects' && request.method === 'GET') {
-      assert.equal(request.headers['auth-token'], PAIRED_TOKEN);
-      return { status: 200, json: [] };
+    if (request.url === '/api/auth' && request.method === 'POST') {
+      return { status: 201, json: signInPayload(ACCESS_TOKEN) };
     }
     return null;
   });
-  const relay = await startMockRelay();
 
   try {
     await seedBrowserState(home);
 
-    const login = await runPairingLogin({
+    const login = await runManualPasteLogin({
       home,
       baseUrl,
-      relayUrl: relay.relayUrl,
-      extraEnv: {
-        ONTRACK_RELAY_URL: relay.relayUrl,
-        ONTRACK_BROWSER_PATH: missingBrowserPath(home),
-      },
-      timeoutMs: 20_000,
+      stdin: `https://ontrack.example.test/sign_in?authToken=${LANDING_TOKEN}&username=${USERNAME}\n`,
     });
     assert.equal(login.exitCode, 0, `${login.stdout}\n${login.stderr}`);
     assert.equal(hits.accessToken, 1, 'the stored cookie is offered once over HTTP');
@@ -819,57 +432,45 @@ test('e2e: a declined stored refresh cookie falls through to sign-in without a b
     const session = JSON.parse(await readFile(home.sessionPath, 'utf8')) as {
       authToken: string;
     };
-    assert.equal(session.authToken, PAIRED_TOKEN);
+    assert.equal(session.authToken, ACCESS_TOKEN);
     // One declined renewal is not proof the credential is dead.
     assert.equal(await storedRefreshToken(home), REFRESH_TOKEN);
   } finally {
     server.close();
-    relay.server.close();
     await cleanupHome(home);
   }
 }, 30_000);
 
-test('e2e: --pair conflicts and an empty relay with --pair fail fast', async () => {
+test('e2e: login refuses an option it does not know before doing anything', async () => {
   const home = await makeHome();
   try {
-    const conflict = await runCli(['login', '--pair', '--no-pair'], home, {
-      env: { ONTRACK_HEADLESS: '1' },
-    });
-    assert.notEqual(conflict.exitCode, 0);
-    assert.match(conflict.stderr, /either --pair or --no-pair/);
-
-    const disabled = await runCli(['login', '--pair'], home, {
-      env: { ONTRACK_HEADLESS: '1', ONTRACK_RELAY_URL: '' },
-    });
-    assert.notEqual(disabled.exitCode, 0);
-    assert.match(disabled.stderr, /Pairing is disabled/);
+    for (const args of [['--pair'], ['--no-pair'], ['--relay-url', 'https://x.test'], ['--atuo']]) {
+      const login = await runCli(['login', ...args], home, { env: { ONTRACK_HEADLESS: '1' } });
+      assert.notEqual(login.exitCode, 0);
+      assert.ok(login.stderr.includes(`Unknown login option: ${args[0]}.`), login.stderr);
+      assert.equal(login.stdout, '');
+    }
   } finally {
     await cleanupHome(home);
   }
 });
 
-test('e2e: --sso conflicts with --auto/--pair fail fast', async () => {
+test('e2e: --sso and --auto together fail fast', async () => {
   const home = await makeHome();
   try {
-    const withAuto = await runCli(['login', '--sso', '--auto'], home, {
+    const login = await runCli(['login', '--sso', '--auto'], home, {
       env: { ONTRACK_HEADLESS: '1' },
     });
-    assert.notEqual(withAuto.exitCode, 0);
-    assert.match(withAuto.stderr, /either --auto or --sso/);
-
-    const withPair = await runCli(['login', '--sso', '--pair'], home, {
-      env: { ONTRACK_HEADLESS: '1' },
-    });
-    assert.notEqual(withPair.exitCode, 0);
-    assert.match(withPair.stderr, /cannot be combined with --sso/);
+    assert.notEqual(login.exitCode, 0);
+    assert.match(login.stderr, /either --auto or --sso/);
   } finally {
     await cleanupHome(home);
   }
 });
 
 /**
- * Run `login` where only the manual sign_in URL paste is left: no relay and no
- * launchable browser. Without `stdin`, the paste prompt finds stdin at EOF.
+ * Run `login` where only the manual sign_in URL paste is left: no launchable
+ * browser. Without `stdin`, the paste prompt finds stdin at EOF.
  */
 function runManualPasteLogin(options: {
   home: TestHome;
@@ -879,7 +480,6 @@ function runManualPasteLogin(options: {
   return runCli(['login', '--base-url', options.baseUrl, '--no-open'], options.home, {
     env: {
       ONTRACK_HEADLESS: '1',
-      ONTRACK_RELAY_URL: '',
       ONTRACK_BROWSER_PATH: missingBrowserPath(options.home),
     },
     stdin: options.stdin,

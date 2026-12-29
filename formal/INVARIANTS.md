@@ -48,14 +48,14 @@ to 16 000 distinct states per run.
 
 ### Verified TypeScript — LemmaScript, `formal/lemmascript/`
 
-44 verification conditions on the shipped source of five files.
+43 verification conditions on the shipped source of five files.
 
 | ID | Where | Invariant | Mutant |
 | --- | --- | --- | --- |
 | S-01 | `session.ts` `isRefreshLockFresh` | A lock is owned until strictly more than the lease has passed | `<=` → `<` |
 | S-02 | `session.ts` `refreshLockHeartbeatMs` | The heartbeat is at least 1 ms and at most a third of the lease, so a lock renewed on time is never judged stale | `/ 3` → `/ 2` |
-| S-03 | `login-method.ts` `resolveLoginMethod` | `--sso` always means the terminal method; pairing is chosen only when asked and nothing overrides it; exactly one of four outcomes | `--sso` ignored with `--auto` |
-| S-04 | `login-method.ts` `defaultLoginMethod`, `parseLoginMethodChoice` | The non-interactive default is never the terminal method; `1`/`2`/`3` map to the documented methods | — |
+| S-03 | `login-method.ts` `resolveLoginMethod` | `--sso` always means the terminal method; `--auto` means this machine otherwise; without either the caller asks | `--sso` ignored with `--auto` |
+| S-04 | `login-method.ts` `parseLoginMethodChoice` | `1` and `2` map to the documented methods; an empty answer maps to none | — |
 | S-05 | `submission-lifecycle.ts` `transitionSubmissionAttempt` | Each event leads to its one state, the journal grows by exactly one entry that names the new state, identity is preserved, and no transition returns to `prepared` or stays put | dispatch leaves the state `prepared` |
 | S-06 | `submission-lifecycle.ts` journal helpers | A journal entry records the attempt it was derived from; earlier entries are never rewritten | — |
 | S-07 | `utils.ts` flag helpers | `isFlag` is exactly "starts with `--`"; a flag's value is the argument after it; collected values are non-empty non-flags that occur in the input | `--` → `-` |
@@ -78,8 +78,8 @@ to 16 000 distinct states per run.
 | --- | --- | --- | --- |
 | C-01 | `CookieHeader.fst` | The refresh `Cookie` header has exactly one `;` and no CR or LF whatever the stored values hold | not stripping `;`; not stripping the username |
 | C-02 | same | A value without those characters is sent unchanged | — |
-| X-01 | `CredentialExchange.fst` | A token minted by `POST /auth/access-token` is never offered to `POST /auth` | a rejected minted token falls back to the exchange |
-| X-02 | same | An undeclared credential is exchanged only after a definite 401 or 419, for every HTTP status | 403 counted as a rejection |
+| X-01 | `CredentialExchange.fst` | A live token read back from the stored browser session is never offered to `POST /auth` | a rejected live token falls back to the exchange |
+| X-02 | same | A live token is refused only after a definite 401 or 419, for every HTTP status | 403 counted as a rejection |
 | X-03 | same | A kept credential was never offered; an exchanged one was offered and accepted | — |
 
 ## What this does not show

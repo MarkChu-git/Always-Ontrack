@@ -1,0 +1,4 @@
+[install]
+# The same rule as the repository's own bunfig.toml, which does not reach down here.
+minimumReleaseAge = 604800
+minimumReleaseAgeExcludes = []

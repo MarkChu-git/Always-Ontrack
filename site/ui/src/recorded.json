@@ -1,0 +1,35 @@
+{
+  "tasks": "{\"schema_version\":\"ontrack.agent/v1\",\"request_id\":\"req_eca8852e-9a2e-441e-a27b-8558f2b7e0c7\",\"command\":\"tasks.list\",\"status\":\"success\",\"data\":{\"count\":7,\"tasks\":{\"columns\":[\"abbreviation\",\"status\",\"due_date\"],\"rows\":[[\"P2\",\"need_help\",\"2026-08-10\"],[\"H1\",\"working_on_it\",\"2026-08-16\"],[\"C1\",\"not_started\",\"2026-08-23\"],[\"P3\",\"not_started\",\"2026-09-04\"],[\"P1\",\"ready_for_feedback\",\"2026-08-14\"],[\"D4\",\"ready_for_feedback\",\"2026-08-28\"],[\"L1\",\"complete\",\"2026-08-05\"]]}}}",
+  "upload": {
+    "preview": "Dry run only. No submission request was sent.\n┌─────────┬───────┬───────┐\n│ (index) │ key   │ bytes │\n├─────────┼───────┼───────┤\n│ 0       │ file0 │ 20    │\n└─────────┴───────┴───────┘\nRe-run with --confirm to dispatch exactly once.",
+    "confirmed": "Submission response accepted for 1 evidence slot(s) on FIT1045 C1 (project 87).\nEvidence slots: file0\nObserved state: succeeded (observed)\nTrigger: ready_for_feedback (server default)",
+    "replayed": "{\n  \"command\": \"submission upload\",\n  \"projectId\": 87,\n  \"unitCode\": \"FIT1045\",\n  \"task\": \"C1\",\n  \"taskDefinitionId\": 503,\n  \"operationId\": \"op_a8d04c3e-a9f4-40da-8e80-750ffdc54272\",\n  \"idempotency\": {\n    \"replayed\": true\n  },\n  \"state\": \"succeeded\",\n  \"dryRun\": false,\n  \"confirmed\": true,\n  \"verification\": \"observed\",\n  \"trigger\": null,\n  \"files\": [\n    {\n      \"key\": \"file0\",\n      \"bytes\": 20\n    }\n  ],\n  \"upload\": {\n    \"status\": \"response_accepted\"\n  },\n  \"comment\": {\n    \"status\": \"not_requested\"\n  }\n}",
+    "writes": [
+      0,
+      1,
+      1
+    ]
+  },
+  "session": [
+    {
+      "label": "discover commands",
+      "before": 37416,
+      "after": 3982
+    },
+    {
+      "label": "list projects",
+      "before": 526,
+      "after": 250
+    },
+    {
+      "label": "list tasks",
+      "before": 12374,
+      "after": 1835
+    },
+    {
+      "label": "what is due next",
+      "before": 26815,
+      "after": 1809
+    }
+  ]
+}

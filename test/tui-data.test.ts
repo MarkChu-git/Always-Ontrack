@@ -42,8 +42,10 @@ test('viewToTuiTask projects definition identity, dates, and status buckets', ()
 
   assert.equal(task.id, '101:501');
   assert.equal(task.title.startsWith('P1: '), true);
-  assert.equal(task.status, 'not_started'); // not_instantiated folds into not_started
-  assert.equal(task.dateSource, 'unit default');
+  // OnTrack has no record of this task yet. For a student that is not started.
+  assert.equal(views[0].status, 'not_instantiated');
+  assert.equal(task.status, 'not_started');
+  assert.equal(task.statusRaw, 'not_started');
   assert.notEqual(task.dueInDays, null); // fixture carries a due date
 });
 
@@ -62,9 +64,16 @@ test('viewToTuiTask prefers a personal due-date override as the effective date',
 
   const [task] = buildStudentTaskViews([project]).map(viewToTuiTask);
   assert.equal(task.status, 'working_on_it');
-  assert.equal(task.dateSource, 'personal override');
   assert.equal(task.due, 'Jan 15');
   assert.ok(task.dueInDays !== null && task.dueInDays > 1000);
+});
+
+test('viewToTuiTask knows which tasks are only assessed in the portfolio', () => {
+  const project = fixtureProject();
+  const portfolioOnly = () => viewToTuiTask(buildStudentTaskViews([project])[0]).portfolioOnly;
+  assert.equal(portfolioOnly(), false);
+  Object.assign(project.unit!.task_definitions![0], { assess_in_portfolio_only: true });
+  assert.equal(portfolioOnly(), true);
 });
 
 test('isCurrentUnit hides completed or inactive units from the default view', () => {
