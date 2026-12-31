@@ -7,7 +7,7 @@
     "./*": "./src/*"
   },
   "dependencies": {
-    "@astryxdesign/core": "^0.7.32",
+    "@astryxdesign/core": "^0.7.34",
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
     "@stylexjs/stylex": "^0.19.2",
@@ -15,7 +15,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "^0.7.32",
+    "@astryxdesign/cli": "^0.7.34",
     "@types/bun": "^1.5.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0"
